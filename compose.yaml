@@ -1,0 +1,41 @@
+# Local services for development and integration tests. Docker runs these
+# services only, never the dev environment itself (ADR 0015).
+#
+# s3: Garage, an S3-compatible store, used to test the S3 storage adapter.
+# All keys below are fixed, test-only values for a throwaway local container.
+# They are not secrets and must never be used for a real bucket.
+
+name: cheaperdrive
+
+services:
+  s3:
+    image: dxflrs/garage:v2.6.0
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    ports:
+      - "127.0.0.1:3900:3900"
+    environment:
+      GARAGE_DEFAULT_ACCESS_KEY: GK000000000000000000000001
+      GARAGE_DEFAULT_SECRET_KEY: "0000000000000000000000000000000000000000000000000000000000000001"
+      GARAGE_DEFAULT_BUCKET: cheaperdrive-test
+    configs:
+      - source: garage_toml
+        target: /etc/garage.toml
+    # Fresh state on every start, so tests never depend on old data.
+    tmpfs:
+      - /var/lib/garage
+
+configs:
+  garage_toml:
+    content: |
+      metadata_dir = "/var/lib/garage/meta"
+      data_dir = "/var/lib/garage/data"
+      db_engine = "sqlite"
+      replication_factor = 1
+      rpc_bind_addr = "[::]:3901"
+      rpc_public_addr = "127.0.0.1:3901"
+      rpc_secret = "0000000000000000000000000000000000000000000000000000000000000000"
+
+      [s3_api]
+      s3_region = "us-east-1"
+      api_bind_addr = "[::]:3900"
+      root_domain = ".s3.garage.localhost"
