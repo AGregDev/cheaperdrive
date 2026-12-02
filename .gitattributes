@@ -1,0 +1,14 @@
+# Store text with LF line endings on every platform.
+* text=auto eol=lf
+
+# Binary files: never touch line endings.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.wasm binary
+*.woff binary
+*.woff2 binary
