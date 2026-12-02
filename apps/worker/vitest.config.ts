@@ -1,7 +1,7 @@
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
-import { defineConfig } from "vitest/config";
+import { defineConfig, type ViteUserConfig } from "vitest/config";
 
-export default defineConfig(async () => {
+export default defineConfig(async (): Promise<ViteUserConfig> => {
   // Relative to the working directory: pnpm runs this package's scripts in apps/worker.
   const migrations = await readD1Migrations("migrations");
   return {
@@ -17,6 +17,13 @@ export default defineConfig(async () => {
     ],
     test: {
       setupFiles: ["./test/apply-migrations.ts"],
+      coverage: {
+        // Tests run inside workerd, where only istanbul instrumentation works.
+        provider: "istanbul",
+        include: ["src/**/*.ts"],
+        reporter: ["lcov", "text-summary"],
+        reportsDirectory: "coverage",
+      },
     },
   };
 });

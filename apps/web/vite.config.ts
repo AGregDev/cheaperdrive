@@ -15,5 +15,13 @@ export default defineConfig({
       "/s/": workerDevUrl,
     },
   },
-  test: { environment: "node" },
+  test: {
+    environment: "node",
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      reporter: ["lcov", "text-summary"],
+      reportsDirectory: "coverage",
+    },
+  },
 });
