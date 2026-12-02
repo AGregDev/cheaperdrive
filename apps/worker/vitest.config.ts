@@ -1,5 +1,9 @@
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
-import { defineConfig, type ViteUserConfig } from "vitest/config";
+import {
+  configDefaults,
+  defineConfig,
+  type ViteUserConfig,
+} from "vitest/config";
 
 export default defineConfig(async (): Promise<ViteUserConfig> => {
   // Relative to the working directory: pnpm runs this package's scripts in apps/worker.
@@ -16,6 +20,8 @@ export default defineConfig(async (): Promise<ViteUserConfig> => {
       }),
     ],
     test: {
+      // Integration tests need the S3 emulator: vitest.integration.config.ts runs them.
+      exclude: [...configDefaults.exclude, "test/integration/**"],
       setupFiles: ["./test/apply-migrations.ts"],
       coverage: {
         // Tests run inside workerd, where only istanbul instrumentation works.
