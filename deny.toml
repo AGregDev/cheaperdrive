@@ -1,0 +1,43 @@
+# cargo-deny configuration (schema of cargo-deny 0.22). Run: cargo deny check
+# https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+# No `targets` list: the graph covers every platform (Windows, Linux, macOS,
+# wasm32), not only the host.
+all-features = false
+
+[advisories]
+# Vulnerability advisories always fail the check (not configurable since the
+# version 2 schema). Unmaintained and unsound advisories fail when they hit a
+# direct dependency of a workspace crate.
+unmaintained = "workspace"
+unsound = "workspace"
+yanked = "deny"
+ignore = []
+
+[licenses]
+# Only what the dependency tree needs. A crate passes when its SPDX expression
+# is satisfied by these (for "MIT OR Apache-2.0", one of them is enough).
+# Unicode-3.0: unicode-ident ("(MIT OR Apache-2.0) AND Unicode-3.0").
+allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
+# Default confidence threshold for license text detection.
+confidence-threshold = 0.8
+# Warn when a license above is no longer needed, so the list stays minimal.
+unused-allowed-license = "warn"
+
+[licenses.private]
+# Workspace crates are `publish = false` and MIT themselves.
+ignore = false
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Path dependencies between workspace crates have no version; that is fine
+# because no workspace crate is published.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
