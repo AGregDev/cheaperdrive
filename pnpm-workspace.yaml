@@ -2,7 +2,9 @@ packages:
   - apps/*
   - packages/*
 
-# Install scripts allowed to run: esbuild and workerd download their native binaries.
+# Install scripts allowed to run: esbuild and workerd download their native
+# binaries; lefthook installs the git hooks from lefthook.yml (skipped when CI is set).
 allowBuilds:
   esbuild: true
+  lefthook: true
   workerd: true
