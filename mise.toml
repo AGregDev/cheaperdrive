@@ -1,0 +1,17 @@
+# Tool versions for cheaperdrive (ADR 0015). Install them with `mise install`.
+#
+# Put the tools on PATH with one of:
+#   - `mise activate` in your shell profile (once):
+#       PowerShell: Add-Content $PROFILE '(&mise activate pwsh) | Out-String | Invoke-Expression'
+#       bash:       echo 'eval "$(mise activate bash)"' >> ~/.bashrc
+#   - or prefix single commands: `mise exec -- just ci`
+#
+# Rust is NOT managed here. rustup reads rust-toolchain.toml by itself, and
+# mise's rust backend sets RUSTUP_TOOLCHAIN, which would override that file.
+# Install it with `rustup toolchain install` (or `just setup`).
+
+[tools]
+node = "24.20.0"
+# Must match "packageManager" in package.json.
+pnpm = "12.25.1"
+just = "1.59.0"
