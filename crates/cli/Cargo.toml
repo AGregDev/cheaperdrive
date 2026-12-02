@@ -1,0 +1,23 @@
+[package]
+name = "cheaperdrive"
+version = "0.1.0"
+description = "Command line backup and export tool for cheaperdrive"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "cheaperdrive"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+cheaperdrive-hash = { path = "../hash" }
+clap.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true
