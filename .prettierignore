@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+dist/
+coverage/
+.wrangler/
+target/
+crates/
+apps/worker/worker-configuration.d.ts
