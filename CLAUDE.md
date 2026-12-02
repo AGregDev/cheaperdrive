@@ -36,18 +36,25 @@ PowerShell 7 (`pwsh`) on Linux.
 First time on a machine: install mise, run `mise install` (this brings `just`),
 then `just setup`.
 
-| Command          | What it does                                                                                  |
-| ---------------- | --------------------------------------------------------------------------------------------- |
-| `just doctor`    | Check tools (MSVC Build Tools, mise, Rust, Node, just, Docker, gh)                            |
-| `just setup`     | Install pinned tools and dependencies                                                         |
-| `just dev`       | Start the S3 emulator, Vite on :5173 and the Worker on :8787 (Vite proxies `/api/` and `/s/`) |
-| `just fmt`       | Format TypeScript, Markdown, JSON, YAML and Rust                                              |
-| `just lint`      | ESLint and Clippy, warnings are errors                                                        |
-| `just typecheck` | `tsc` in every package                                                                        |
-| `just test`      | Start the S3 emulator, run all tests, stop it again                                           |
-| `just build`     | Build web, Worker and Rust                                                                    |
-| `just fix`       | Apply formatter and auto-fixable lint changes                                                 |
-| `just ci`        | Everything CI runs: format check, lint, typecheck, test, build                                |
+| Command                 | What it does                                                                                  |
+| ----------------------- | --------------------------------------------------------------------------------------------- |
+| `just doctor`           | Check tools (MSVC Build Tools, mise, Rust, Node, just, Docker, gh)                            |
+| `just setup`            | Install pinned tools, dependencies, the Playwright browser and the git hooks                  |
+| `just dev`              | Start the S3 emulator, Vite on :5173 and the Worker on :8787 (Vite proxies `/api/` and `/s/`) |
+| `just fmt`              | Format TypeScript, Markdown, JSON, YAML and Rust                                              |
+| `just lint`             | ESLint and Clippy, warnings are errors                                                        |
+| `just typecheck`        | `tsc` in every package                                                                        |
+| `just test`             | `test-unit`, then `test-integration`                                                          |
+| `just test-unit`        | Vitest, nextest (unit and property tests) and Rust doctests; no Docker                        |
+| `just test-integration` | Start the S3 emulator, run the Garage tests in workerd, stop it again                         |
+| `just e2e`              | Playwright and axe (WCAG 2.2 AA) against a local build on :8788                               |
+| `just coverage`         | Vitest and llvm-cov coverage; lcov files in `apps/*/coverage/` and `target/lcov.info`         |
+| `just bench`            | Criterion hashing benchmarks (`just bench-quick` for a short run)                             |
+| `just audit`            | `pnpm audit` and `cargo deny check`                                                           |
+| `just build`            | Build web, Worker and Rust, and check the hash crate for `wasm32`                             |
+| `just fix`              | Apply formatter and auto-fixable lint changes                                                 |
+| `just ci`               | Everything CI runs on Linux: format check, lint, typecheck, test, e2e, build                  |
+| `just ci-no-docker`     | Same without the Docker tests; CI runs it on Windows                                          |
 
 On Windows, run `mise install` (or `just setup`) in your own terminal, not
 from inside the Claude desktop app. The app is MSIX-packaged, so tools it
@@ -58,7 +65,7 @@ installs land in its private, virtualized `AppData`, which PowerShell and
 Narrower commands while iterating:
 
 - `pnpm --filter @cheaperdrive/worker test` or `pnpm --filter @cheaperdrive/web test`
-- `cargo test -p cheaperdrive-hash` or `cargo test -p cheaperdrive`
+- `cargo nextest run -p cheaperdrive-hash` or `cargo nextest run -p cheaperdrive`
 - `cargo check -p cheaperdrive-hash --target wasm32-unknown-unknown`
 - `pnpm exec wrangler types` after changing `wrangler.jsonc` bindings (writes `apps/worker/worker-configuration.d.ts`)
 
@@ -85,7 +92,11 @@ Narrower commands while iterating:
   flows. Integration tests use local D1/R2 (Miniflare) and the Garage
   emulator. Tests never touch a real bucket.
 - **Git.** Conventional Commits, one logical change per commit, one branch per
-  phase or slice.
+  phase or slice. Before each commit lefthook runs Prettier and ESLint on the
+  staged files and `cargo fmt --check` when Rust files are staged; commitlint
+  checks the message (CI checks it again on pull requests). `pnpm` and `cargo` must
+  be on PATH when you commit. Agents in the desktop app commit with
+  `mise exec -- git commit`.
 
 ## Security rules
 
