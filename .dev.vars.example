@@ -1,0 +1,11 @@
+# Copy to .dev.vars for local development. Never commit .dev.vars.
+# None of these are read yet; they document the variables later slices need.
+
+# Cloudflare Access team domain, e.g. https://<team>.cloudflareaccess.com
+ACCESS_TEAM_DOMAIN=https://your-team.cloudflareaccess.com
+# Application Audience (AUD) tag of the Access application
+ACCESS_AUD=replace-with-your-access-aud-tag
+# 32 random bytes, base64. Encrypts stored S3 credentials (ADR 0009).
+# Generate with: node -e "console.log(crypto.getRandomValues(Buffer.alloc(32)).toString('base64'))"
+# Never commit the real value.
+MASTER_KEY=replace-with-generated-base64-key

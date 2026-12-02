@@ -1,0 +1,36 @@
+// Wrangler config for the cheaperdrive Worker.
+// It lives at the repo root so the Deploy to Cloudflare button can build the
+// web app (apps/web) and the Worker (apps/worker) together.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cheaperdrive",
+  "main": "apps/worker/src/index.ts",
+  "compatibility_date": "2026-11-30",
+  "observability": {
+    "enabled": true,
+  },
+  "assets": {
+    "directory": "apps/web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/s/*"],
+  },
+  // No database_id: Wrangler creates the database on first deploy
+  // (automatic resource provisioning), and so does the Deploy button.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cheaperdrive",
+      "migrations_dir": "apps/worker/migrations",
+    },
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      "bucket_name": "cheaperdrive-files",
+    },
+  ],
+  "triggers": {
+    // Hourly at minute 0, and daily at 03:00 UTC.
+    "crons": ["0 * * * *", "0 3 * * *"],
+  },
+}
