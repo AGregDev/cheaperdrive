@@ -22,7 +22,7 @@ Major decisions for cheaperdrive, one file each. Small decisions are one line ea
 | 0016   | The owner is the first valid login                                                 | Accepted | 2026-12-02 | [0016-owner-is-the-first-valid-login.md](0016-owner-is-the-first-valid-login.md) |
 | 0017   | Share links on `/s/*` of the same hostname                                         | Accepted | 2026-12-02 | [0017-share-links-on-a-path.md](0017-share-links-on-a-path.md)                   |
 | 0018   | Preview isolation: same origin with safe renderers                                 | Accepted | 2026-12-02 | [0018-preview-isolation.md](0018-preview-isolation.md)                           |
-| 0019   | D1 schema                                                                          | Proposed | 2026-12-02 | [0019-d1-schema.md](0019-d1-schema.md)                                           |
+| 0019   | D1 schema                                                                          | Accepted | 2026-12-02 | [0019-d1-schema.md](0019-d1-schema.md)                                           |
 
 ## Template
 

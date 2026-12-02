@@ -1,8 +1,8 @@
 # 0019: D1 schema
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-02
-- **Deciders:** owner (sign-off needed: this is hard to reverse)
+- **Deciders:** owner (signed off on 2026-12-02 with the defaults listed under Open points)
 - **Related:** ADR 0003 (Cloudflare Access auth), 0005 (storage backends), 0006 (object keys and manifest), 0007 (family accounts), 0008 (versions and trash), 0009 (encrypted S3 credentials), 0010 (backup CLI), 0016 (owner is first login), 0017 (share links on path). Index: [README.md](README.md). Overview: [../architecture.md](../architecture.md).
 
 ## Context
@@ -153,7 +153,7 @@ CREATE INDEX folders_trash_root ON folders (trash_root_id) WHERE trash_root_id I
 CREATE TABLE folder_members (
   folder_id  TEXT    NOT NULL REFERENCES folders (id) ON DELETE CASCADE,
   user_id    TEXT    NOT NULL REFERENCES users (id),
-  role       TEXT    NOT NULL CHECK (role IN ('viewer', 'editor')), -- open point
+  role       TEXT    NOT NULL CHECK (role IN ('viewer', 'editor')),
   added_at   INTEGER NOT NULL,
   added_by   TEXT    NOT NULL REFERENCES users (id),
   PRIMARY KEY (folder_id, user_id)
@@ -250,7 +250,7 @@ CREATE TABLE share_links (
   folder_id     TEXT    REFERENCES folders (id) ON DELETE CASCADE,
   created_by    TEXT    NOT NULL REFERENCES users (id),
   created_at    INTEGER NOT NULL,
-  expires_at    INTEGER,                            -- NULL = no expiry (open point)
+  expires_at    INTEGER,                            -- NULL = never expires (only when chosen)
   revoked_at    INTEGER,
   revoked_by    TEXT    REFERENCES users (id),
   last_used_at  INTEGER,
@@ -457,12 +457,17 @@ Notes on the SQL:
 
 ## Open points
 
-1. **Sign-off.** This ADR stays Proposed until the owner approves it.
-2. **Folder roles.** `viewer` and `editor` only? Options: add `uploader` (can add, not change), or a single `member` role. Also: can an editor create share links or delete other people's files?
-3. **Whose quota pays for uploads into a shared folder.** Proposed: the file's creator. The alternative is the owner of the folder tree. Related: ADR 0007 leaves open whether versions and trash count toward a quota. This ADR counts them (it matches the bill). If the owner decides otherwise, `bytes_used` splits into a current-content counter and an all-versions counter.
-4. **Export mapping for Windows-invalid names.** Proposed: replace each invalid character with a fullwidth lookalike (for example `？` for `?`), add `_` to reserved names and to names with trailing dots or spaces, and print a rename report. Alternatives: reject such names at upload, or use `_` (not reversible). Windows path length over 260 characters also needs a rule (long-path prefix or a report).
-5. **Share links without expiry.** The schema allows `expires_at IS NULL`. Should every link expire (with a maximum), as ADR 0017 may require?
-6. **Activity retention.** Proposed: delete events older than 365 days in the daily job.
-7. **Deleting a user.** Foreign keys block deleting a user who owns files. Options: transfer ownership to the owner, or disable only (`disabled_at`).
-8. **To verify on D1** in the schema slice. The SQL above runs on local SQLite 3.50.4 (tested: the one-owner index, the name-conflict triggers, the FTS triggers and rebuild, the subtree trash, `json_each`). Still unconfirmed on D1: `STRICT` tables, `DEFERRABLE INITIALLY DEFERRED` foreign keys, recursive CTEs in front of `UPDATE`, `RAISE(ABORT)` in triggers, external-content FTS5 and the `trigram` tokenizer. If any fail, the fallback is noted next to each rule above.
-9. **Upstream and family migrations.** A family that adds its own migration could clash with an upstream number. Proposed: the docs say families must not add migrations to `apps/worker/migrations/`.
+1. **Windows paths over 260 characters.** The export command needs a rule: the long-path prefix, or a report. To decide in the export slice.
+2. **To verify on D1** in the schema slice. The SQL above runs on local SQLite 3.50.4 (tested: the one-owner index, the name-conflict triggers, the FTS triggers and rebuild, the subtree trash, `json_each`). Still unconfirmed on D1: `STRICT` tables, `DEFERRABLE INITIALLY DEFERRED` foreign keys, recursive CTEs in front of `UPDATE`, `RAISE(ABORT)` in triggers, external-content FTS5 and the `trigram` tokenizer. If any fail, the fallback is noted next to each rule above.
+
+Resolved by the owner at sign-off (2026-12-02):
+
+- **Folder roles** are `viewer` and `editor`. Editors add, rename, move, trash and share inside the folder. Only the file's creator or the owner deletes from trash for good.
+- **Quota.** The file's creator pays, also in shared folders. Versions and trash count, because they count on the bill. An upload session reserves its declared size at start.
+- **Retention.** A version is kept if either rule keeps it (last 10, or younger than 30 days). Purging a file from trash removes all its versions.
+- **Share links** expire after 30 days by default. `expires_at IS NULL` (never) is allowed only when the person sharing chooses it. Every link can be revoked.
+- **Activity events** older than 365 days are deleted by the daily job.
+- **Removing a member** disables the account (`disabled_at`). Their files stay. Users are never hard-deleted in v1.
+- **Export to Windows** replaces invalid characters with fullwidth look-alikes (for example `？` for `?`), adds `_` to reserved names and to names with trailing dots or spaces, and prints a rename report.
+- **Families never add their own migrations** to `apps/worker/migrations/`, so upstream numbering cannot clash.
+- **New versions are not copied** (ADR 0006): the first upload is at `files/<id>`, later versions go straight to `versions/<id>/<versionId>`, and `versions.object_key` says where each one is.

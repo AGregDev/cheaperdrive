@@ -51,7 +51,10 @@ Bad, costs and risks:
 
 ## Open points
 
-- **What happens to a removed member's files?** Keep them, move them to the owner, or delete them after a grace period. This needs the owner's decision.
-- **Do versions and trash count toward a user's quota?** Counting them is honest about the bill; not counting them is friendlier. This needs the owner's decision.
-- **Should a session reserve its declared bytes** at start, so concurrent uploads cannot overshoot? This trades simplicity for fewer failed completions.
 - **Email change.** Should the owner be able to merge an old account into a new email?
+
+Resolved by the owner on 2026-12-02 (with the sign-off of [0019](0019-d1-schema.md)):
+
+- **Removing a member** disables the account only. Their files stay where they are.
+- **Versions and trash count toward the quota**, because they count on the bucket bill. The file's creator pays, also for files in shared folders.
+- **An upload session reserves its declared size** when it starts, so concurrent uploads cannot overshoot the quota.

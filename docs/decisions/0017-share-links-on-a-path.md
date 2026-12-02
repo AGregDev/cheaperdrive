@@ -29,7 +29,7 @@ Option A.
 
 - At least 128 bits from `crypto.getRandomValues`, encoded base64url.
 - D1 stores only a SHA-256 hash of the token. Lookup is by hash.
-- Each link has an expiry and can be revoked at any time.
+- Each link expires after 30 days by default. "Never expires" is allowed only when the person sharing chooses it. Every link can be revoked at any time.
 - Share routes are rate-limited. The [Rate Limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) allows periods of 10 or 60 seconds, with counts that are per location and eventually consistent. Its plan availability and keying are to verify in slice 6.
 
 **Share session cookie.** `__Host-` prefix, `Secure`, `HttpOnly`, `SameSite`. The `__Host-` prefix requires `Path=/` and no `Domain` ([MDN Set-Cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie)), so the browser sends it on every path. The Worker reads it only on `/s/*` routes.
