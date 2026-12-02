@@ -50,5 +50,7 @@ Bad, costs and risks:
 
 ## Open points
 
-- **Confirm the meaning of "N or D".** This ADR reads it as "keep a version if it satisfies either rule" (the safer reading). The other reading is "delete a version as soon as it breaks either rule", which keeps at most N versions and none older than D days. The owner should confirm.
-- **Trash and versions of a deleted file.** When a file is purged from trash, are all its versions purged too? This ADR assumes yes.
+None. Resolved by the owner on 2026-12-02:
+
+- **"N or D"** means a version is kept if either rule keeps it: it is among the last N, or it is younger than D days. It is deleted only when it fails both.
+- **Purging a file from trash** removes all its versions too.

@@ -296,7 +296,7 @@ flowchart TB
 
 ## Open points
 
-1. **Moving the previous version's object.** Keys are `files/<id>` for the current content and `versions/<id>/<versionId>` for older ones. The R2 binding has `head`, `get`, `put`, `delete`, `list` and the multipart calls, but no copy ([R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)). Keeping the old content on a new upload therefore means streaming it through the Worker (a `put` of a stream needs a known length), or a multipart copy for big files. The S3 adapter has server-side copy. The schema stores `object_key` per version, so either key strategy works; ADR 0006 must pick the flow.
+1. **Moving the previous version's object.** Resolved: nothing moves. The R2 binding has no copy ([R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)), so a file's first upload goes to `files/<id>` and every later version goes straight to `versions/<id>/<versionId>` (ADR 0006).
 2. **Manifest size versus CPU.** Serialising a tree of 100,000 entries in one invocation may not fit in 10 ms of CPU on Workers Free. Options: write the manifest in pages (one file per top folder, or NDJSON parts), or require Workers Paid for big trees. To measure in the manifest slice.
 3. **Dry-run and the server.** "Sends nothing" could mean "uploads nothing" (the CLI may call the read-only check endpoint, more accurate) or "no network at all" (uses only the local state file). This page assumes the first.
 4. **Rate Limiting binding on Workers Free.** If it is not available, share-link rate limits need another store (for example a D1 counter, which costs writes).

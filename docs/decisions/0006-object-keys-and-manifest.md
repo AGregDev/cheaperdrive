@@ -29,8 +29,9 @@ Users rename and move files and folders often. Object storage has no rename: a "
 
 Option A.
 
-- The current content of a file is at `files/<id>`.
-- Older versions are at `versions/<id>/<versionId>`.
+- A file's first upload is stored at `files/<id>`.
+- Every later version is uploaded straight to `versions/<id>/<versionId>`. Nothing is copied: D1 records each version's object key and which version is current, and the switch to a new version is one D1 batch. The owner chose this on 2026-12-02 because the R2 binding has no copy, so keeping `files/<id>` always current would stream the old bytes through the Worker on every new version.
+- So `files/<id>` holds the first version, not always the newest. The manifest names the current object key of every file.
 - D1 holds the folder tree, names, versions and permissions.
 - A [Cron Trigger](https://developers.cloudflare.com/workers/configuration/cron-triggers/) writes `manifest.json` to the bucket root. It lists the tree, names and current versions.
 - The CLI `export` command reads the bucket and the manifest and rebuilds the tree on disk ([0010](0010-rust-backup-cli.md)).
@@ -53,5 +54,4 @@ Bad, costs and risks:
 ## Open points
 
 - **Large manifests within Worker CPU limits.** Options: stream rows from D1 in pages and write a multipart object; write one manifest shard per folder or per N rows plus a small index; or build the manifest incrementally across several Cron runs. To decide in the slice that builds the manifest job.
-- **How a new version moves the old bytes.** `files/<id>` holds the current version, so the previous bytes must end up at `versions/<id>/<versionId>`. With no copy in the R2 binding, options are a stream-through copy in the Worker, a server-side `CopyObject` on S3 backends only, or writing every upload to `versions/` and treating `files/<id>` differently. This affects the key layout above and needs the owner's confirmation.
 - **Files newer than the manifest.** Should `export` put objects missing from the manifest into a recovery folder (for example `unsorted/<id>`)? This avoids silent loss during a restore.
