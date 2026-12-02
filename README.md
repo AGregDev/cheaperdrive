@@ -14,6 +14,32 @@ cheaperdrive itself never scans your files. Your storage provider's own terms st
 
 The button copies this repository to your GitHub account and deploys it to your Cloudflare account. It creates the D1 database and the R2 bucket for you.
 
+**Before you click:**
+
+- Turn on R2 in your Cloudflare dashboard (**R2 Object Storage**). Cloudflare asks for a payment method even on the free tier; without it, creating the bucket fails.
+- Generate the master key you will paste into the form. Keep it in your password manager: it encrypts the storage credentials you save later, and if you lose it you have to enter those credentials again.
+  - Windows (PowerShell), copied to the clipboard without showing it: `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)) | Set-Clipboard`
+  - macOS or Linux: `openssl rand -base64 32`
+
+**In the form:**
+
+| Field                              | What to set                                                                                                                                                                                                 |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Git account                        | Connect GitHub and tick **Create private Git repository**.                                                                                                                                                  |
+| Project name                       | Any name. If your GitHub account already has a repository called `cheaperdrive` (a fork, for example), pick another name such as `cheaperdrive-family`; otherwise the form imports that repository instead. |
+| D1 database, R2 bucket             | Keep **Create new** and the suggested names. Location hints are optional: pick the region nearest your family.                                                                                              |
+| `MASTER_KEY`                       | Paste the key you generated.                                                                                                                                                                                |
+| `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` | Leave the placeholders. You set them when you set up Cloudflare Access.                                                                                                                                     |
+| Build and deploy commands          | Keep `pnpm run build` and `pnpm run deploy`. The deploy command also applies the database migrations.                                                                                                       |
+| Enable Preview builds              | Turn it **off**. Preview builds run other branches against your real database and bucket.                                                                                                                   |
+| Protect with Cloudflare Access     | Leave it **off**. That toggle locks the whole address, which would block share links; cheaperdrive's own Access setup keeps `/s/*` open for them.                                                           |
+
+If Cloudflare says _"You must reinstall the Cloudflare GitHub App to use templates"_, uninstall **Cloudflare Workers and Pages** at <https://github.com/settings/installations>, connect GitHub again from the form, and give the app access to **All repositories**: the form has to create a new repository. After the deploy you can narrow the app's access to that repository.
+
+When the build finishes, open `https://<project name>.<your subdomain>.workers.dev/api/health`. It shows `{"status":"ok"}`.
+
+> Until you set up Cloudflare Access, that address is public. Today it serves only the empty app shell and the health check. The Access setup guide comes with the first feature slice.
+
 ## What it is not
 
 - **Not end-to-end encrypted.** Files are stored as-is in your bucket, so your storage provider can read them.
