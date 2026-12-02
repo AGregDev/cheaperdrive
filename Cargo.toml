@@ -13,6 +13,11 @@ publish = false
 anyhow = "1"
 blake3 = "1"
 clap = { version = "4", features = ["derive"] }
+# Dev-only: benchmarks for cheaperdrive-hash. Console output only (no rayon,
+# plotters or HTML reports), to keep the dependency tree small.
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
+# Dev-only: property tests for cheaperdrive-hash.
+proptest = { version = "1", default-features = false, features = ["std"] }
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = "0.3"
