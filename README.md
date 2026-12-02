@@ -6,7 +6,13 @@ Your files, your bucket, no lock-in, no scanning.
 
 cheaperdrive itself never scans your files. Your storage provider's own terms still apply to what you keep in its bucket.
 
-> **Status:** early development. There is nothing to deploy yet.
+> **Status:** early development. A deploy today gives you only the app shell and a health check, no file features yet.
+
+## Deploy
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/AGregDev/cheaperdrive)
+
+The button copies this repository to your GitHub account and deploys it to your Cloudflare account. It creates the D1 database and the R2 bucket for you.
 
 ## What it is not
 
