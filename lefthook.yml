@@ -1,0 +1,26 @@
+# Git hooks, managed by lefthook. `pnpm install` installs them through
+# lefthook's install script (skipped when CI is set); `pnpm exec lefthook
+# install` does the same by hand.
+
+pre-commit:
+  parallel: true
+  jobs:
+    # Formats the staged files Prettier knows and re-stages them.
+    # .prettierignore and .gitignore still apply to explicit paths.
+    - name: prettier
+      run: pnpm exec prettier --write --ignore-unknown --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+
+    - name: eslint
+      glob: "*.{ts,tsx,js}"
+      run: pnpm exec eslint --max-warnings 0 --no-warn-ignored {staged_files}
+
+    # Only runs when .rs files are staged; checks, never rewrites.
+    - name: rustfmt
+      glob: "*.rs"
+      run: cargo fmt --all -- --check
+
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: pnpm exec commitlint --edit {1}
