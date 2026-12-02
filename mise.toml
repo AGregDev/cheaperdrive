@@ -15,3 +15,8 @@ node = "24.20.0"
 # Must match "packageManager" in package.json.
 pnpm = "12.25.1"
 just = "1.59.0"
+# Rust test, coverage and audit tools, as prebuilt binaries.
+cargo-nextest = "0.9.152"
+cargo-deny = "0.22.2"
+# Not in mise's registry yet, so it comes straight from the GitHub releases.
+"github:taiki-e/cargo-llvm-cov" = "0.9.2"

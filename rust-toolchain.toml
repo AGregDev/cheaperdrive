@@ -1,5 +1,6 @@
 [toolchain]
 channel = "1.100.0"
-components = ["rustfmt", "clippy"]
+# llvm-tools: needed by cargo-llvm-cov (`just coverage`).
+components = ["rustfmt", "clippy", "llvm-tools"]
 targets = ["wasm32-unknown-unknown"]
 profile = "minimal"
