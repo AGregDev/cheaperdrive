@@ -26,11 +26,13 @@ doctor:
 
 # `mise exec` below: pnpm may not be on PATH yet right after `mise install`.
 
-# Install the pinned tools and dependencies, then run doctor.
+# Install the pinned tools, dependencies, the e2e browser and the git hooks, then run doctor.
 setup: && doctor
     mise install
     rustup toolchain install
     mise exec -- pnpm install --frozen-lockfile
+    mise exec -- pnpm --filter @cheaperdrive/e2e exec playwright install chromium
+    mise exec -- pnpm exec lefthook install
 
 # Start the local S3 emulator and wait until it answers (30 s timeout).
 [windows]
@@ -123,17 +125,25 @@ lint:
 typecheck:
     pnpm typecheck
 
-# Run all tests against the local services; always stops them afterwards.
+# Run the unit tests, then the integration tests against the local services.
+test: test-unit test-integration
+
+# Run the unit, property and doc tests. No Docker needed.
+test-unit:
+    pnpm test
+    cargo nextest run --workspace
+    cargo test --workspace --doc
+
+# Run the integration tests against the S3 emulator; always stops it afterwards.
 [windows]
 [script("pwsh", "-NoLogo", "-NoProfile")]
-test:
+test-integration:
     $code = 0
     try {
         $steps = @(
             { & '{{ just }}' services-up },
             { & '{{ just }}' _s3-smoke },
-            { pnpm test },
-            { cargo test --workspace }
+            { pnpm test:integration }
         )
         foreach ($step in $steps) {
             & $step
@@ -145,15 +155,37 @@ test:
     }
     exit $code
 
-# Run all tests against the local services; always stops them afterwards.
+# Run the integration tests against the S3 emulator; always stops it afterwards.
 [unix]
 [script("bash", "-euo", "pipefail")]
-test:
+test-integration:
     trap "'{{ just }}' services-down" EXIT
     '{{ just }}' services-up
     '{{ just }}' _s3-smoke
-    pnpm test
-    cargo test --workspace
+    pnpm test:integration
+
+# Run the end-to-end tests (Playwright and axe) against a local build on :8788.
+e2e:
+    pnpm e2e
+
+# Measure test coverage: lcov files in apps/*/coverage/ and target/lcov.info.
+coverage:
+    pnpm coverage
+    cargo llvm-cov nextest --workspace --lcov --output-path target/lcov.info
+    cargo llvm-cov report --summary-only
+
+# Run the hashing benchmarks (criterion; reports in target/criterion/).
+bench:
+    cargo bench -p cheaperdrive-hash --bench hash
+
+# Run the hashing benchmarks in criterion's quick mode, for a rough number.
+bench-quick:
+    cargo bench -p cheaperdrive-hash --bench hash -- --quick
+
+# Check dependencies for known vulnerabilities, licenses and sources.
+audit:
+    pnpm audit
+    cargo deny check
 
 # Smoke check: the S3 emulator answers with an S3 error document (no credentials sent).
 [private]
@@ -179,10 +211,11 @@ _s3-smoke:
     fi
     echo "S3 smoke check OK"
 
-# Build the web app, the Worker bundle and the Rust crates.
+# Build the web app, the Worker bundle and the Rust crates (hash also for wasm32).
 build:
     pnpm build
     cargo build --workspace
+    cargo check -p cheaperdrive-hash --target wasm32-unknown-unknown
 
 # Apply all automatic fixes: lint fixes first, then formatting.
 fix:
@@ -191,5 +224,8 @@ fix:
     cargo clippy --fix --allow-dirty --allow-staged --workspace --all-targets
     cargo fmt --all
 
-# Everything CI runs, in CI's order.
-ci: fmt-check lint typecheck test build
+# Everything CI runs on Linux, in CI's order. Needs Docker.
+ci: fmt-check lint typecheck test e2e build
+
+# Everything except the Docker tests; CI runs this on Windows.
+ci-no-docker: fmt-check lint typecheck test-unit e2e build
