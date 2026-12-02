@@ -1,0 +1,35 @@
+# Secrets and local config: never commit
+.env*
+!.env.example
+.dev.vars*
+!.dev.vars.example
+mise.local.toml
+
+# Cloudflare Wrangler local state
+.wrangler/
+
+# Node
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Rust
+target/
+
+# Test output
+playwright-report/
+test-results/
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Editors and OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
