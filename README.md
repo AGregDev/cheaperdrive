@@ -4,6 +4,8 @@ A self-hosted Google Drive alternative for families. You deploy your own copy to
 
 Your files, your bucket, no lock-in, no scanning.
 
+cheaperdrive itself never scans your files. Your storage provider's own terms still apply to what you keep in its bucket.
+
 > **Status:** early development. There is nothing to deploy yet.
 
 ## What it is not

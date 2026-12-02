@@ -61,7 +61,7 @@ Steps marked **[CF]** are manual in the Cloudflare dashboard.
 **Cloudflare Access setup**
 
 1. **[CF]** Create an Access application for the Worker hostname.
-2. **[CF]** Add an allow policy listing family emails.
+2. **[CF]** Add an allow policy with only the owner's email. Add family emails after the owner has signed in once (see First login).
 3. **[CF]** Add a bypass policy for `/s/*` so share links reach the Worker.
 4. **[CF]** Create a service token for the CLI and add a service-auth policy for it.
 5. **[CF]** Copy the Access team domain and the application's audience (`aud`) tag into the Worker's settings, so the Worker can validate tokens.
@@ -70,7 +70,7 @@ Steps marked **[CF]** are manual in the Cloudflare dashboard.
 
 1. A family member opens the app; Access asks them to sign in.
 2. The Worker validates `Cf-Access-Jwt-Assertion`: signature against the team JWKS, `aud`, `iss` and expiry. It never trusts the email header alone.
-3. On first valid login, the Worker creates the user record and a home folder. How the owner account is chosen is open question 8.
+3. On first valid login, the Worker creates the user record and a home folder. The very first user becomes the owner, exactly once ([ADR 0016](docs/decisions/README.md)). That is why the allow policy holds only the owner's email until then.
 
 **First upload**
 
@@ -160,7 +160,6 @@ The table covers storage only. Workers Free allows 100,000 requests/day and 10 m
 2. **Hetzner Storage Box after v1.** Cheap, but a WebDAV server without multipart upload, and it changes the key layout.
 3. **B2 egress to Cloudflare.** Does Worker-to-B2 traffic count as free egress to Cloudflare under Backblaze's terms? The 3x free allowance covers normal use anyway.
 4. **Workers Free vs Paid.** Is 10 ms CPU per request enough? S3 signing must not hash part bodies in the Worker (for example, use `UNSIGNED-PAYLOAD`). If Paid is needed, the cost section must add $5/month.
-5. **Share links on a path or a separate hostname.** A `/s/*` bypass policy is simpler. A separate hostname isolates cookies and origins better.
-6. **Preview isolation mechanism.** `Content-Disposition: attachment` for risky types, a sandboxed origin with a strict CSP, or both. Decide in Phase 3.
-7. **Google One prices change often.** Plan names and prices need a re-check date in the README and in this brief.
-8. **How the owner account is chosen.** Either the first valid login becomes the owner, or the deploy sets an owner email. The first option lets any allowed family member claim the owner role by signing in first, so an owner email set at deploy is the safer default. This is an auth decision for Phase 3.
+5. **Google One prices change often.** Plan names and prices need a re-check date in the README and in this brief.
+
+Resolved in Phase 3 (see the [ADR index](docs/decisions/README.md)): the first valid login becomes the owner (ADR 0016); share links live on `/s/*` of the same hostname (ADR 0017); previews stay on the same origin with safe renderers (ADR 0018).
