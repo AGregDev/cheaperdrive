@@ -1,0 +1,22 @@
+{
+  "name": "@cheaperdrive/worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --config ../../wrangler.jsonc --ip 127.0.0.1 --port 8787",
+    "types": "wrangler types --config ../../wrangler.jsonc worker-configuration.d.ts",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local --config ../../wrangler.jsonc",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p test/tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "hono": "4.13.23",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.2",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12",
+    "wrangler": "4.170.0"
+  }
+}
