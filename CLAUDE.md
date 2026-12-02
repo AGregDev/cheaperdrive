@@ -1,0 +1,134 @@
+# cheaperdrive
+
+A self-hosted, open-source (MIT) Google Drive alternative for families. Each
+person deploys their own copy to their own Cloudflare account with the Deploy
+to Cloudflare button. The pitch is: your files, your bucket, no lock-in, no
+scanning.
+
+Never describe cheaperdrive as end-to-end encrypted or as private from the
+storage provider, and never claim it is always cheaper than Google One. See
+[PRODUCT.md](PRODUCT.md) for the brief and threat model.
+
+## Repo map
+
+| Path                      | What it is                                                                                           |
+| ------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `apps/worker/`            | Cloudflare Worker (Hono): API under `/api/*`, share links under `/s/*`, cron jobs                    |
+| `apps/worker/migrations/` | D1 migrations, forward-only (ADR 0019)                                                               |
+| `apps/web/`               | React + Vite PWA, served as static assets by the same Worker                                         |
+| `crates/hash/`            | `cheaperdrive-hash`: BLAKE3 hashing library, also built for `wasm32-unknown-unknown`                 |
+| `crates/cli/`             | `cheaperdrive` CLI binary: one-way backup and export                                                 |
+| `packages/`               | Shared TypeScript packages (none yet)                                                                |
+| `docs/architecture.md`    | Components and flows, as Mermaid diagrams                                                            |
+| `docs/decisions/`         | ADRs (`NNNN-title.md`) and `log.md`, the one-line log of small decisions                             |
+| `wrangler.jsonc`          | Worker config. It sits at the root so the Deploy button builds web and Worker together               |
+| `compose.yaml`            | Garage, the local S3 emulator for tests (Docker, local only)                                         |
+| `mise.toml`, `justfile`   | Pinned tools (Node, pnpm, just) and the task runner. Rust is pinned by `rust-toolchain.toml` instead |
+| `scripts/doctor.ps1`      | Checks the machine and prints the exact fix for anything missing                                     |
+| `.dev.vars.example`       | Names of the Worker secrets. Copy it to `.dev.vars` (gitignored) for local dev                       |
+
+## Commands
+
+Run everything through `just` from the repo root. Recipes run in PowerShell 7
+on Windows and bash on Linux. `just doctor` and `just setup` also need
+PowerShell 7 (`pwsh`) on Linux.
+
+First time on a machine: install mise, run `mise install` (this brings `just`),
+then `just setup`.
+
+| Command          | What it does                                                                                  |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| `just doctor`    | Check tools (MSVC Build Tools, mise, Rust, Node, just, Docker, gh)                            |
+| `just setup`     | Install pinned tools and dependencies                                                         |
+| `just dev`       | Start the S3 emulator, Vite on :5173 and the Worker on :8787 (Vite proxies `/api/` and `/s/`) |
+| `just fmt`       | Format TypeScript, Markdown, JSON, YAML and Rust                                              |
+| `just lint`      | ESLint and Clippy, warnings are errors                                                        |
+| `just typecheck` | `tsc` in every package                                                                        |
+| `just test`      | Start the S3 emulator, run all tests, stop it again                                           |
+| `just build`     | Build web, Worker and Rust                                                                    |
+| `just fix`       | Apply formatter and auto-fixable lint changes                                                 |
+| `just ci`        | Everything CI runs: format check, lint, typecheck, test, build                                |
+
+On Windows, run `mise install` (or `just setup`) in your own terminal, not
+from inside the Claude desktop app. The app is MSIX-packaged, so tools it
+installs land in its private, virtualized `AppData`, which PowerShell and
+`just` cannot see. An agent inside the app that must install tools sets
+`MISE_DATA_DIR` to a folder outside `AppData\Local` first.
+
+Narrower commands while iterating:
+
+- `pnpm --filter @cheaperdrive/worker test` or `pnpm --filter @cheaperdrive/web test`
+- `cargo test -p cheaperdrive-hash` or `cargo test -p cheaperdrive`
+- `cargo check -p cheaperdrive-hash --target wasm32-unknown-unknown`
+- `pnpm exec wrangler types` after changing `wrangler.jsonc` bindings (writes `apps/worker/worker-configuration.d.ts`)
+
+## Engineering standards
+
+- **I/O streams.** Never buffer a whole file in the Worker or CLI. Uploads go
+  in parts through the Worker (100 MB body limit). Downloads stream with
+  Range. No presigned URLs. Hashing (BLAKE3) happens on the client.
+- **TypeScript.** Strict mode. No type assertions (`as`): ESLint forbids them.
+  Parse every unknown value (request bodies, env, D1 rows, JSON) with zod and
+  use `z.infer` for the type. Typed errors. OpenAPI comes from the Hono route
+  schemas.
+- **Rust.** `thiserror` in libraries, `anyhow` only in the CLI binary,
+  `tracing` for logs. No `unwrap` or `expect` outside tests. Clippy runs with
+  `-D warnings`.
+- **D1.** Migrations are forward-only: never edit a migration that has been
+  applied, add a new one. A D1 `batch` is the transaction; there is no
+  `BEGIN`. Pre-check foreign keys in the Worker, because a deferred FK failure
+  only returns an opaque `internal error`.
+- **Docs.** Document every public function and type. Log each small decision
+  in `docs/decisions/log.md` (date, decision, reason). Write an ADR only for a
+  major decision.
+- **Tests.** Unit and integration tests for every change, e2e for critical
+  flows. Integration tests use local D1/R2 (Miniflare) and the Garage
+  emulator. Tests never touch a real bucket.
+- **Git.** Conventional Commits, one logical change per commit, one branch per
+  phase or slice.
+
+## Security rules
+
+- Never print, log, commit or echo keys, tokens or secrets, including in test
+  output and error messages.
+- Secrets live in `.dev.vars` or `.env.local`, which are gitignored. Only the
+  example files (`.dev.vars.example`, `.env.example`) are committed.
+- The repository is public. Before every push, check that no secrets, `.env*`
+  or `.dev.vars` files are staged: `git diff --cached --name-only`.
+- The Worker validates the `Cf-Access-Jwt-Assertion` JWT on every request
+  outside `/s/*` (ADR 0003). Share links under `/s/*` have their own checks
+  (ADR 0017).
+- S3 credentials are stored encrypted in D1 with the `MASTER_KEY` secret and
+  are write-only through the API (ADR 0009).
+
+## Ask the maintainer before
+
+- Choices that are hard to reverse: schemas, storage format, auth, public API
+  shape, new runtime dependencies of note.
+- Starting a phase or feature slice: present the plan first.
+- Merging a branch, pushing, creating a pull request or a repository.
+- Anything that touches a real Cloudflare account: `wrangler deploy`, any
+  `--remote` command, secrets, creating or deleting D1 databases or buckets.
+- Installing software on the machine. Give the exact command instead.
+
+Pick conventional defaults for everything else and log them in
+`docs/decisions/log.md`.
+
+## Definition of done
+
+A phase or slice is done only when:
+
+1. `just ci` passes locally (format check, lint, typecheck, tests, build) and
+   the output has been shown. No skipped or failing checks.
+2. New behaviour has tests, and every new public item is documented.
+3. Decisions are logged, and ADRs and `docs/architecture.md` are up to date.
+4. Each slice has had a security review.
+5. Commits are small Conventional Commits on the phase or slice branch, and
+   no secrets are staged.
+
+## Claude Code setup
+
+`.claude/settings.json` allows the read-only and project commands, asks before
+pushes, deploys and `--remote` commands, and blocks reading secret files. A
+PostToolUse hook (`.claude/hooks/format-file.js`) formats each file Claude
+edits: Prettier for web files, rustfmt for Rust.
