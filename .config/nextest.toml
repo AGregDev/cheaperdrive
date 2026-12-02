@@ -1,0 +1,23 @@
+# cargo-nextest configuration. Run: cargo nextest run --workspace
+# Profiles: `default` locally, `ci` in CI (`--profile ci`).
+# nextest does not run doctests: run `cargo test --workspace --doc` as well.
+# https://nexte.st/docs/configuration/
+
+[profile.default]
+# Stop at the first failure while iterating.
+fail-fast = true
+retries = 0
+# Flag tests slower than 30 s; kill them after 2 minutes (4 periods).
+slow-timeout = { period = "30s", terminate-after = 4 }
+
+[profile.ci]
+# Run every test so one CI run shows all failures. Flaky tests are fixed, not retried.
+fail-fast = false
+retries = 0
+slow-timeout = { period = "30s", terminate-after = 4 }
+# Print failure output both as it happens and again in the final summary.
+failure-output = "immediate-final"
+
+[profile.ci.junit]
+# Relative to the profile's store directory: target/nextest/ci/junit.xml
+path = "junit.xml"
