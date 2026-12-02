@@ -80,7 +80,7 @@ Recompute with `SUM(size)` on every quota check, or keep a counter on `users` up
 
 - **Move:** one guarded `UPDATE ... WHERE NOT EXISTS (descendant check)` in a batch; zero changed rows means the move would create a cycle. A trigger cannot do this check, because "the WITH clause cannot be used within a CREATE TRIGGER" ([SQLite WITH clause](https://www.sqlite.org/lang_with.html)).
 - **Breadcrumbs and permissions:** walk up from the item. Access is granted if the user owns the root, or a `folder_members` row exists on any ancestor (highest role wins).
-- **Roots:** folders with `parent_id IS NULL`. Each user has exactly one home folder (a root). Other roots are top-level shared folders.
+- **Roots:** folders with `parent_id IS NULL`. Each user has exactly one home folder (a root). Other roots are top-level shared folders. All roots share one name namespace across the family (`folders_live_name` uses `ifnull(parent_id, '')`), so a home folder takes its member's display name, with a number added when two members share a name.
 - **Subtree trash and restore:** `WITH RECURSIVE` over `folders`, then two updates (folders, files) in one batch.
 
 ### Names
@@ -458,7 +458,7 @@ Notes on the SQL:
 ## Open points
 
 1. **Windows paths over 260 characters.** The export command needs a rule: the long-path prefix, or a report. To decide in the export slice.
-2. **To verify on D1** in the schema slice. The SQL above runs on local SQLite 3.50.4 (tested: the one-owner index, the name-conflict triggers, the FTS triggers and rebuild, the subtree trash, `json_each`). Still unconfirmed on D1: `STRICT` tables, `DEFERRABLE INITIALLY DEFERRED` foreign keys, recursive CTEs in front of `UPDATE`, `RAISE(ABORT)` in triggers, external-content FTS5 and the `trigram` tokenizer. If any fail, the fallback is noted next to each rule above.
+2. **To verify on D1** in the schema slice. The SQL above runs on local SQLite 3.50.4 (tested: the one-owner index, the name-conflict triggers, the FTS triggers and rebuild, the subtree trash, `json_each`). On 2026-12-02 the migration also applied cleanly to local D1 (Wrangler 4.170.0, workerd 1.20261129.1), and all of these worked there: `STRICT` tables (a wrong type is rejected), `DEFERRABLE INITIALLY DEFERRED` foreign keys, recursive CTEs in front of `UPDATE`, `RAISE(ABORT)` in triggers, external-content FTS5 and the `trigram` tokenizer. Still to confirm on remote D1 at the first real deploy. One finding: a deferred foreign-key failure at commit comes back as an opaque `internal error; reference = ...`, not a foreign-key message, so the Worker must check that a version exists before it commits, instead of parsing the error.
 
 Resolved by the owner at sign-off (2026-12-02):
 
