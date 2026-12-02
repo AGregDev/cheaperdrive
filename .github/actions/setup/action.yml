@@ -1,0 +1,67 @@
+# Shared setup for the CI jobs: pinned tools, Rust, dependencies and,
+# optionally, the Playwright browser. Steps use bash, which every GitHub
+# runner has (Git Bash on Windows), so they work on Linux and Windows.
+name: Setup
+description: Install the pinned tools, the Rust toolchain, the pnpm dependencies and Chromium for Playwright.
+
+inputs:
+  playwright:
+    description: Install Chromium for the Playwright e2e tests ("true" or "false").
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    # Reads mise.toml: node, pnpm, just and the cargo tools.
+    - name: Install tools with mise
+      uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+    # Reads rust-toolchain.toml: version, components and the wasm32 target.
+    - name: Install the Rust toolchain
+      shell: bash
+      run: rustup toolchain install
+
+    - name: Cache cargo
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        # Only main writes the cache, so pull requests cannot fill it with branch builds.
+        save-if: ${{ github.ref == 'refs/heads/main' }}
+
+    - name: Find the pnpm store and the Playwright version
+      id: paths
+      shell: bash
+      run: |
+        echo "pnpm-store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+        # Browser builds follow playwright-core. Fall back to the lockfile hash if it is missing.
+        version="$(grep -oE "^  playwright-core@[0-9]+\.[0-9]+\.[0-9]+" pnpm-lock.yaml | head -n 1 | cut -d @ -f 2 || true)"
+        echo "playwright=${version:-${{ hashFiles('pnpm-lock.yaml') }}}" >> "$GITHUB_OUTPUT"
+
+    - name: Cache the pnpm store
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.paths.outputs.pnpm-store }}
+        key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: pnpm-store-${{ runner.os }}-
+
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    - name: Cache the Playwright browsers
+      if: inputs.playwright == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.os == 'Windows' && '~/AppData/Local/ms-playwright' || '~/.cache/ms-playwright' }}
+        key: playwright-${{ runner.os }}-${{ steps.paths.outputs.playwright }}
+
+    # @playwright/test lives in apps/e2e, so the command runs there.
+    # On Linux this always runs to get the system libraries; a cached browser is not downloaded again.
+    - name: Install Chromium with its system dependencies (Linux)
+      if: inputs.playwright == 'true' && runner.os == 'Linux'
+      shell: bash
+      run: pnpm --filter @cheaperdrive/e2e exec playwright install --with-deps chromium
+
+    - name: Install Chromium (Windows)
+      if: inputs.playwright == 'true' && runner.os == 'Windows'
+      shell: bash
+      run: pnpm --filter @cheaperdrive/e2e exec playwright install chromium

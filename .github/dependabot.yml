@@ -1,0 +1,19 @@
+# Dependabot updates the pinned GitHub Actions only.
+# npm and cargo dependencies are pinned by pnpm-lock.yaml and Cargo.lock and
+# checked by the audit workflow (`just audit`: pnpm audit and cargo deny),
+# which also runs weekly. We update them by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    # "/" covers .github/workflows; the second entry covers the composite actions.
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: ci
