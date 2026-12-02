@@ -1,0 +1,304 @@
+# Architecture
+
+This page shows how cheaperdrive fits together. It covers the parts, the main request flows and the scheduled jobs. The decisions behind it live in ADRs; see the index in [decisions/README.md](decisions/README.md). The product brief is [PRODUCT.md](../PRODUCT.md).
+
+## Overview
+
+cheaperdrive is one Cloudflare Worker per family. The Worker serves the React PWA as static assets and a Hono JSON API. It keeps metadata in D1 and file bytes in one bucket: the R2 binding by default, or an S3-compatible bucket (Backblaze B2 recommended). Cloudflare Access sits in front of the whole hostname, except the share-link path `/s/*`.
+
+Three rules shape everything below:
+
+- **The Worker does little CPU work.** Workers Free gives 10 ms of CPU per request; time spent waiting on the network does not count ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/)). So the Worker streams bytes and never hashes file content. Clients compute BLAKE3 hashes.
+- **The bucket is the source of truth for bytes.** Objects sit at plain keys (`files/<id>`, `versions/<id>/<versionId>`), and a scheduled job writes `manifest.json` so the bucket alone can be restored. See ADR 0006 (object keys and manifest): [decisions/0006-object-keys-and-manifest.md](decisions/0006-object-keys-and-manifest.md).
+- **Every request is authenticated, except share links.** The Worker validates the Access JWT itself. It does not rely on Access alone.
+
+## Components
+
+```mermaid
+flowchart LR
+  B["Browser PWA (family member)"]
+  C["Rust CLI (backup, export)"]
+  V["Anonymous visitor with a share link"]
+
+  subgraph CF["Cloudflare account"]
+    A["Cloudflare Access"]
+    subgraph W["Worker"]
+      S["Static assets (PWA and share page)"]
+      H["Hono API (/api/*)"]
+      SH["Share routes (/s/*)"]
+      T["Cron Triggers"]
+    end
+    D[("D1 metadata")]
+    RL["Rate Limiting binding"]
+  end
+
+  K[("Bucket: R2 binding or S3-compatible (B2)")]
+  M["manifest.json"]
+
+  B -->|"HTTPS, Access login"| A
+  C -->|"HTTPS, service token"| A
+  V -->|"HTTPS, /s/* bypass"| A
+  A -->|"Cf-Access-Jwt-Assertion"| H
+  A --> S
+  A -->|"no JWT on /s/*"| SH
+  H --> D
+  SH --> D
+  SH --> RL
+  T --> D
+  H -->|"stream parts and ranges"| K
+  SH -->|"stream download"| K
+  T -->|"write, purge"| K
+  K --- M
+```
+
+- **Worker.** One script, one deploy. Routes: static assets, `/api/*` for the app and the CLI, `/s/*` for share links, and a `scheduled()` handler for Cron Triggers. Static assets are matched before the Worker runs, unless `run_worker_first` is set ([routing docs](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/)). Assets are public, open-source code with no user data, so serving them without a JWT check is fine. But in single-page-app mode, a browser navigation that matches no asset gets `index.html` without the Worker running. Opening `/s/<token>` or clicking a download link under `/api/` is such a navigation. So `run_worker_first` must list `/api/*` and `/s/*`; to verify in Phase 4.
+- **D1** holds the folder tree, names, versions, sessions, share links, settings and activity. The schema is ADR 0019: [decisions/0019-d1-schema.md](decisions/0019-d1-schema.md).
+- **Bucket.** A `StorageAdapter` interface has two implementations: the R2 binding, and S3-compatible requests signed with aws4fetch. Part bodies are not hashed in the Worker (`UNSIGNED-PAYLOAD`). There are no presigned URLs; all bytes pass through the Worker. See ADR 0005 (storage backends): [decisions/0005-storage-backends.md](decisions/0005-storage-backends.md).
+- **Clients.** The PWA and the Rust CLI share one BLAKE3 crate (native in the CLI, WASM in the browser).
+- **Cron Triggers.** Workers Free allows 5 Cron Triggers per account, Paid 1,000 ([limits](https://developers.cloudflare.com/workers/platform/limits/)). cheaperdrive needs two (hourly and daily), so a family can still run other Workers.
+
+## Auth
+
+ADRs: 0003 (Cloudflare Access auth) [decisions/0003-auth-with-cloudflare-access.md](decisions/0003-auth-with-cloudflare-access.md), 0007 (family accounts) [decisions/0007-family-accounts.md](decisions/0007-family-accounts.md), 0016 (owner is first login) [decisions/0016-owner-is-the-first-valid-login.md](decisions/0016-owner-is-the-first-valid-login.md).
+
+```mermaid
+sequenceDiagram
+  participant B as Browser or CLI
+  participant A as Cloudflare Access
+  participant W as Worker
+  participant J as Access certs endpoint
+  participant D as D1
+
+  alt Browser
+    B->>A: open app
+    A->>B: sign in with the identity provider
+    B->>A: request with CF_Authorization cookie
+  else CLI
+    B->>A: request with CF-Access-Client-Id and CF-Access-Client-Secret
+  end
+  A->>W: request plus Cf-Access-Jwt-Assertion
+  W->>W: find signing key by kid in the in-memory JWKS cache
+  opt kid unknown or cache stale
+    W->>J: GET /cdn-cgi/access/certs
+    J-->>W: public keys
+  end
+  W->>W: verify RS256 signature, aud, iss, exp and nbf
+  alt JWT has an email (person)
+    W->>D: find user by email
+    opt first valid login for this email
+      W->>D: one batch: insert user (owner if no owner yet) and home folder, log event
+    end
+  else JWT has common_name and no email (service token)
+    W->>D: find device by access_client_id = common_name
+    W->>W: reject if unknown or revoked, allow backup routes only
+  end
+  W-->>B: response, or 401 or 403
+```
+
+- **Validation.** The JWT comes in the `Cf-Access-Jwt-Assertion` header. The Worker checks the RS256 signature against the team's keys at `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`, then `aud` (the application's AUD tag) and `iss` (the team domain). Cloudflare recommends the header over the `CF_Authorization` cookie, because the cookie is not guaranteed to reach the origin ([validate JWTs](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)). A request without a valid JWT gets 401, including requests that reach the Worker through `workers.dev` and skip Access. The setup guide should also turn the `workers.dev` route off (`workers_dev = false`) as defence in depth.
+- **Key cache.** Access rotates signing keys every 6 weeks by default; old keys stay valid for 7 days after rotation (same page). The Worker caches the key set per isolate and refetches when it sees an unknown `kid`, at most once per short interval, so a flood of bad tokens cannot hammer the certs endpoint.
+- **Service tokens.** A service-token JWT has no `email`; `sub` is an empty string; `common_name` holds the token's Client ID ([application token](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/application-token/)). The Worker maps `common_name` to a registered device (`devices.access_client_id`). The owner registers the Client ID in settings; the secret never reaches cheaperdrive.
+- **Owner.** The first valid login becomes the owner. The insert picks the role in the same statement, and a partial unique index allows only one owner row, so two first logins at once cannot both win. The setup guide allows only the owner's email in Access until the owner has signed in once.
+- **CSRF.** State-changing routes accept only `application/json` or `application/octet-stream` bodies. Both force a CORS preflight, and the Worker sends no CORS headers. The Worker also rejects requests whose `Origin` is not the app's own origin, or whose `Sec-Fetch-Site` is present and not `same-origin`.
+
+## Upload
+
+ADRs: 0005 (storage backends), 0006 (object keys and manifest), 0008 (versions and trash) [decisions/0008-versions-and-trash.md](decisions/0008-versions-and-trash.md).
+
+```mermaid
+sequenceDiagram
+  participant C as Browser or CLI
+  participant W as Worker
+  participant D as D1
+  participant K as Bucket
+
+  C->>C: compute BLAKE3 of the file
+  C->>W: POST /api/uploads with folder, name, size, hash
+  W->>D: check folder permission and name
+  W->>K: create multipart upload
+  K-->>W: uploadId
+  W->>D: insert session only if bytes_used plus reserved plus size fits quota
+  W-->>C: sessionId, partSize, partCount
+  loop each part
+    C->>W: PUT /api/uploads/id/parts/n with the part body
+    W->>K: upload part as a stream
+    K-->>W: etag
+    W->>D: upsert part number, size, etag
+  end
+  Note over C,W: the connection drops
+  C->>W: GET /api/uploads/id
+  W->>D: read stored parts
+  W-->>C: parts already stored
+  C->>W: PUT only the missing parts
+  C->>W: POST /api/uploads/id/complete
+  W->>D: read parts, recheck quota with the actual size
+  W->>K: complete multipart upload with the part list
+  W->>D: one batch: file and version rows, bytes_used, activity event, session done
+  W-->>C: file id and version id
+```
+
+- **Part size.** R2 needs at least 5 MiB per part except the last, all parts except the last the same size, and at most 10,000 parts ([R2 multipart](https://developers.cloudflare.com/r2/objects/multipart-objects/)). The Worker request body limit is 100 MB on Free and Pro ([limits](https://developers.cloudflare.com/workers/platform/limits/)). The server picks the part size at session start: the smallest whole number of MiB that keeps the count at 10,000 or fewer, at least 8 MiB, at most 95 MiB. That caps one file at about 928 GiB. The Worker rejects a part whose `Content-Length` does not match.
+- **Resume.** The R2 binding has `uploadPart`, `abort` and `complete`, but no call to list parts ([R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)). So the Worker stores each part's number, size and ETag in D1 (`upload_parts`). `resumeMultipartUpload` does not check that the uploadId is valid (same page), so the Worker trusts only the uploadId stored in the session row. A re-sent part overwrites the stored row.
+- **Quota.** The quota check runs twice: at session start with the declared size (plus the declared sizes of the user's other active sessions), and at completion with the sum of the stored part sizes. Each check is one conditional SQL statement, so two sessions cannot both slip past the limit. If the session insert fails the quota check, the Worker aborts the multipart upload it just created.
+- **Order of writes.** Bytes go to the bucket first, then D1 commits. A crash in between leaves an orphan object, never a D1 row that points at nothing. The hourly job aborts expired sessions and their multipart uploads. R2 itself aborts incomplete multipart uploads after 7 days by default (R2 multipart page), so sessions expire after 6 days.
+- **Hash.** The Worker records the client's BLAKE3 hash but cannot check it (no hashing in the Worker). The CLI export command can verify hashes when it downloads. Streaming `request.body` into `uploadPart` needs a known length; to verify in the upload slice.
+
+## Download and preview
+
+ADR 0018 (preview isolation): [decisions/0018-preview-isolation.md](decisions/0018-preview-isolation.md).
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant W as Worker
+  participant D as D1
+  participant K as Bucket
+
+  B->>W: GET /api/files/id/raw with Range bytes=0-1048575
+  W->>D: check permission, read current version and object key
+  W->>K: get object with the range
+  alt range satisfiable
+    K-->>W: partial body stream
+    W-->>B: 206 Partial Content with Content-Range, streamed
+  else range not satisfiable
+    W-->>B: 416 Range Not Satisfiable
+  end
+  Note over W,B: headers on every raw response
+  Note over W,B: Content-Disposition attachment, CSP sandbox and default-src none, nosniff
+  B->>B: preview with img, video, escaped text or PDF.js
+```
+
+- **Streaming.** The Worker pipes the bucket's body stream into the response. It never buffers a whole file. Range requests make video seeking work. The R2 binding `get()` takes a `range` option and `onlyIf` conditions; when R2 cannot satisfy a range it throws an error ending in `(10039)` ([R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)), which the Worker maps to 416. The S3 adapter forwards the `Range` header on a signed GET.
+- **One range only.** A multi-range request gets the full body with 200. HTTP lets a server ignore `Range`.
+- **Headers.** Every raw response sends `Content-Disposition: attachment`, `Content-Security-Policy: sandbox; default-src 'none'` and `X-Content-Type-Options: nosniff`. So an uploaded HTML or SVG file cannot run script in the app's origin, even if opened directly.
+- **Previews.** The app shows previews only through safe elements: `<img>`, `<video>`, text inserted as escaped text, and PDF.js. `Content-Disposition` does not stop `<img>` or `<video>` from loading the bytes.
+- **Caching.** Responses carry `Cache-Control: private` and the object's ETag, so shared caches never keep a family file.
+
+## Share links
+
+ADR 0017 (share links on a path): [decisions/0017-share-links-on-a-path.md](decisions/0017-share-links-on-a-path.md).
+
+```mermaid
+sequenceDiagram
+  participant O as Family member
+  participant V as Anonymous visitor
+  participant A as Cloudflare Access
+  participant W as Worker
+  participant L as Rate limiter
+  participant D as D1
+  participant K as Bucket
+
+  O->>W: POST /api/shares with target and expiry
+  W->>W: make a random 256-bit token, hash it with SHA-256
+  W->>D: insert share link with token_hash only
+  W-->>O: link /s/token, shown once
+  V->>A: GET /s/token
+  A->>W: passes through, bypass policy on /s/*
+  W->>L: limit by client IP and by link
+  W->>D: look up token_hash
+  W->>W: reject if missing, revoked, expired or target in trash
+  W-->>V: set __Host- share cookie, 303 redirect to /s/
+  V->>W: GET /s/ and share page assets under /s/
+  V->>W: GET /s/files/id with the cookie
+  W->>D: recheck the link and that the file is inside the target
+  W->>K: get object, with range if asked
+  W-->>V: streamed download with attachment headers
+```
+
+- **Token.** 256 random bits from `crypto.getRandomValues`, base64url in the URL. D1 stores only the SHA-256 hash. Hashing a 32-byte token is cheap and does not break the "no file hashing in the Worker" rule. Because the token is random and long, a plain fast hash is enough; no salt is needed.
+- **Checks on every request.** Revocation and expiry are checked in D1 on every share request, not only on the first visit. Revoking a link stops downloads in progress at the next request.
+- **Cookie.** `__Host-` cookies must be `Secure`, have no `Domain`, and use `Path=/` ([MDN Set-Cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie)). So the share cookie is also sent to app paths; the app ignores it. It is `HttpOnly` and `SameSite=Lax`. `Strict` would drop the cookie on the redirect that follows a click from an email. The redirect removes the token from the address bar and history.
+- **Rate limits.** The Workers Rate Limiting binding allows periods of 10 or 60 seconds. Its counts are approximate, per Cloudflare location, and eventually consistent ([rate limit binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)). That is enough to slow token guessing. Whether the binding is available on Workers Free is to verify in the share-link slice.
+- **No JWT on `/s/*`.** Access Bypass turns off Access enforcement and does not log those requests ([Access policies](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/)). The Worker treats every `/s/*` request as anonymous and never reads an Access JWT there. All share assets are under `/s/`, because a visitor cannot load anything behind Access.
+
+## CLI backup
+
+ADR 0010 (backup CLI): [decisions/0010-rust-backup-cli.md](decisions/0010-rust-backup-cli.md).
+
+```mermaid
+sequenceDiagram
+  participant C as Rust CLI
+  participant A as Cloudflare Access
+  participant W as Worker
+  participant D as D1
+  participant K as Bucket
+
+  C->>C: scan local folders, reuse cached hash if size and mtime match
+  C->>C: BLAKE3 for new or changed files
+  C->>A: requests carry the service token
+  A->>W: forwards with a service-token JWT
+  W->>D: map common_name to device
+  C->>W: POST /api/backup/runs
+  W->>D: insert backup run for the device
+  loop batches of paths with hashes
+    C->>W: POST /api/backup/check
+    W->>D: compare with current versions in the device target folder
+    W-->>C: paths that need upload
+  end
+  opt not dry run
+    loop each file to send
+      C->>W: upload session, parts, complete
+      W->>K: multipart upload
+      W->>D: file and version rows
+    end
+    C->>W: PATCH /api/backup/runs/id with counts and status
+    W->>D: update backup run, log event
+  end
+```
+
+- **Dry run.** `--dry-run` uploads nothing and writes nothing on the server: no backup run, no session, no event. Whether it may still call the read-only check endpoint is an open point below.
+- **Skip unchanged.** The CLI keeps a local state file (path, size, mtime, hash), so it re-hashes only files that changed. The server compares each path's hash with the current version at that path. Batches use one JSON parameter read with `json_each`, because D1 allows at most 100 bound parameters per query ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)).
+- **Resume.** The CLI saves each open upload session id locally. After a crash it asks the server which parts are stored and sends the rest. It continues the same backup run if it is still `running`.
+- **Scope.** A device token works on backup routes only. It can add files and new versions in its target folder. It cannot delete, share or read other folders. Files that vanish locally are not deleted on the server (one-way backup).
+- **Dashboard.** The dashboard shows the last finished run per device from `backup_runs`.
+
+## Scheduled jobs
+
+ADRs: 0006 (object keys and manifest), 0008 (versions and trash).
+
+```mermaid
+flowchart TB
+  H["Hourly Cron Trigger"]
+  DY["Daily Cron Trigger"]
+  E["Expire upload sessions and abort multipart uploads"]
+  P["Trash purge: items trashed more than trash_days ago"]
+  R["Version retention: drop versions outside the policy"]
+  Q["Drain object_deletions: delete objects in the bucket"]
+  MW["Manifest writer"]
+  RC["Weekly: recompute bytes_used and report drift"]
+  D[("D1")]
+  K[("Bucket")]
+  M["manifest.json"]
+
+  H --> E
+  H --> P
+  H --> Q
+  DY --> R
+  DY --> MW
+  DY --> RC
+  E --> D
+  E --> K
+  P -->|"one batch: rows out, keys into outbox, bytes_used down"| D
+  R -->|"same pattern as purge"| D
+  Q -->|"read outbox"| D
+  Q -->|"delete keys"| K
+  MW -->|"read tree and current versions"| D
+  MW -->|"put"| M
+  M --- K
+  RC --> D
+```
+
+- **Small, resumable steps.** On Workers Free a Cron Trigger also gets 10 ms of CPU, 50 subrequests and 50 D1 queries per invocation ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [D1 limits](https://developers.cloudflare.com/d1/platform/limits/)). Each job handles a bounded batch and picks up the rest on the next run. A `db.batch()` counts as one query. Whether R2 binding calls count as subrequests is to verify in the scheduled-jobs slice.
+- **Outbox for deletes.** Purge and retention delete D1 rows and queue the object keys in `object_deletions` in one D1 batch. A batch is one transaction ([D1 Database API](https://developers.cloudflare.com/d1/worker-api/d1-database/)). A later step deletes the objects and then the outbox rows. A crash leaves a key to retry, never a row pointing at a deleted object.
+- **Retention.** Defaults: keep the last 10 versions or 30 days, trash for 30 days. The exact rule ("or" meaning a version survives if either limit keeps it) is in ADR 0008.
+- **Manifest.** The daily job writes `manifest.json` (tree, names, current version keys) through the storage adapter. The CLI export command rebuilds the tree from the bucket and this file.
+- **Timing.** Cron Triggers run in UTC. A new or changed schedule can take up to 15 minutes to propagate, and runs can be missed meanwhile ([Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)). Every job is idempotent, so a missed or repeated run is harmless.
+
+## Open points
+
+1. **Moving the previous version's object.** Keys are `files/<id>` for the current content and `versions/<id>/<versionId>` for older ones. The R2 binding has `head`, `get`, `put`, `delete`, `list` and the multipart calls, but no copy ([R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)). Keeping the old content on a new upload therefore means streaming it through the Worker (a `put` of a stream needs a known length), or a multipart copy for big files. The S3 adapter has server-side copy. The schema stores `object_key` per version, so either key strategy works; ADR 0006 must pick the flow.
+2. **Manifest size versus CPU.** Serialising a tree of 100,000 entries in one invocation may not fit in 10 ms of CPU on Workers Free. Options: write the manifest in pages (one file per top folder, or NDJSON parts), or require Workers Paid for big trees. To measure in the manifest slice.
+3. **Dry-run and the server.** "Sends nothing" could mean "uploads nothing" (the CLI may call the read-only check endpoint, more accurate) or "no network at all" (uses only the local state file). This page assumes the first.
+4. **Rate Limiting binding on Workers Free.** If it is not available, share-link rate limits need another store (for example a D1 counter, which costs writes).
+5. **Access JWT on `/s/*`.** Unverified whether Access adds a JWT on bypassed paths. The design does not depend on it.
+6. **`run_worker_first` on `/api/*` and `/s/*`.** Decided (see Components); Phase 4 must confirm with a test that a navigation to `/s/<token>` and to a raw-file URL reaches the Worker.
