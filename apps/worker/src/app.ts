@@ -2,7 +2,8 @@
  * The Hono app: middleware order, routes and error handling.
  *
  * Request flow for `/api/*` (except `GET /api/health`, which is public):
- * 0. Headers: every response gets `Cache-Control: no-store` and `nosniff`.
+ * 0. Headers: every response gets `nosniff`, and `Cache-Control: no-store`
+ *    unless the route set its own (raw downloads do).
  * 1. CSRF: unsafe methods need an `Origin` equal to the request's own origin.
  * 2. Identity: the dev identity on localhost, else Access settings (503),
  *    the Access JWT (401) and its claims (403 for service tokens).
@@ -10,48 +11,49 @@
  *
  * `/s/*` never runs this middleware and never mounts the API (ADR 0017).
  */
-import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
+// @hono/zod-openapi first: it adds `.openapi()` to zod before any schema
+// module runs.
+import { createRoute, OpenAPIHono, type Hook } from "@hono/zod-openapi";
+import { LISTING_PAGE_SIZE } from "@cheaperdrive/api";
 import type { MiddlewareHandler } from "hono";
+import { HTTPException } from "hono/http-exception";
 import {
   ACCESS_JWT_HEADER,
   createAccessVerifier,
   getAccessJwks,
   type JwksFactory,
 } from "./access";
-import { errorResponse } from "./errors";
-import { ErrorBodySchema, HealthSchema, MeSchema } from "./schemas";
+import { ApiError, errorResponse } from "./errors";
+import { registerFileRoutes } from "./files";
+import { registerFolderRoutes } from "./folders";
+import {
+  ACCESS_SECURITY_SCHEME,
+  commonErrors,
+  userSecurity,
+  type AppEnv,
+} from "./routing";
+import { HealthSchema, MeSchema } from "./schemas";
 import { devAccessEmail, parseAccessSettings } from "./settings";
-import { createUser, findUser, touchLastSeen, type CurrentUser } from "./users";
+import { storageFor, type StorageAdapter } from "./storage";
+import { registerUploadRoutes } from "./uploads";
+import { createUser, findUser, touchLastSeen } from "./users";
 
-/** Hono environment of the app: Worker bindings and per-request variables. */
-export interface AppEnv {
-  Bindings: Env;
-  Variables: {
-    /** The signed-in user, set by the identity middleware. */
-    user: CurrentUser;
-  };
-}
+export { ACCESS_SECURITY_SCHEME, type AppEnv } from "./routing";
 
-/** Options for {@link createApp}; tests inject a key set here. */
+/** Options for {@link createApp}; tests inject dependencies here. */
 export interface AppOptions {
   /** Key getter per team domain. Default: the cached remote Access JWKS. */
   jwks?: JwksFactory;
+  /** Most entries per folder listing page. Default: `LISTING_PAGE_SIZE`. */
+  listingPageSize?: number;
+  /** The storage backend for an environment. Default: {@link storageFor}. */
+  storage?: (env: Env) => StorageAdapter;
 }
-
-/** Name of the OpenAPI security scheme for the Access token. */
-export const ACCESS_SECURITY_SCHEME = "cloudflareAccess";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 let devIdentityWarned = false;
 let settingsWarned = false;
-
-function errorContent(description: string) {
-  return {
-    description,
-    content: { "application/json": { schema: ErrorBodySchema } },
-  };
-}
 
 const healthRoute = createRoute({
   method: "get",
@@ -72,33 +74,58 @@ const meRoute = createRoute({
   summary: "The signed-in user",
   description:
     "Returns the user and their home folder. The first request of a new email creates both; the first user ever becomes the owner.",
-  security: [{ [ACCESS_SECURITY_SCHEME]: [] }],
+  security: userSecurity,
   responses: {
     200: {
       description: "The signed-in user and their home folder.",
       content: { "application/json": { schema: MeSchema } },
     },
-    401: errorContent(
-      "`unauthenticated`: no Access token, or one that fails validation.",
-    ),
-    403: errorContent(
-      "`forbidden`: a service token; `account_disabled`: the owner disabled this account.",
-    ),
-    500: errorContent("`internal`: an unexpected failure."),
-    503: errorContent(
-      "`access_not_configured`: ACCESS_TEAM_DOMAIN or ACCESS_AUD is missing or invalid.",
-    ),
+    ...commonErrors(false),
   },
 });
 
 /**
- * Every `/api/*` response, errors included, must never be cached (it is
- * per-user) or sniffed as another content type.
+ * Every `/api/*` response, errors included, must never be sniffed as another
+ * content type, and is `no-store` (it is per-user) unless the route chose
+ * its own `Cache-Control`, as raw downloads do (`private, no-cache`).
  */
 const apiHeaders: MiddlewareHandler<AppEnv> = async (c, next) => {
   await next();
-  c.res.headers.set("Cache-Control", "no-store");
+  if (!c.res.headers.has("Cache-Control")) {
+    c.res.headers.set("Cache-Control", "no-store");
+  }
   c.res.headers.set("X-Content-Type-Options", "nosniff");
+};
+
+/**
+ * Failed zod checks answer with the shared error body: `invalid_name` with
+ * the rule's message when the field is `name`, else `invalid_request`.
+ */
+export const validationHook: Hook<
+  unknown,
+  AppEnv,
+  string,
+  Response | undefined
+> = (result, c) => {
+  if (result.success) {
+    return undefined;
+  }
+  const nameIssue = result.error.issues.find(
+    (issue) => issue.path.length === 1 && issue.path[0] === "name",
+  );
+  if (nameIssue !== undefined) {
+    return errorResponse(c, "invalid_name", nameIssue.message);
+  }
+  const fields = [
+    ...new Set(result.error.issues.map((issue) => issue.path.join("."))),
+  ].filter((field) => field !== "");
+  return errorResponse(
+    c,
+    "invalid_request",
+    fields.length === 0
+      ? undefined
+      : `The request is not valid: check ${fields.join(", ")}.`,
+  );
 };
 
 /** Rejects unsafe methods unless `Origin` is the request's own origin. */
@@ -190,7 +217,11 @@ function identityMiddleware(jwks: JwksFactory): MiddlewareHandler<AppEnv> {
 
 /** Builds the app. Production uses the defaults; tests pass a JWKS factory. */
 export function createApp(options: AppOptions = {}): OpenAPIHono<AppEnv> {
-  const app = new OpenAPIHono<AppEnv>();
+  const app = new OpenAPIHono<AppEnv>({ defaultHook: validationHook });
+  const routeOptions = {
+    listingPageSize: options.listingPageSize ?? LISTING_PAGE_SIZE,
+    storage: options.storage ?? storageFor,
+  };
 
   app.openAPIRegistry.registerComponent(
     "securitySchemes",
@@ -226,10 +257,21 @@ export function createApp(options: AppOptions = {}): OpenAPIHono<AppEnv> {
     return c.json(body, 200);
   });
 
+  registerFolderRoutes(app, routeOptions);
+  registerUploadRoutes(app, routeOptions);
+  registerFileRoutes(app, routeOptions);
+
   // Unknown /api/* paths, and every /s/* path until share links exist.
   app.notFound((c) => errorResponse(c, "not_found"));
 
   app.onError((error, c) => {
+    if (error instanceof ApiError) {
+      return errorResponse(c, error.code, error.message);
+    }
+    // Hono's own request checks: malformed JSON, an unsupported media type.
+    if (error instanceof HTTPException && error.status < 500) {
+      return errorResponse(c, "invalid_request");
+    }
     console.error(`unhandled error: ${error.name}: ${error.message}`);
     return errorResponse(c, "internal");
   });

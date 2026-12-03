@@ -8,6 +8,7 @@
  */
 import { UserRole } from "@cheaperdrive/api";
 import { z } from "zod";
+import { d1Message, type Db } from "./db";
 import { nameKey } from "./names";
 import { uuidv7 } from "./uuid";
 
@@ -23,7 +24,7 @@ export interface CurrentUser {
 }
 
 /** The D1 methods this module uses; `env.DB` satisfies it. */
-export type UserDb = Pick<D1Database, "prepare" | "batch">;
+export type UserDb = Db;
 
 /** `last_seen_at` is written at most this often per user. */
 export const LAST_SEEN_INTERVAL_MS = 60 * 60 * 1000;
@@ -117,14 +118,6 @@ export async function findUser(
     lastSeenAt: user.last_seen_at,
     disabledAt: user.disabled_at,
   };
-}
-
-function d1Message(error: unknown): string {
-  if (!(error instanceof Error)) {
-    return String(error);
-  }
-  const cause = error.cause instanceof Error ? error.cause.message : "";
-  return `${error.message} ${cause}`;
 }
 
 /** D1 messages for the UNIQUE failures handled below, as workerd reports them. */
