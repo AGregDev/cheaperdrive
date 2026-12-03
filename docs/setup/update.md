@@ -38,7 +38,7 @@ Your copy starts as a single commit made by Cloudflare, with no link to cheaperd
    git merge upstream/main --allow-unrelated-histories
    ```
 
-   Git reports many lines like `CONFLICT (add/add)` and "Automatic merge failed". That is expected the first time, because the two histories are not linked yet.
+   Git reports many lines like `CONFLICT (add/add)` and "Automatic merge failed". That is expected the first time, because the two histories are not linked yet. On Windows you may also see `LF will be replaced by CRLF` warnings; they are harmless.
 
 3. Take cheaperdrive's version of every file:
 
@@ -52,10 +52,32 @@ Your copy starts as a single commit made by Cloudflare, with no link to cheaperd
    git show HEAD:wrangler.jsonc
    ```
 
-   Then open `wrangler.jsonc` in a text editor and make three changes:
-   - Change `"name": "cheaperdrive",` to your old name, for example `"name": "cheaperdrive-family",`.
-   - Below `"migrations_dir": "apps/worker/migrations",` add your old `database_id` line, for example `"database_id": "0a1b2c3d-…",`.
-   - Below `"bucket_name": "cheaperdrive-files",` add your old `preview_bucket_name` line, if your old file has one.
+   Then open `wrangler.jsonc` in a text editor (on Windows: `notepad wrangler.jsonc`) and make three changes. Copy the values from your old file; keep the comma at the end of each line.
+   - Near the top, change `"name": "cheaperdrive",` to your old name, for example `"name": "cheaperdrive-family",`.
+   - In the `d1_databases` block, add your old `database_id` line below `"migrations_dir"`.
+   - In the `r2_buckets` block, add your old `preview_bucket_name` line below `"bucket_name"`, if your old file has one.
+
+   The two blocks must end up like this, with your own ID. `database_id` belongs in `d1_databases`, never in `r2_buckets`:
+
+   ```jsonc
+     "d1_databases": [
+       {
+         "binding": "DB",
+         "database_name": "cheaperdrive",
+         "migrations_dir": "apps/worker/migrations",
+         "database_id": "<your database ID>",
+       },
+     ],
+     "r2_buckets": [
+       {
+         "binding": "BUCKET",
+         "bucket_name": "cheaperdrive-files",
+         "preview_bucket_name": "cheaperdrive-files",
+       },
+     ],
+   ```
+
+   If your old file has a different `database_name` or `bucket_name` (you changed the names in the Deploy form), keep your own names too.
 
    Save the file. Check that it differs from cheaperdrive only in those lines:
 
@@ -64,7 +86,7 @@ Your copy starts as a single commit made by Cloudflare, with no link to cheaperd
    git diff upstream/main -- wrangler.jsonc
    ```
 
-   The first command must list only `wrangler.jsonc`. The second must show only your `name`, `database_id` and `preview_bucket_name` lines.
+   The first command must list only `wrangler.jsonc`. The second must show only your `name`, `database_id` and `preview_bucket_name` lines, and the `database_id` line must sit right below `"migrations_dir"`. If anything else shows up, fix it before you go on.
 
 5. Save the update and send it to GitHub:
 
@@ -76,29 +98,54 @@ Your copy starts as a single commit made by Cloudflare, with no link to cheaperd
 
 6. Cloudflare builds and deploys the new version, which takes a few minutes. You can follow it on your Worker's page under **Workers & Pages**. <!-- verify label in live check -->
 
-7. Open `<your address>/api/health` and sign in. It shows `{"status":"ok"}`.
+7. Check that the new version runs. Open `<your address>/s/test` in a private browser window. It needs no sign-in and shows `{"error":{"code":"not_found","message":"Not found."}}`. If it shows a plain `404 Not Found`, the old version still runs: wait a few minutes and try again, or look for a failed build (see [If the build fails](#if-the-build-fails)).
+8. Open `<your address>/api/health` and sign in. It shows `{"status":"ok"}`.
 
 Keep the folder: later updates start from it.
 
 ## Later updates
 
-In the folder of your copy:
+1. In the folder of your copy, bring in cheaperdrive's changes:
 
-```sh
-git pull
-git fetch upstream
-git merge upstream/main -m "chore: update cheaperdrive"
-git push
-```
+   ```sh
+   git pull
+   git fetch upstream
+   git merge upstream/main -m "chore: update cheaperdrive"
+   ```
 
-Usually Git merges everything by itself and keeps your three lines. If it reports a conflict in `wrangler.jsonc`, open the file, keep your own `name`, `database_id` and `preview_bucket_name`, and take everything else from cheaperdrive. Delete the conflict markers (`<<<<<<<`, `=======` and `>>>>>>>`), then:
+   Usually Git merges everything by itself and keeps your three lines.
 
-```sh
-git add wrangler.jsonc
-git commit -m "chore: update cheaperdrive"
-git push
-```
+2. If Git reports a conflict in `wrangler.jsonc`, open the file, keep your own `name`, `database_id` and `preview_bucket_name`, and take everything else from cheaperdrive. Delete the conflict markers (`<<<<<<<`, `=======` and `>>>>>>>`), then:
+
+   ```sh
+   git add wrangler.jsonc
+   git commit -m "chore: update cheaperdrive"
+   ```
+
+3. Check that your copy differs from cheaperdrive only in your three lines:
+
+   ```sh
+   git diff upstream/main --stat
+   ```
+
+   It must list only `wrangler.jsonc`.
+
+4. Send it to GitHub, then do checks 7 and 8 of the first update:
+
+   ```sh
+   git push
+   ```
 
 ## If the build fails
 
-The build runs on Cloudflare after each push. If it fails, your old version keeps running. Open the failed build on your Worker's page to see the error, and [open an issue](https://github.com/AGregDev/cheaperdrive/issues) with the error message. Remove any secrets or email addresses from it first.
+The build runs on Cloudflare after each push. If it fails, your old version keeps running. Open the failed build on your Worker's page to see the error.
+
+The most common cause is a line in the wrong place in `wrangler.jsonc`. Compare yours with the blocks in step 4 of the first update, fix it, then commit and push again:
+
+```sh
+git add wrangler.jsonc
+git commit -m "fix: wrangler.jsonc after update"
+git push
+```
+
+If that does not help, [open an issue](https://github.com/AGregDev/cheaperdrive/issues) with the error message. Remove any secrets or email addresses from it first.

@@ -17,7 +17,10 @@ You will make two Access applications:
 
 - **A Cloudflare Zero Trust organization on the Free plan.** In the Cloudflare dashboard, select **Zero Trust**. The first time, it shows a welcome page: select **Get started**, pick a team name, and under **Choose a plan** select **Select plan** on **Zero Trust Free**. The Free plan covers up to 50 people; above that, Cloudflare charges $7 per seat per month (prices checked on 2026-12-03). Cloudflare may ask for a payment method even for the Free plan. ([Create a Zero Trust organization](https://developers.cloudflare.com/cloudflare-one/setup/))
 - **Sign-in with an email code.** Out of the box, Access offers only one login method, **Cloudflare**: signing in with a Cloudflare account, which your family does not have. Go to **Zero Trust** > **Integrations** > **Identity providers**, add **One-time PIN**, and save it. Access then emails each person a code when they sign in. <!-- verify label in live check --> ([Identity providers](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/))
-- **An up-to-date copy.** Copies deployed before sign-in was added show only the heading "cheaperdrive" and one line of text, and do not check sign-ins yet. If yours looks like that, [update your copy](update.md) first. You can still do steps 1 and 2 before updating.
+- **An up-to-date copy.** Open `<address>/s/test`.
+  - `{"error":{"code":"not_found","message":"Not found."}}` means your copy is up to date.
+  - A plain `404 Not Found` means your copy is from before sign-in was added and does not check sign-ins yet. [Update your copy](update.md) before step 3. You can do steps 1 and 2 first.
+  - If it asks you to sign in, you have done step 1 but not step 2. Check again after step 2.
 - **Your cheaperdrive address.** This is the address the Deploy button gave you, such as `https://cheaperdrive.yourname.workers.dev`, or your own custom domain. Below it is written as `<address>`, and the part without `https://` as `<hostname>`.
 
 Use one address for your family. If you want both the `workers.dev` address and a custom domain, add both hostnames to each of the two applications below.
