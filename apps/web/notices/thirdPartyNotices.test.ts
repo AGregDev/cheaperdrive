@@ -273,6 +273,25 @@ describe("thirdPartyNotices", () => {
     expect(source).toContain("zod license");
   });
 
+  it("lists a node_modules package whatever its name, and skips workspace code", () => {
+    const header = path.join(dir, "header.txt");
+    writeFileSync(header, "WASM crates");
+    const lookalike = installed("@cheaperdrive/lookalike", "lookalike license");
+    const { main } = thirdPartyNotices({ headerFile: header });
+    const context = generate(main, {
+      "i.js": chunk(
+        `${lookalike}/index.js`,
+        // A workspace package, as Vite resolves it: its real path.
+        `${dir.replaceAll("\\", "/")}/packages/api/src/index.ts`,
+      ),
+    });
+    const emitted: unknown = context.emitFile.mock.calls[0]?.[0];
+    const source = String(Reflect.get(Object(emitted), "source"));
+    expect(source).toContain("@cheaperdrive/lookalike 1.0.0");
+    expect(source).toContain("lookalike license");
+    expect(source).not.toContain("packages/api");
+  });
+
   it("fails the build when a bundled package has no license text", () => {
     const header = path.join(dir, "header.txt");
     writeFileSync(header, "WASM crates");
