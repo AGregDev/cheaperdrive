@@ -5,3 +5,5 @@ coverage/
 target/
 crates/
 apps/worker/worker-configuration.d.ts
+# Written by `just wasm` (wasm-bindgen); CI checks it is unchanged.
+apps/web/src/hash/generated/
