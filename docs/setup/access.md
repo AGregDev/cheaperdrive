@@ -75,12 +75,15 @@ cheaperdrive needs two values to check sign-ins: your team domain and the applic
 2. Find the **AUD tag**. Go to **Zero Trust** > **Access controls** > **Applications**, select **Edit** on the `cheaperdrive` application from step 1 (not the share links one), and under **Additional settings** copy the **Application Audience (AUD) Tag**. <!-- verify label in live check -->
    - Use only the AUD tag of this application. An AUD tag from another Access application would let everyone that application allows sign in to cheaperdrive, and the first of them would become the owner.
 3. Go to **Workers & Pages**, select your cheaperdrive Worker, then **Settings**. <!-- verify label in live check -->
-4. Under **Variables and Secrets**, the Deploy form already created `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` with placeholder values. Edit them: <!-- verify label in live check -->
+4. Under **Variables and Secrets**, the Deploy form already created `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` with placeholder values. Set them, each with the **Type** **Secret**: <!-- verify label in live check -->
    - `ACCESS_TEAM_DOMAIN`: your team domain, with `https://` and without a slash at the end.
    - `ACCESS_AUD`: the AUD tag.
+
+   If a name is missing, add it with **Add**. If its **Type** shows **Text**, delete it and add it again as **Secret**. <!-- verify label in live check -->
+
 5. Select **Deploy** to save. <!-- verify label in live check -->
 
-Until both values are set, cheaperdrive shows "Access is not set up" and refuses every request. Both values are Worker secrets, so later updates of your copy keep them.
+Until both values are set, cheaperdrive shows "Access is not set up" and refuses every request. Saved as secrets, they survive every update of your copy. Before December 2026, an update deleted any of them saved as **Text**; if your copy says "Access is not set up" after an update, add them again as **Secret**.
 
 Docs: [Find the AUD tag](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/), [Worker secrets in the dashboard](https://developers.cloudflare.com/workers/configuration/secrets/).
 
