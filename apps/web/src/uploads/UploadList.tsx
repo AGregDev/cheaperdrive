@@ -165,6 +165,10 @@ export function conflictMessage(name: string): string {
   return `"${name}" already exists in this folder.`;
 }
 
+/** What the two buttons of the same-name dialog do. */
+export const CONFLICT_CHOICES_MESSAGE =
+  "Keep both adds the new file with a number after its name. Skip leaves it out.";
+
 /**
  * The same-name dialog. It opens while the queue waits for an answer:
  * Keep both (the server renames the new file) or Skip. Escape means Skip.
@@ -202,6 +206,7 @@ function ConflictForm({ conflict }: { conflict: ConflictPrompt }): JSX.Element {
     <>
       <Heading slot="title">Name already taken</Heading>
       <p>{conflictMessage(conflict.name)}</p>
+      <p>{CONFLICT_CHOICES_MESSAGE}</p>
       {conflict.othersInBatch > 0 && (
         <CheckboxField isSelected={applyToAll} onChange={setApplyToAll}>
           <CheckboxButton className="checkbox">

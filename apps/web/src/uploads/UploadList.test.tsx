@@ -13,6 +13,7 @@ import { ApiError } from "../api/client";
 import { AppServicesContext, type AppServices } from "../context";
 import { UploadQueue } from "./queue";
 import {
+  CONFLICT_CHOICES_MESSAGE,
   ConflictDialog,
   progressText,
   UploadAnnouncer,
@@ -197,6 +198,8 @@ describe("ConflictDialog", () => {
     expect(dialog.textContent).toContain(
       '"a.txt" already exists in this folder.',
     );
+    // The dialog says what each button does.
+    expect(dialog.textContent).toContain(CONFLICT_CHOICES_MESSAGE);
     expect(
       within(dialog).getByRole("button", { name: "Keep both" }),
     ).toBeDefined();

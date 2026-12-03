@@ -197,12 +197,19 @@ function FolderContents({
           </div>
         ) : (
           <table className="listing">
-            <caption>{`Contents of ${folder.name}`}</caption>
+            {/* The h1 above names the folder; the caption is for screen
+                readers, which announce it as the table's name. */}
+            <caption className="visually-hidden">{`Contents of ${folder.name}`}</caption>
             <thead>
               <tr>
                 <th scope="col">Name</th>
-                <th scope="col">Size</th>
+                <th scope="col" className="numeric">
+                  Size
+                </th>
                 <th scope="col">Modified</th>
+                <th scope="col">
+                  <span className="visually-hidden">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody ref={tbodyRef}>
@@ -211,24 +218,27 @@ function FolderContents({
                   <th scope="row">
                     <Link href={folderPath(entry.id)}>{entry.name}</Link>
                   </th>
-                  <td>Folder</td>
+                  <td className="numeric">Folder</td>
                   <td>
                     <DateCell ms={entry.updatedAt} />
                   </td>
+                  <td />
                 </tr>
               ))}
               {files.map((entry) => (
                 <tr key={entry.id}>
                   <th scope="row">
-                    <span className="file-name">{entry.name}</span>{" "}
+                    <span className="file-name">{entry.name}</span>
+                  </th>
+                  <td className="numeric">{formatSize(entry.size)}</td>
+                  <td>
+                    <DateCell ms={entry.updatedAt} />
+                  </td>
+                  <td className="row-actions">
                     <a href={rawFileUrl(entry.id)} download>
                       Download
                       <span className="visually-hidden"> {entry.name}</span>
                     </a>
-                  </th>
-                  <td>{formatSize(entry.size)}</td>
-                  <td>
-                    <DateCell ms={entry.updatedAt} />
                   </td>
                 </tr>
               ))}

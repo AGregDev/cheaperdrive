@@ -167,7 +167,7 @@ describe("FolderView", () => {
     const headers = within(table)
       .getAllByRole("columnheader")
       .map((h) => h.textContent);
-    expect(headers).toEqual(["Name", "Size", "Modified"]);
+    expect(headers).toEqual(["Name", "Size", "Modified", "Actions"]);
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows[0]?.textContent).toContain("Photos");
     expect(
