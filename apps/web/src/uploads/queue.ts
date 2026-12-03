@@ -16,7 +16,11 @@ import {
   type UploadSession,
 } from "@cheaperdrive/api";
 import { ApiError, type ApiClient, hasErrorCode } from "../api/client";
-import { FILE_TOO_LARGE_MESSAGE, uploadErrorMessage } from "./messages";
+import {
+  FILE_TOO_LARGE_MESSAGE,
+  GENERIC_UPLOAD_MESSAGE,
+  uploadErrorMessage,
+} from "./messages";
 import { missingParts } from "./parts";
 import { abortError, sleep, untilAborted, withRetry } from "./retry";
 import type { SendPart } from "./xhr";
@@ -54,6 +58,12 @@ export interface UploadItem {
   readonly error: string | null;
   /** The name the server gave it, when that differs from `name` (Keep both). */
   readonly savedAs: string | null;
+  /**
+   * Whether Cancel is offered. False once the request to complete the file
+   * has been sent: the server may already have stored it, so cancelling
+   * could no longer undo it.
+   */
+  readonly canCancel: boolean;
 }
 
 /** When a name conflict was found. */
@@ -89,6 +99,11 @@ export interface UploadQueueSnapshot {
   readonly announcements: readonly Announcement[];
   /** True while a file is waiting, uploading or finishing. */
   readonly busy: boolean;
+  /**
+   * True while a failed file still holds an upload session on the server.
+   * Its space stays reserved against the quota until the session expires.
+   */
+  readonly failedWithSession: boolean;
 }
 
 /** What the queue needs from the outside; tests pass fakes. */
@@ -102,8 +117,13 @@ export interface UploadQueueDeps {
   sendPart: SendPart;
   /** BLAKE3 of the file in a Web Worker; aborting must stop it. */
   hash: (blob: Blob, options: { signal: AbortSignal }) => Promise<string>;
-  /** Called after each file is stored, to refresh the folder listing. */
-  onFileUploaded?: (file: FileEntry) => void;
+  /**
+   * Called after each file is stored, to refresh the folder listing.
+   * `file` is what the completion returned, or null when a retry found the
+   * session already completed (its response had been lost), so the stored
+   * entry is not known.
+   */
+  onFileUploaded?: (folderId: string, file: FileEntry | null) => void;
   /** Jitter source for retries; `Math.random` by default. */
   random?: () => number;
   /** Waits between retries; a `setTimeout` sleep by default. */
@@ -125,6 +145,12 @@ interface Job {
   policy: ConflictPolicy;
   /** The finished hash, kept so a retry does not hash again. */
   blake3: string | null;
+  /**
+   * True from sending the complete request until an answer shows that
+   * nothing was stored. While true the file may be stored, so Cancel is
+   * refused: its DELETE would fail and the file would stay.
+   */
+  completeSent: boolean;
   controller: AbortController | null;
   /** Bytes of fully stored parts. */
   storedBytes: number;
@@ -151,6 +177,38 @@ function isCancelled(job: Job): boolean {
 
 /** Thrown inside a job to stop it with a message for people. */
 class UploadFailure extends Error {}
+
+/**
+ * Whether a failed complete request shows that the server stored nothing: a
+ * 4xx answer with an error code. `upload_not_active` does not count, since a
+ * completed session answers with it too. Anything else (no answer, a 5xx, an
+ * unreadable body) leaves it open.
+ * @param error What the complete request threw.
+ * @returns True when the file was certainly not stored.
+ */
+function provesNotStored(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.code !== undefined &&
+    error.code !== "upload_not_active" &&
+    error.status >= 400 &&
+    error.status <= 499
+  );
+}
+
+/**
+ * Checks that a session from the server belongs to the job: the same size
+ * and the same folder. Parts are cut from the session's layout, so a
+ * mismatch must stop the job before any part is sent.
+ * @param job The job.
+ * @param session The session the server returned for it.
+ * @throws {UploadFailure} With the generic message on a mismatch.
+ */
+function checkSession(job: Job, session: UploadSession): void {
+  if (session.size !== job.file.size || session.folderId !== job.folderId) {
+    throw new UploadFailure(GENERIC_UPLOAD_MESSAGE);
+  }
+}
 
 /**
  * The declared type of a file: `file.type` in lower case if it is a valid
@@ -224,6 +282,7 @@ export class UploadQueue {
         sessionId: null,
         policy: "fail",
         blake3: null,
+        completeSent: false,
         controller: null,
         storedBytes: 0,
         inFlight: new Map(),
@@ -235,7 +294,9 @@ export class UploadQueue {
 
   /**
    * Cancels a file: aborts its requests and hashing, then deletes its
-   * session on the server.
+   * session on the server. Does nothing once the complete request has been
+   * sent ({@link UploadItem.canCancel} is false): the server may have stored
+   * the file already.
    * @param itemId The {@link UploadItem} id.
    * @returns A promise that settles after the DELETE.
    */
@@ -243,6 +304,7 @@ export class UploadQueue {
     const job = this.jobs.find((j) => j.id === itemId);
     if (
       job === undefined ||
+      job.completeSent ||
       job.status === "done" ||
       job.status === "skipped" ||
       job.status === "cancelled"
@@ -328,6 +390,18 @@ export class UploadQueue {
       const session = await this.openSession(job, signal);
       if (session === null) return;
       job.sessionId = session.id;
+      if (session.status === "completed") {
+        // A retry after the complete response was lost: the file is stored.
+        // The session keeps the name it started with; the completion may
+        // have renamed the file only when it was sent with `rename`.
+        this.markDone(
+          job,
+          job.policy === "fail" ? session.name : null,
+          session.folderId,
+          null,
+        );
+        return;
+      }
       job.savedAs = session.name === job.file.name ? null : session.name;
 
       // Hash in parallel with the parts. A rejection is handled where it is
@@ -345,13 +419,7 @@ export class UploadQueue {
 
       const file = await this.complete(job, session, job.blake3, signal);
       if (file === null) return;
-      job.status = "done";
-      job.sessionId = null;
-      job.savedAs = file.name === job.file.name ? null : file.name;
-      job.storedBytes = job.file.size;
-      job.inFlight.clear();
-      this.announce(`${file.name} uploaded.`);
-      this.deps.onFileUploaded?.(file);
+      this.markDone(job, file.name, file.folderId, file);
     } catch (error) {
       // Stop the other parts and the hashing.
       controller.abort();
@@ -370,10 +438,38 @@ export class UploadQueue {
   }
 
   /**
+   * Marks a job done once its file is stored, announces it and asks for the
+   * folder listing to be refreshed.
+   * @param job The job.
+   * @param storedName The name the file was stored under, or null when it
+   *   is not known (then no "Saved as" is shown).
+   * @param folderId The folder the file is in.
+   * @param file What the completion returned, or null when it was lost.
+   */
+  private markDone(
+    job: Job,
+    storedName: string | null,
+    folderId: string,
+    file: FileEntry | null,
+  ): void {
+    job.status = "done";
+    job.sessionId = null;
+    job.completeSent = false;
+    job.savedAs =
+      storedName === null || storedName === job.file.name ? null : storedName;
+    job.storedBytes = job.file.size;
+    job.inFlight.clear();
+    this.announce(`${storedName ?? job.file.name} uploaded.`);
+    this.deps.onFileUploaded?.(folderId, file);
+  }
+
+  /**
    * Resumes the job's session, or creates one. Asks about a name conflict.
    * @param job The job.
    * @param signal Aborts the requests.
-   * @returns The active session, or null when the person chose Skip.
+   * @returns The active session; a `completed` one when a retry finds the
+   *   file already stored; or null when the person chose Skip.
+   * @throws {UploadFailure} When the session does not match the job.
    */
   private async openSession(
     job: Job,
@@ -382,13 +478,19 @@ export class UploadQueue {
     if (job.sessionId !== null) {
       try {
         const session = await this.deps.api.getUpload(job.sessionId, signal);
-        if (session.status === "active") return session;
+        if (session.status === "active" || session.status === "completed") {
+          checkSession(job, session);
+          // Active: an earlier complete request, if any, stored nothing.
+          if (session.status === "active") job.completeSent = false;
+          return session;
+        }
       } catch (error) {
         if (!(error instanceof ApiError && error.status === 404)) throw error;
       }
-      // The session is gone or finished: start a new one.
+      // The session is gone, cancelled or expired: start a new one.
       job.sessionId = null;
       job.storedBytes = 0;
+      job.completeSent = false;
     }
 
     const request: CreateUploadRequest = {
@@ -402,7 +504,12 @@ export class UploadQueue {
 
     for (;;) {
       try {
-        return await this.createSession(job, request, signal);
+        const session = await this.createSession(job, request, signal);
+        if (session.status !== "active") {
+          throw new UploadFailure(GENERIC_UPLOAD_MESSAGE);
+        }
+        checkSession(job, session);
+        return session;
       } catch (error) {
         if (!hasErrorCode(error, "name_conflict") || job.policy === "rename") {
           throw error;
@@ -510,10 +617,15 @@ export class UploadQueue {
 
   /**
    * Completes the session with the hash. Asks about a name conflict.
+   *
+   * The complete request is never aborted: once it is sent, the server may
+   * store the file at any moment, and an aborted request would hide that.
+   * So Cancel is refused from the moment it is sent ({@link Job.completeSent})
+   * until an answer shows nothing was stored.
    * @param job The job.
    * @param session Its session.
    * @param blake3 The file's BLAKE3 hash.
-   * @param signal Aborts the request.
+   * @param signal Aborts waiting for a conflict answer, not the request.
    * @returns The stored file, or null when the person chose Skip.
    */
   private async complete(
@@ -523,13 +635,21 @@ export class UploadQueue {
     signal: AbortSignal,
   ): Promise<FileEntry | null> {
     for (;;) {
+      // The last moment Cancel can still win. No await separates this check
+      // from sending, so Cancel either sees `completeSent` or stops it here.
+      if (signal.aborted) throw abortError(signal);
+      job.completeSent = true;
+      this.emit();
       try {
-        return await this.deps.api.completeUpload(
-          session.id,
-          { blake3, onConflict: job.policy },
-          signal,
-        );
+        return await this.deps.api.completeUpload(session.id, {
+          blake3,
+          onConflict: job.policy,
+        });
       } catch (error) {
+        if (provesNotStored(error)) {
+          job.completeSent = false;
+          this.emit();
+        }
         if (!hasErrorCode(error, "name_conflict") || job.policy === "rename") {
           throw error;
         }
@@ -640,6 +760,12 @@ export class UploadQueue {
         bytesSent: Math.min(sent, job.file.size),
         error: job.error,
         savedAs: job.savedAs,
+        canCancel:
+          !job.completeSent &&
+          (job.status === "waiting" ||
+            job.status === "uploading" ||
+            job.status === "finishing" ||
+            job.status === "failed"),
       };
     });
     return {
@@ -651,6 +777,9 @@ export class UploadQueue {
           j.status === "waiting" ||
           j.status === "uploading" ||
           j.status === "finishing",
+      ),
+      failedWithSession: this.jobs.some(
+        (j) => j.status === "failed" && j.sessionId !== null,
       ),
     };
   }

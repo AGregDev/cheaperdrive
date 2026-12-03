@@ -1,5 +1,10 @@
 // @vitest-environment happy-dom
-import type { CreateUploadRequest, Me, UploadSession } from "@cheaperdrive/api";
+import type {
+  CreateUploadRequest,
+  FileEntry,
+  Me,
+  UploadSession,
+} from "@cheaperdrive/api";
 import {
   cleanup,
   render,
@@ -11,7 +16,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { AppServicesContext, type AppServices } from "../context";
-import { UploadQueue } from "./queue";
+import { UploadQueue, type UploadQueueDeps } from "./queue";
 import {
   CONFLICT_CHOICES_MESSAGE,
   ConflictDialog,
@@ -19,6 +24,7 @@ import {
   UploadAnnouncer,
   UploadList,
   uploadStatusText,
+  useWarnBeforeUnload,
 } from "./UploadList";
 
 const FOLDER = "01938a6e-7a00-7000-8000-000000000002";
@@ -33,8 +39,11 @@ const me: Me = {
   homeFolder: { id: FOLDER, name: "alice" },
 };
 
-/** Renders the upload UI around a queue whose parts never finish. */
-function setup() {
+/**
+ * Renders the upload UI around a queue whose parts never finish.
+ * @param deps Replaces the part sender or the hash function.
+ */
+function setup(deps: Pick<Partial<UploadQueueDeps>, "sendPart" | "hash"> = {}) {
   const createUpload = vi.fn(
     (request: CreateUploadRequest): Promise<UploadSession> =>
       Promise.resolve({
@@ -55,7 +64,9 @@ function setup() {
     createFolder: vi.fn(),
     createUpload,
     getUpload: vi.fn(),
-    completeUpload: vi.fn(),
+    completeUpload: vi.fn(
+      (): Promise<FileEntry> => new Promise(() => undefined),
+    ),
     cancelUpload: vi.fn(() => Promise.resolve()),
   };
   const uploads = new UploadQueue({
@@ -65,6 +76,7 @@ function setup() {
       return new Promise(() => undefined);
     },
     hash: () => new Promise(() => undefined),
+    ...deps,
   });
   const services: AppServices = { me, api, uploads, focusFirstHeading: false };
   render(
@@ -72,9 +84,26 @@ function setup() {
       <UploadList />
       <ConflictDialog />
       <UploadAnnouncer />
+      <WarnBeforeUnload />
     </AppServicesContext>,
   );
   return { api, uploads };
+}
+
+/** Mounts {@link useWarnBeforeUnload}. */
+function WarnBeforeUnload(): null {
+  useWarnBeforeUnload();
+  return null;
+}
+
+/**
+ * Fires `beforeunload` like a page that is about to close.
+ * @returns True when the page asked the browser to warn.
+ */
+function unloadWarns(): boolean {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
 }
 
 afterEach(() => {
@@ -90,6 +119,7 @@ describe("uploadStatusText", () => {
     bytesSent: 12_000_000,
     error: null,
     savedAs: null,
+    canCancel: false,
   };
   it.each([
     ["waiting", "Waiting"],
@@ -173,6 +203,69 @@ describe("UploadList", () => {
     expect(
       screen.getAllByText("a.txt failed: This file is too large."),
     ).toHaveLength(1);
+  });
+
+  it("hides Cancel once the complete request is sent", async () => {
+    const { api, uploads } = setup({
+      sendPart: (_id, partNumber, body) =>
+        Promise.resolve({ partNumber, size: body.size }),
+      hash: () =>
+        Promise.resolve(
+          "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+        ),
+    });
+    uploads.add([new File(["a"], "a.txt")], FOLDER);
+    await waitFor(() => {
+      expect(api.completeUpload).toHaveBeenCalled();
+    });
+    const row = screen.getByRole("listitem");
+    expect(row.textContent).toContain("Finishing");
+    expect(within(row).queryByRole("button", { name: "Cancel a.txt" })).toBe(
+      null,
+    );
+  });
+});
+
+describe("useWarnBeforeUnload", () => {
+  it("warns while a file uploads, and not before", async () => {
+    const { uploads } = setup();
+    expect(unloadWarns()).toBe(false);
+    uploads.add([new File(["a"], "a.txt")], FOLDER);
+    await waitFor(() => {
+      expect(unloadWarns()).toBe(true);
+    });
+  });
+
+  it("warns while a failed file still holds its session", async () => {
+    const user = userEvent.setup();
+    const { uploads } = setup({
+      sendPart: () =>
+        Promise.reject(new ApiError(400, { failure: "invalid-response" })),
+    });
+    uploads.add([new File(["a"], "a.txt")], FOLDER);
+    await waitFor(() => {
+      expect(screen.getByRole("listitem").textContent).toContain("Failed");
+    });
+    expect(uploads.getSnapshot().busy).toBe(false);
+    expect(unloadWarns()).toBe(true);
+
+    // Cancel gives the session up: no warning any more.
+    await user.click(screen.getByRole("button", { name: "Cancel a.txt" }));
+    await waitFor(() => {
+      expect(unloadWarns()).toBe(false);
+    });
+  });
+
+  it("does not warn for a file that failed before it had a session", async () => {
+    const { api, uploads } = setup();
+    api.createUpload.mockRejectedValueOnce(
+      new ApiError(413, { code: "file_too_large", serverMessage: "x" }),
+    );
+    uploads.add([new File(["a"], "a.txt")], FOLDER);
+    await waitFor(() => {
+      expect(screen.getByRole("listitem").textContent).toContain("Failed");
+    });
+    expect(unloadWarns()).toBe(false);
   });
 });
 

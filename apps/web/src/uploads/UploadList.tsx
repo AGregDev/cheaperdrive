@@ -69,10 +69,6 @@ export function UploadList(): JSX.Element | null {
 /** One file: name, progress, status and its action buttons. */
 function UploadRow({ item }: { item: UploadItem }): JSX.Element {
   const { uploads } = useAppServices();
-  const active =
-    item.status === "waiting" ||
-    item.status === "uploading" ||
-    item.status === "finishing";
   return (
     <li className="upload-row">
       <span className="upload-name">{item.name}</span>
@@ -111,7 +107,8 @@ function UploadRow({ item }: { item: UploadItem }): JSX.Element {
             Retry<span className="visually-hidden"> {item.name}</span>
           </Button>
         )}
-        {(active || item.status === "failed") && (
+        {/* No Cancel once the file may be stored: see UploadItem.canCancel. */}
+        {item.canCancel && (
           <Button
             onPress={() => {
               void uploads.cancel(item.id);
@@ -145,11 +142,16 @@ export function UploadAnnouncer(): JSX.Element {
   );
 }
 
-/** Warns before leaving the page while files are still uploading. */
+/**
+ * Warns before leaving the page while files are still uploading, or while a
+ * failed file still holds an upload session (its space stays reserved until
+ * the session expires; Retry or Cancel would settle it).
+ */
 export function useWarnBeforeUnload(): void {
-  const { busy } = useUploadSnapshot();
+  const { busy, failedWithSession } = useUploadSnapshot();
+  const warn = busy || failedWithSession;
   useEffect(() => {
-    if (!busy) return;
+    if (!warn) return;
     const onBeforeUnload = (event: BeforeUnloadEvent): void => {
       event.preventDefault();
     };
@@ -157,7 +159,7 @@ export function useWarnBeforeUnload(): void {
     return () => {
       window.removeEventListener("beforeunload", onBeforeUnload);
     };
-  }, [busy]);
+  }, [warn]);
 }
 
 /** The text of the same-name dialog. */
