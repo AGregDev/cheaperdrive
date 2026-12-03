@@ -9,6 +9,7 @@ Your files, your bucket, no lock-in, no scanning.
 - **Lock-in.** Leaving Google Drive means a slow export and rebuilding folders elsewhere.
 - **Scanning.** Consumer clouds apply their own content scanning and policies. Families want photos and documents in storage they control.
 - **Tier jumps.** Google One sells fixed plans. A family that outgrows a plan pays for the whole next tier, even if it needs only a few more GB.
+- **Seat limits.** A Google One plan can be shared with at most 5 other people. A bigger family, or one that includes grandparents and cousins, needs a second plan.
 - **Self-hosting is hard.** Most alternatives need a server, TLS, updates and backups. Few parents have time for that.
 
 cheaperdrive runs on Cloudflare, so there is no server to patch. The family pays the bucket bill directly and keeps the bucket if it leaves.
@@ -138,6 +139,8 @@ Prices checked 2026-12-02. USD per month. Assumes 10% of stored data is download
 | 5 TB   | $19.99 (5 TB, AI Pro) | $74.85      | $34.68       |
 
 Behind the numbers: R2 costs $0.015/GB-month with 10 GB free and no egress fees. B2 costs $6.95/TB-month with the first 10 GB free, free egress up to 3x stored data, and free Class A, B and C API calls. Google One plans can be shared with family members too. Google also sells 200 GB and 400 GB plans in some places; their US prices could not be confirmed.
+
+There is no per-person price and no seat limit in cheaperdrive itself: every account shares the one bucket bill. Sign-in goes through Cloudflare Access, which is free for up to 50 users; more people need a paid Zero Trust plan at $7 per seat per month (checked 2026-12-03).
 
 The table covers storage only. Workers Free allows 100,000 requests/day and 10 ms CPU per request. Workers Paid has a $5/month minimum. D1 free tier allows 5 million reads/day, 100,000 writes/day and 5 GB total.
 

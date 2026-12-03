@@ -18,7 +18,7 @@ storage provider, and never claim it is always cheaper than Google One. See
 | `apps/web/`               | React + Vite PWA, served as static assets by the same Worker                                         |
 | `crates/hash/`            | `cheaperdrive-hash`: BLAKE3 hashing library, also built for `wasm32-unknown-unknown`                 |
 | `crates/cli/`             | `cheaperdrive` CLI binary: one-way backup and export                                                 |
-| `packages/`               | Shared TypeScript packages (none yet)                                                                |
+| `packages/api/`           | `@cheaperdrive/api`: zod schemas for the HTTP API, shared by the Worker (OpenAPI) and the web app    |
 | `docs/architecture.md`    | Components and flows, as Mermaid diagrams                                                            |
 | `docs/decisions/`         | ADRs (`NNNN-title.md`) and `log.md`, the one-line log of small decisions                             |
 | `wrangler.jsonc`          | Worker config. It sits at the root so the Deploy button builds web and Worker together               |
@@ -106,9 +106,13 @@ Narrower commands while iterating:
   example files (`.dev.vars.example`, `.env.example`) are committed.
 - The repository is public. Before every push, check that no secrets, `.env*`
   or `.dev.vars` files are staged: `git diff --cached --name-only`.
-- The Worker validates the `Cf-Access-Jwt-Assertion` JWT on every request
-  outside `/s/*` (ADR 0003). Share links under `/s/*` have their own checks
-  (ADR 0017).
+- The Worker validates the `Cf-Access-Jwt-Assertion` JWT on every `/api/*`
+  request except `GET /api/health` (ADR 0003). Static assets (the app shell)
+  never reach the Worker; Access guards them at the edge. `/s/*` never runs
+  the Access check: share links have their own checks (ADR 0017).
+- `DEV_ACCESS_EMAIL` signs you in for local development only. The Worker
+  honours it only on `localhost`, `127.0.0.1` or `[::1]`. Never put it in
+  `wrangler.jsonc` or `.dev.vars.example`.
 - S3 credentials are stored encrypted in D1 with the `MASTER_KEY` secret and
   are write-only through the API (ADR 0009).
 
