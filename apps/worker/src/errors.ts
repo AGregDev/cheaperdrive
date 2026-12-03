@@ -3,14 +3,25 @@
  */
 import { ErrorBody, type ErrorCode } from "@cheaperdrive/api";
 import type { Context } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 /** The HTTP status that goes with each error code. */
-export const errorStatus: Record<ErrorCode, 401 | 403 | 404 | 500 | 503> = {
+export const errorStatus: Record<ErrorCode, ContentfulStatusCode> = {
   unauthenticated: 401,
   forbidden: 403,
   account_disabled: 403,
   csrf_rejected: 403,
   not_found: 404,
+  invalid_request: 400,
+  invalid_name: 400,
+  part_size_mismatch: 400,
+  name_conflict: 409,
+  upload_not_active: 409,
+  upload_incomplete: 409,
+  length_required: 411,
+  quota_exceeded: 413,
+  file_too_large: 413,
+  range_not_satisfiable: 416,
   internal: 500,
   access_not_configured: 503,
 };
@@ -21,6 +32,16 @@ const defaultMessages: Record<ErrorCode, string> = {
   account_disabled: "The owner has disabled this account.",
   csrf_rejected: "Cross-origin request rejected.",
   not_found: "Not found.",
+  invalid_request: "The request is not valid.",
+  invalid_name: "This name is not allowed.",
+  part_size_mismatch: "This part does not have the size it must have.",
+  name_conflict: "Something in this folder already has this name.",
+  upload_not_active: "This upload is finished, cancelled or expired.",
+  upload_incomplete: "Some parts of this upload have not arrived yet.",
+  length_required: "Send Content-Length with each part.",
+  quota_exceeded: "This file would go over your storage quota.",
+  file_too_large: "This file is too large.",
+  range_not_satisfiable: "The requested range is outside the file.",
   internal: "Something went wrong. Try again later.",
   access_not_configured:
     "Cloudflare Access is not configured: set ACCESS_TEAM_DOMAIN and ACCESS_AUD.",
