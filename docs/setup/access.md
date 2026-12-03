@@ -16,6 +16,7 @@ You will make two Access applications:
 ## Before you start
 
 - **A Cloudflare Zero Trust organization on the Free plan.** In the Cloudflare dashboard, select **Zero Trust**. The first time, it shows a welcome page: select **Get started**, pick a team name, and under **Choose a plan** select **Select plan** on **Zero Trust Free**. The Free plan covers up to 50 people; above that, Cloudflare charges $7 per seat per month (prices checked on 2026-12-03). Cloudflare may ask for a payment method even for the Free plan. ([Create a Zero Trust organization](https://developers.cloudflare.com/cloudflare-one/setup/))
+- **Sign-in with an email code.** Out of the box, Access offers only one login method, **Cloudflare**: signing in with a Cloudflare account, which your family does not have. Go to **Zero Trust** > **Integrations** > **Identity providers**, add **One-time PIN**, and save it. Access then emails each person a code when they sign in. <!-- verify label in live check --> ([Identity providers](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/))
 - **Your cheaperdrive address.** This is the address the Deploy button gave you, such as `https://cheaperdrive.yourname.workers.dev`, or your own custom domain. Below it is written as `<address>`, and the part without `https://` as `<hostname>`.
 
 Use one address for your family. If you want both the `workers.dev` address and a custom domain, add both hostnames to each of the two applications below.
@@ -23,17 +24,20 @@ Use one address for your family. If you want both the `workers.dev` address and 
 ## Step 1: Ask for sign-in on the whole address
 
 1. In the Cloudflare dashboard, go to **Zero Trust** > **Access controls** > **Applications**.
-2. Select **Create new application**, then **Self-hosted and private**. <!-- verify label in live check -->
-3. Give it a name, such as `cheaperdrive`. <!-- verify label in live check -->
-4. Under **Destinations** > **Public hostnames**, enter `<hostname>` and leave **Path** empty, so the application covers the whole address.
-   - A `workers.dev` address is not one of your own domains, so it is not in the **Domain** list. Select **Switch to custom input** and type the full hostname.
-   - Do not use **Add Workers**. This guide protects the hostname instead, so that the share-link application in step 2 can work.
-5. Under **Access policies**, select **Create new policy**: <!-- verify label in live check -->
-   - **Policy name:** `Family`.
+2. Select **Create new application** and choose a self-hosted application. The page that opens is called **Create new self-hosted application**.
+3. Under **Destinations** > **Public hostnames**, fill in your address and leave **Path** empty, so the application covers the whole address:
+   - **Subdomain:** your project name, such as `cheaperdrive`.
+   - **Domain:** pick `<your subdomain>.workers.dev`, or your custom domain, from the list.
+   - Or select **Switch to custom input** and type the full `<hostname>` in the one box.
+4. Leave the rest of **Destinations** alone. Do not use **Add Workers**: this guide protects the hostname instead, so that the share-link application in step 2 can work. Leave **Allow access through browser-based RDP, SSH, or VNC sessions** off.
+5. Under **Access policies**, select **Create new policy**. In the dialog:
+   - **Policy Name:** `Family`.
    - **Action:** **Allow**.
-   - Add an **Include** rule with the selector **Emails** and **only your own email address**. <!-- verify label in live check -->
-6. Keep the default login method. You can add others, such as Google, later. ([Identity providers](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/))
-7. Select **Create**.
+   - **Policy session duration:** keep the default.
+   - Under **Include**, choose **Emails** and enter **only your own email address**.
+   - Select **Save policy**. Back on the application page, check that `Family` is listed under **Access policies**. If it is not, pick it from **Add current policies**.
+6. Under **Authentication**, on the **Identity** tab, turn on **One-time PIN**. You can add others, such as Google, later. <!-- verify label in live check -->
+7. If the page has a name field, enter `cheaperdrive`. Then save the application. <!-- verify label in live check -->
 
 Only your email goes in the policy for now. **The first person who signs in becomes the owner of cheaperdrive.** The owner manages storage, quotas and family accounts, so that must be you.
 
@@ -41,16 +45,17 @@ Docs: [Add a self-hosted application](https://developers.cloudflare.com/cloudfla
 
 ## Step 2: Let share links through
 
-> This step is still being checked on a `workers.dev` address. It may change.
-
-1. In **Zero Trust** > **Access controls** > **Applications**, select **Create new application** again, then **Self-hosted and private**. <!-- verify label in live check -->
-2. Name it `cheaperdrive share links`.
-3. Under **Destinations** > **Public hostnames**, enter the same `<hostname>` as in step 1 (with **Switch to custom input** for a `workers.dev` address), and in **Path** enter `s/*`.
-4. Under **Access policies**, create a policy: <!-- verify label in live check -->
-   - **Policy name:** `Share links`.
+1. In **Zero Trust** > **Access controls** > **Applications**, select **Create new application** again and choose a self-hosted application.
+2. Under **Destinations** > **Public hostnames**, fill in **Subdomain** and **Domain** as in step 1, and in **Path** enter `s/*`. Use this formatted input, not the custom input: only the formatted input has the **Path** box.
+3. Under **Access policies**, select **Create new policy**:
+   - **Policy Name:** `Share links`.
    - **Action:** **Bypass**.
-   - Add an **Include** rule with the selector **Everyone**.
-5. Select **Create**.
+   - Under **Include**, choose **Everyone**.
+   - Select **Save policy**, and check that `Share links` is listed under **Access policies**.
+4. Leave **Authentication** as it is. A Bypass application never asks anyone to sign in.
+5. If the page has a name field, enter `cheaperdrive share links`. Then save the application.
+
+Checked on a `workers.dev` address on 2026-12-03: `/s/test` and `/s/a/b` opened without sign-in, while `/`, `/s`, `/sx` and `/api/health` still asked for it.
 
 Why this works: when two applications cover the same address, the one with the more specific path wins. So `<address>/s/...` follows this application and skips sign-in, and everything else still asks for sign-in. `/s/*` does not cover the bare `/s` address, only what comes after `/s/`.
 
@@ -62,7 +67,7 @@ Docs: [Application paths](https://developers.cloudflare.com/cloudflare-one/acces
 
 cheaperdrive needs two values to check sign-ins: your team domain and the application's Audience (AUD) tag.
 
-1. Find your **team domain**. It is `https://<your team name>.cloudflareaccess.com`. You can see the team name in **Zero Trust** > **Settings**. <!-- verify label in live check -->
+1. Find your **team domain**. Go to **Zero Trust** > **Settings**. Under **Team domain**, the **Full domain** reads `<your team name>.cloudflareaccess.com`. Your team domain is that with `https://` in front.
 2. Find the **AUD tag**. Go to **Zero Trust** > **Access controls** > **Applications**, select **Edit** on the `cheaperdrive` application from step 1 (not the share links one), and under **Additional settings** copy the **Application Audience (AUD) Tag**. <!-- verify label in live check -->
    - Use only the AUD tag of this application. An AUD tag from another Access application would let everyone that application allows sign in to cheaperdrive, and the first of them would become the owner.
 3. Go to **Workers & Pages**, select your cheaperdrive Worker, then **Settings**. <!-- verify label in live check -->
@@ -88,11 +93,14 @@ Each family member gets their own home folder the first time they sign in.
 
 ## Check that it worked
 
-1. Open `<address>` in a private browser window. It must ask you to sign in.
-2. Open `<address>/s/test` in a private window. It must **not** ask you to sign in. It shows a short "not found" message from cheaperdrive, such as `{"error":{"code":"not_found",...}}`.
-3. Open `<address>/api/health` and sign in. It shows `{"status":"ok"}`.
+Use a new private browser window for each check, so you are not signed in already.
 
-If step 2 asks you to sign in, check the path `s/*` and the **Bypass** action in step 2.
+1. Open `<address>`. Access's sign-in page must appear and offer to email you a code.
+2. Open `<address>/s/test`. It must **not** ask you to sign in. It shows a short "not found" message from cheaperdrive, such as `{"error":{"code":"not_found",...}}`.
+3. Open `<address>/api/health` and sign in. It shows `{"status":"ok"}`.
+4. Open `<address>` and try to sign in with an email that is not in the `Family` policy. Access must not let you in.
+
+If check 1 sends you to "Sign in to Cloudflare" with a password box, One-time PIN is not turned on for the application (step 1, item 6). If check 2 asks you to sign in, check the path `s/*` and the **Bypass** action in step 2.
 
 ## Do not turn these on
 

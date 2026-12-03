@@ -61,11 +61,12 @@ Steps marked **[CF]** are manual in the Cloudflare dashboard.
 
 **Cloudflare Access setup**
 
-1. **[CF]** Create an Access application for the Worker hostname.
-2. **[CF]** Add an allow policy with only the owner's email. Add family emails after the owner has signed in once (see First login).
-3. **[CF]** Add a bypass policy for `/s/*` so share links reach the Worker.
-4. **[CF]** Create a service token for the CLI and add a service-auth policy for it.
-5. **[CF]** Copy the Access team domain and the application's audience (`aud`) tag into the Worker's settings, so the Worker can validate tokens.
+1. **[CF]** Add One-time PIN as a login method, so family members without a Cloudflare account can sign in with an email code.
+2. **[CF]** Create an Access application for the Worker hostname.
+3. **[CF]** Add an allow policy with only the owner's email. Add family emails after the owner has signed in once (see First login).
+4. **[CF]** Add a bypass policy for `/s/*` so share links reach the Worker.
+5. **[CF]** Create a service token for the CLI and add a service-auth policy for it.
+6. **[CF]** Copy the Access team domain and the application's audience (`aud`) tag into the Worker's settings, so the Worker can validate tokens.
 
 **First login**
 
