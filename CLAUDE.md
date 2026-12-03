@@ -15,24 +15,24 @@ instead and follow the guides in [docs/setup](docs/setup/README.md).
 
 ## Repo map
 
-| Path                      | What it is                                                                                              |
-| ------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `apps/worker/`            | Cloudflare Worker (Hono): API under `/api/*`, share links under `/s/*`, cron jobs                       |
-| `apps/worker/migrations/` | D1 migrations, forward-only (ADR 0019)                                                                  |
-| `apps/web/`               | React + Vite PWA, served as static assets by the same Worker                                            |
-| `crates/hash/`            | `cheaperdrive-hash`: BLAKE3 hashing library, also built for `wasm32-unknown-unknown`                    |
-| `crates/hash-wasm/`       | `cheaperdrive-hash-wasm`: wasm-bindgen wrapper; `just wasm` writes it to `apps/web/src/hash/generated/` |
-| `crates/cli/`             | `cheaperdrive` CLI binary: one-way backup and export                                                    |
-| `packages/api/`           | `@cheaperdrive/api`: zod schemas for the HTTP API, shared by the Worker (OpenAPI) and the web app       |
-| `docs/architecture.md`    | Components and flows, as Mermaid diagrams                                                               |
-| `docs/setup/`             | Owner guides: Access setup and updating a deployed copy; `README.md` gives the order and checks         |
-| `AGENTS.md`, `llms.txt`   | For AI assistants helping a family owner; keep them in step with `docs/setup/` and the README           |
-| `docs/decisions/`         | ADRs (`NNNN-title.md`) and `log.md`, the one-line log of small decisions                                |
-| `wrangler.jsonc`          | Worker config. It sits at the root so the Deploy button builds web and Worker together                  |
-| `compose.yaml`            | Garage, the local S3 emulator for tests (Docker, local only)                                            |
-| `mise.toml`, `justfile`   | Pinned tools (Node, pnpm, just) and the task runner. Rust is pinned by `rust-toolchain.toml` instead    |
-| `scripts/doctor.ps1`      | Checks the machine and prints the exact fix for anything missing                                        |
-| `.dev.vars.example`       | Names of the Worker secrets. Copy it to `.dev.vars` (gitignored) for local dev                          |
+| Path                      | What it is                                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `apps/worker/`            | Cloudflare Worker (Hono): API under `/api/*`, share links under `/s/*`, cron jobs                                         |
+| `apps/worker/migrations/` | D1 migrations, forward-only (ADR 0019)                                                                                    |
+| `apps/web/`               | React + Vite PWA, served as static assets by the same Worker                                                              |
+| `crates/hash/`            | `cheaperdrive-hash`: BLAKE3 hashing library, also built for `wasm32-unknown-unknown`                                      |
+| `crates/hash-wasm/`       | `cheaperdrive-hash-wasm`: wasm-bindgen wrapper; `just wasm` writes it to `apps/web/src/hash/generated/`                   |
+| `crates/cli/`             | `cheaperdrive` CLI binary: one-way backup and export                                                                      |
+| `packages/api/`           | `@cheaperdrive/api`: zod schemas for the HTTP API, shared by the Worker (OpenAPI) and the web app                         |
+| `docs/architecture.md`    | Components and flows, as Mermaid diagrams                                                                                 |
+| `docs/setup/`             | Owner guides (Access setup, updating a copy) and `use.md` for every family member; `README.md` gives the order and checks |
+| `AGENTS.md`, `llms.txt`   | For AI assistants helping a family owner; keep them in step with `docs/setup/` and the README                             |
+| `docs/decisions/`         | ADRs (`NNNN-title.md`) and `log.md`, the one-line log of small decisions                                                  |
+| `wrangler.jsonc`          | Worker config. It sits at the root so the Deploy button builds web and Worker together                                    |
+| `compose.yaml`            | Garage, the local S3 emulator for tests (Docker, local only)                                                              |
+| `mise.toml`, `justfile`   | Pinned tools (Node, pnpm, just) and the task runner. Rust is pinned by `rust-toolchain.toml` instead                      |
+| `scripts/doctor.ps1`      | Checks the machine and prints the exact fix for anything missing                                                          |
+| `.dev.vars.example`       | Names of the Worker secrets. Copy it to `.dev.vars` (gitignored) for local dev                                            |
 
 ## Commands
 

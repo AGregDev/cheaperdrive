@@ -19,6 +19,8 @@ Follow these in order. [docs/setup/README.md](docs/setup/README.md) lists them w
 2. [Set up Cloudflare Access](docs/setup/access.md): sign-in, share links, the owner, the family.
 3. [Update your copy](docs/setup/update.md): bring a deployed copy up to date.
 
+For everyday use (folders, uploads, downloads, and what each message means), see [Use cheaperdrive](docs/setup/use.md). It is written for every family member, not only the owner.
+
 Each guide is written as numbered steps. Each step names the exact screen, button or command, and says what the person should see afterwards.
 
 ### How to walk someone through a guide
@@ -47,7 +49,7 @@ Each guide is written as numbered steps. Each step names the exact screen, butto
 - **Addresses.** The app is at `https://<project name>.<account subdomain>.workers.dev` or a custom domain. The API is under `/api/`, share links are under `/s/`.
 - **Two Access applications.** `cheaperdrive` covers the whole hostname with an **Allow** policy (`Family`, an **Emails** rule). `cheaperdrive share links` covers the same hostname with the path `s/*` and a **Bypass** policy for **Everyone**. Sign-in uses the **One-time PIN** identity provider, because a new Zero Trust organization offers only Cloudflare account sign-in.
 - **Checks that need no sign-in** (in a private window): `<address>/` must show the Cloudflare Access sign-in page. `<address>/s/test` must show `{"error":{"code":"not_found","message":"Not found."}}`. A plain `404 Not Found` there means the copy predates sign-in and needs an update.
-- **What the app shows after sign-in.** "Welcome to cheaperdrive", then `Signed in as <name> (<email>)`, **Role** (**Owner** or **Member**) and **Home folder**. Error screens are titled "Please sign in", "Your account is turned off", "This sign-in cannot open cheaperdrive", "Access is not set up" and "Something went wrong".
+- **What the app shows after sign-in.** The person's home folder: its name is the page heading, with breadcrumbs above it and the buttons **New folder** and **Upload files**. The top of the page shows `Signed in as <name> (<email>)`, **Role** (**Owner** or **Member**) and **Sign out**. Error screens are titled "Please sign in", "Your account is turned off", "This sign-in cannot open cheaperdrive", "Access is not set up" and "Something went wrong".
 - **Limits and prices.** Cloudflare Access is free for up to 50 users, then $7 per seat per month (checked on 2026-12-03). cheaperdrive itself has no seat limit. Storage prices are in the README.
 
 ### When the person is stuck
