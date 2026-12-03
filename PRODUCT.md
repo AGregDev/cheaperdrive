@@ -57,7 +57,7 @@ Steps marked **[CF]** are manual in the Cloudflare dashboard.
 1. Owner clicks "Deploy to Cloudflare" in the README.
 2. Cloudflare copies the repo into the owner's GitHub account and creates the Worker, D1 database and R2 bucket with their bindings.
 3. In the same form, the owner pastes a generated encryption master key; Cloudflare stores it as a Worker secret.
-4. D1 migrations run as part of the deploy. Later upgrades follow release notes and documented steps to pull upstream changes into the owner's copy.
+4. D1 migrations run as part of the deploy. Later upgrades follow [Update your copy](docs/setup/update.md): the owner merges upstream changes into their copy and pushes, and Cloudflare redeploys.
 
 **Cloudflare Access setup**
 

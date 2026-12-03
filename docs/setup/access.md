@@ -17,6 +17,7 @@ You will make two Access applications:
 
 - **A Cloudflare Zero Trust organization on the Free plan.** In the Cloudflare dashboard, select **Zero Trust**. The first time, it shows a welcome page: select **Get started**, pick a team name, and under **Choose a plan** select **Select plan** on **Zero Trust Free**. The Free plan covers up to 50 people; above that, Cloudflare charges $7 per seat per month (prices checked on 2026-12-03). Cloudflare may ask for a payment method even for the Free plan. ([Create a Zero Trust organization](https://developers.cloudflare.com/cloudflare-one/setup/))
 - **Sign-in with an email code.** Out of the box, Access offers only one login method, **Cloudflare**: signing in with a Cloudflare account, which your family does not have. Go to **Zero Trust** > **Integrations** > **Identity providers**, add **One-time PIN**, and save it. Access then emails each person a code when they sign in. <!-- verify label in live check --> ([Identity providers](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/))
+- **An up-to-date copy.** Copies deployed before sign-in was added show only the heading "cheaperdrive" and one line of text, and do not check sign-ins yet. If yours looks like that, [update your copy](update.md) first. You can still do steps 1 and 2 before updating.
 - **Your cheaperdrive address.** This is the address the Deploy button gave you, such as `https://cheaperdrive.yourname.workers.dev`, or your own custom domain. Below it is written as `<address>`, and the part without `https://` as `<hostname>`.
 
 Use one address for your family. If you want both the `workers.dev` address and a custom domain, add both hostnames to each of the two applications below.
@@ -76,13 +77,13 @@ cheaperdrive needs two values to check sign-ins: your team domain and the applic
    - `ACCESS_AUD`: the AUD tag.
 5. Select **Deploy** to save. <!-- verify label in live check -->
 
-Until both values are set, cheaperdrive shows "Access is not set up" and refuses every request.
+Until both values are set, cheaperdrive shows "Access is not set up" and refuses every request. Both values are Worker secrets, so later updates of your copy keep them.
 
 Docs: [Find the AUD tag](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/), [Worker secrets in the dashboard](https://developers.cloudflare.com/workers/configuration/secrets/).
 
 ## Step 4: Sign in as the owner, then add your family
 
-1. Open `<address>`. Access asks you to sign in. Sign in with your own email.
+1. Open `<address>`. Access asks you to sign in. Enter your own email, then the code Access emails you.
 2. cheaperdrive shows "Signed in as ..." with your email. Check that **Role** says **Owner**.
 3. If it says **Member**, someone else signed in first. Stop here and follow [If the wrong person became the owner](#if-the-wrong-person-became-the-owner).
 4. Only now, add your family. Open the `cheaperdrive` application from step 1, edit the `Family` policy, and add each family member's email to the **Emails** rule. <!-- verify label in live check -->
