@@ -8,6 +8,7 @@
     "db:migrate:local": "wrangler d1 migrations apply DB --local --config ../../wrangler.jsonc",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p test/tsconfig.json",
     "test": "vitest run",
+    "openapi": "vitest run test/openapi.test.ts --update",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "coverage": "vitest run --coverage"
   },
