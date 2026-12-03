@@ -6,6 +6,10 @@
   "name": "cheaperdrive",
   "main": "apps/worker/src/index.ts",
   "compatibility_date": "2026-11-30",
+  // No preview URLs: they would run unreviewed versions against the real D1
+  // and R2. workers_dev stays on (the default): it is the main address for
+  // families without a custom domain, and the Access JWT check protects it.
+  "preview_urls": false,
   "observability": {
     "enabled": true,
   },
