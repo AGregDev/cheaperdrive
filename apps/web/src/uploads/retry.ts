@@ -13,6 +13,36 @@ export const RETRY_DELAYS_MS: readonly number[] = [
 /** Up to this share of the base delay is added as random jitter. */
 export const JITTER_RATIO = 0.2;
 
+/** The longest `Retry-After` wait honoured, in milliseconds: 60 s. */
+export const MAX_RETRY_AFTER_MS = 60_000;
+
+/**
+ * Reads a `Retry-After` header: a number of seconds, or an HTTP date.
+ * @param value The header value, or null when there is none.
+ * @param now The current time in milliseconds since the epoch.
+ * @returns The wait in milliseconds, at most {@link MAX_RETRY_AFTER_MS} and
+ *   never negative; undefined when the header is missing or unreadable.
+ */
+export function parseRetryAfter(
+  value: string | null,
+  now: number,
+): number | undefined {
+  if (value === null) return undefined;
+  const text = value.trim();
+  let ms: number;
+  if (/^\d+$/.test(text)) {
+    ms = Number(text) * 1000;
+  } else {
+    // An HTTP date always names its day and month. `Date.parse` alone
+    // would also take strings such as "-5" or "1.5".
+    if (!/[a-z]/i.test(text)) return undefined;
+    const date = Date.parse(text);
+    if (Number.isNaN(date)) return undefined;
+    ms = date - now;
+  }
+  return Math.min(Math.max(ms, 0), MAX_RETRY_AFTER_MS);
+}
+
 /**
  * Waits for `ms` milliseconds, or rejects as soon as `signal` aborts.
  * @param ms The delay.
@@ -105,6 +135,29 @@ export function backoffDelay(retry: number, random: () => number): number {
   return Math.round(base * (1 + JITTER_RATIO * random()));
 }
 
+/**
+ * The wait before retry number `retry` after `error`: the server's
+ * `Retry-After` on a 429 when it sent one, else {@link backoffDelay}.
+ * @param error What the failed attempt threw.
+ * @param retry 0 for the first retry, up to {@link MAX_RETRIES} - 1.
+ * @param random A number in [0, 1), for the backoff jitter.
+ * @returns The delay in milliseconds.
+ */
+export function retryDelay(
+  error: unknown,
+  retry: number,
+  random: () => number,
+): number {
+  if (
+    error instanceof ApiError &&
+    error.status === 429 &&
+    error.retryAfterMs !== undefined
+  ) {
+    return Math.min(error.retryAfterMs, MAX_RETRY_AFTER_MS);
+  }
+  return backoffDelay(retry, random);
+}
+
 /** What {@link withRetry} needs besides the attempt itself. */
 export interface RetryOptions {
   /** Stops waiting and retrying. */
@@ -117,7 +170,8 @@ export interface RetryOptions {
 
 /**
  * Runs `attempt` and retries it on {@link isRetryable} errors, up to
- * {@link MAX_RETRIES} times with exponential backoff.
+ * {@link MAX_RETRIES} times with exponential backoff, or after the server's
+ * `Retry-After` on a 429 ({@link retryDelay}).
  * @param attempt One try; it receives the attempt number, starting at 0.
  * @param options Abort signal, jitter source and wait function.
  * @returns What the first successful attempt returned.
@@ -134,7 +188,7 @@ export async function withRetry<T>(
     } catch (error) {
       if (signal.aborted) throw abortError(signal);
       if (n >= MAX_RETRIES || !isRetryable(error)) throw error;
-      await wait(backoffDelay(n, random), signal);
+      await wait(retryDelay(error, n, random), signal);
     }
   }
 }
