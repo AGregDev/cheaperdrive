@@ -13,6 +13,8 @@ export default defineConfig(
     "**/.wrangler/",
     "**/worker-configuration.d.ts",
     "**/target/",
+    // Written by `just wasm` (wasm-bindgen); CI checks it is unchanged.
+    "apps/web/src/hash/generated/",
   ]),
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,

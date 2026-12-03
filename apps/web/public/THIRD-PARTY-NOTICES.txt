@@ -1,0 +1,154 @@
+Third-party notices for the cheaperdrive web app
+=================================================
+
+cheaperdrive is MIT-licensed (see LICENSE in the source repository,
+https://github.com/AGregDev/cheaperdrive). The web app hashes files with a
+WebAssembly module (assets/blake3_bg-*.wasm) and its JavaScript glue. They are
+built from the cheaperdrive-hash-wasm crate by `just wasm` and contain the
+third-party code below.
+
+The crate list comes from:
+  cargo tree -p cheaperdrive-hash-wasm --target wasm32-unknown-unknown -e normal
+Proc-macro crates (wasm-bindgen-macro, wasm-bindgen-macro-support,
+thiserror-impl, proc-macro2, quote, syn, bumpalo) only run at build time and
+are not part of the module. Update this file when that list changes.
+
+Where a crate offers a choice of licenses, the license used here is named
+first.
+
+
+Crates compiled into the WebAssembly module
+-------------------------------------------
+
+blake3 1.8.9
+  https://github.com/BLAKE3-team/BLAKE3
+  Jack O'Connor, Samuel Neves
+  License: CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception
+  Used under: CC0-1.0 (public domain dedication; no notice required)
+
+constant_time_eq 0.6.2
+  https://codeberg.org/cesarb/constant_time_eq
+  Cesar Eduardo Barros
+  License: CC0-1.0 OR MIT-0 OR Apache-2.0
+  Used under: CC0-1.0 (public domain dedication; no notice required)
+
+arrayvec 0.7.9
+  https://github.com/bluss/arrayvec
+  Copyright (c) Ulrik Sverdrup "bluss" 2015-2023
+  License: MIT OR Apache-2.0
+  Used under: MIT (text below)
+
+cfg-if 1.0.5
+  https://github.com/rust-lang/cfg-if
+  Copyright (c) 2014 Alex Crichton
+  License: MIT OR Apache-2.0
+  Used under: MIT (text below)
+
+thiserror 2.0.21
+  https://github.com/dtolnay/thiserror
+  Copyright (c) David Tolnay
+  License: MIT OR Apache-2.0
+  Used under: MIT (text below)
+
+unicode-ident 1.0.27
+  https://github.com/dtolnay/unicode-ident
+  Copyright (c) David Tolnay; Unicode data Copyright (c) 1991-2023 Unicode, Inc.
+  License: (MIT OR Apache-2.0) AND Unicode-3.0
+  Used under: MIT (text below) and Unicode-3.0 (text below)
+
+wasm-bindgen 0.2.130 (the crate and the JavaScript glue its CLI generates)
+  https://github.com/wasm-bindgen/wasm-bindgen
+  Copyright (c) 2014 Alex Crichton
+  License: MIT OR Apache-2.0
+  Used under: MIT (text below)
+
+wasm-bindgen-shared 0.2.130
+  https://github.com/wasm-bindgen/wasm-bindgen
+  Copyright (c) 2014 Alex Crichton
+  License: MIT OR Apache-2.0
+  Used under: MIT (text below)
+
+Rust standard library 1.100.0 (core, alloc, std, and their dependencies
+dlmalloc and compiler_builtins for wasm32-unknown-unknown)
+  https://github.com/rust-lang/rust
+  Copyright (c) The Rust Project Contributors; dlmalloc: Copyright (c)
+  Alex Crichton
+  License: MIT OR Apache-2.0 (compiler_builtins: MIT AND Apache-2.0 WITH
+  LLVM-exception AND (MIT OR Apache-2.0))
+  Used under: MIT (text below); the LLVM exception covers the compiled
+  compiler_builtins code
+
+
+MIT License
+-----------
+
+Applies to the crates above that are used under MIT, with their copyright
+lines as listed.
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+
+Unicode License v3 (unicode-ident)
+----------------------------------
+
+UNICODE LICENSE V3
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright © 1991-2023 Unicode, Inc.
+
+NOTICE TO USER: Carefully read the following legal agreement. BY
+DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of data files and any associated documentation (the "Data Files") or
+software and any associated documentation (the "Software") to deal in the
+Data Files or Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, and/or sell
+copies of the Data Files or Software, and to permit persons to whom the
+Data Files or Software are furnished to do so, provided that either (a)
+this copyright and permission notice appear with all copies of the Data
+Files or Software, or (b) this copyright and permission notice appear in
+associated Documentation.
+
+THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+THIRD PARTY RIGHTS.
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+FILES OR SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall
+not be used in advertising or otherwise to promote the sale, use or other
+dealings in these Data Files or Software without prior written
+authorization of the copyright holder.
