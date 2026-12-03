@@ -58,7 +58,7 @@ fn run_hash(paths: &[PathBuf]) -> Result<()> {
         }
     }
     if failed > 0 {
-        bail!("{failed} of {} files failed", paths.len());
+        bail!("{} of {} files failed", failed, paths.len());
     }
     Ok(())
 }
