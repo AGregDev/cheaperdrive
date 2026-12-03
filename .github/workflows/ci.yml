@@ -60,6 +60,20 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
 
+      # The committed WebAssembly hashing module (generated on Windows) must be
+      # byte-identical to a fresh Linux build.
+      - name: Check that the generated WebAssembly module is up to date
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          just wasm
+          git diff --exit-code -- apps/web/src/hash/generated
+          untracked="$(git status --porcelain --untracked-files=all -- apps/web/src/hash/generated)"
+          if [ -n "$untracked" ]; then
+            echo "just wasm changed apps/web/src/hash/generated:" >&2
+            echo "$untracked" >&2
+            exit 1
+          fi
+
       - name: Run just ${{ matrix.recipe }}
         run: just ${{ matrix.recipe }}
 

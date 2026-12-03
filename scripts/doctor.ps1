@@ -141,6 +141,22 @@ foreach ($tool in $pins.Keys) {
     }
 }
 
+# 4b. wasm-bindgen CLI for `just wasm`: mise.toml and the crate's exact wasm-bindgen pin must agree
+$wbWant = Read-Pin $miseToml '^\s*"github:wasm-bindgen/wasm-bindgen"\s*=\s*"([^"]+)"'
+$wbCrate = Read-Pin (Join-Path $repo 'crates/hash-wasm/Cargo.toml') '^\s*wasm-bindgen\s*=\s*"=([^"]+)"'
+if ($wbWant -and $wbCrate -and $wbWant -ne $wbCrate) {
+    Write-Check WRONG "wasm-bindgen $wbWant" "crates/hash-wasm/Cargo.toml pins wasm-bindgen =$wbCrate" -Fix 'make mise.toml and crates/hash-wasm/Cargo.toml name the same wasm-bindgen version'
+} elseif (-not (Test-Tool wasm-bindgen)) {
+    Write-Check MISSING "wasm-bindgen $wbWant" -Fix @('mise install', $miseActivate)
+} else {
+    $have = ((Invoke-Tool wasm-bindgen @('--version')).Output -replace '^wasm-bindgen\s+', '' -split '\s+' | Select-Object -First 1)
+    if ($have -ne $wbWant) {
+        Write-Check WRONG "wasm-bindgen $wbWant" "found $have on PATH" -Fix @('mise install', $miseActivate)
+    } else {
+        Write-Check OK "wasm-bindgen $have"
+    }
+}
+
 # 5. Docker: CLI, a running engine, and Compose 2.23.1+ (compose.yaml uses inline `configs.content`)
 if (-not (Test-Tool docker)) {
     $fix = if ($IsWindows) {

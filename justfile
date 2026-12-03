@@ -211,11 +211,98 @@ _s3-smoke:
     fi
     echo "S3 smoke check OK"
 
-# Build the web app, the Worker bundle and the Rust crates (hash also for wasm32).
+# Build the web app, the Worker bundle and the Rust crates (hash and hash-wasm also for wasm32).
 build:
     pnpm build
     cargo build --workspace
-    cargo check -p cheaperdrive-hash --target wasm32-unknown-unknown
+    cargo check -p cheaperdrive-hash -p cheaperdrive-hash-wasm --target wasm32-unknown-unknown
+
+# Where `just wasm` writes the browser hashing module (committed; CI checks it).
+wasm_out := "apps/web/src/hash/generated"
+wasm_file := "target/wasm32-unknown-unknown/wasm-release/cheaperdrive_hash_wasm.wasm"
+
+# Rebuild the browser hashing module (crates/hash-wasm) into apps/web/src/hash/generated/.
+#
+# Panic messages of the dependencies keep their source paths in the module.
+# CARGO_ENCODED_RUSTFLAGS (not RUSTFLAGS, which splits on spaces) maps the
+# cargo home to /cargo and the repo to /cheaperdrive, so no local path ends up
+# in the output. rustc joins the rest of a remapped path with the OS
+# separator, so on Windows every source directory of the crates compiled into
+# the module gets its own mapping ending in '/': then Windows and Linux build
+# the same bytes. wasm-bindgen drops the name and producers sections (symbol
+# hashes and tool versions, useless in the browser). The last step fails if a
+# local path leaked anyway, then prints the SHA-256 of each output file.
+[windows]
+[script("pwsh", "-NoLogo", "-NoProfile")]
+wasm:
+    $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }
+    $repo = (Get-Location).Path
+    $metadata = cargo metadata --format-version 1 --locked --filter-platform wasm32-unknown-unknown | ConvertFrom-Json
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    $packages = @{}; foreach ($p in $metadata.packages) { $packages[$p.id] = $p }
+    $nodes = @{}; foreach ($n in $metadata.resolve.nodes) { $nodes[$n.id] = $n }
+    # The crates compiled into the module: normal dependencies, not proc-macro internals.
+    $linked = [Collections.Generic.HashSet[string]]::new()
+    $queue = [Collections.Generic.Queue[string]]::new()
+    $queue.Enqueue(($metadata.packages | Where-Object name -eq 'cheaperdrive-hash-wasm').id)
+    while ($queue.Count) {
+        $id = $queue.Dequeue()
+        if (-not $linked.Add($id) -or $packages[$id].targets.kind -contains 'proc-macro') { continue }
+        foreach ($dep in $nodes[$id].deps) { if ($dep.dep_kinds.kind -contains $null) { $queue.Enqueue($dep.pkg) } }
+    }
+    $map = [ordered] @{ $cargoHome = '/cargo'; $repo = '/cheaperdrive' }
+    foreach ($id in $linked) {
+        $root = Split-Path -Parent $packages[$id].manifest_path
+        foreach ($dir in @($root) + @(Get-ChildItem $root -Directory -Recurse | ForEach-Object FullName)) {
+            if ($dir.StartsWith("$cargoHome\")) {
+                $map[$dir] = '/cargo/' + $dir.Substring($cargoHome.Length + 1).Replace('\', '/') + '/'
+            } elseif ($dir.StartsWith("$repo\")) {
+                # Cargo passes workspace members to rustc with paths relative to the repo.
+                $relative = $dir.Substring($repo.Length + 1)
+                $map[$dir] = '/cheaperdrive/' + $relative.Replace('\', '/') + '/'
+                $map[$relative] = $relative.Replace('\', '/') + '/'
+            }
+        }
+    }
+    # rustc lets the last matching mapping win, so deeper directories go last.
+    $flags = $map.Keys | Sort-Object Length | ForEach-Object { "--remap-path-prefix=$_=$($map[$_])" }
+    $env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char] 0x1f
+    cargo build -p cheaperdrive-hash-wasm --target wasm32-unknown-unknown --profile wasm-release --locked
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    wasm-bindgen --target web --out-dir '{{ wasm_out }}' --out-name blake3 --remove-name-section --remove-producers-section '{{ wasm_file }}'
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    $leaks = @($HOME, $cargoHome, $repo) | ForEach-Object { $_; $_ -replace '\\', '/' } | Select-Object -Unique
+    foreach ($file in Get-ChildItem '{{ wasm_out }}' -File) {
+        $text = [IO.File]::ReadAllText($file.FullName, [Text.Encoding]::Latin1)
+        foreach ($leak in $leaks) {
+            if ($text.IndexOf($leak, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                $Host.UI.WriteErrorLine("error: $($file.Name) contains a local path; check the --remap-path-prefix flags")
+                exit 1
+            }
+        }
+    }
+    Get-ChildItem '{{ wasm_out }}' -File | ForEach-Object { '{0}  {1,8} bytes  {2}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Length, $_.Name }
+
+# Rebuild the browser hashing module (crates/hash-wasm) into apps/web/src/hash/generated/.
+#
+# See the Windows variant above for the flags. Linux paths already use '/'.
+[unix]
+[script("bash", "-euo", "pipefail")]
+wasm:
+    cargo_home="${CARGO_HOME:-$HOME/.cargo}"
+    repo="$(pwd)"
+    export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=${cargo_home}=/cargo"$'\x1f'"--remap-path-prefix=${repo}=/cheaperdrive"
+    cargo build -p cheaperdrive-hash-wasm --target wasm32-unknown-unknown --profile wasm-release --locked
+    wasm-bindgen --target web --out-dir '{{ wasm_out }}' --out-name blake3 --remove-name-section --remove-producers-section '{{ wasm_file }}'
+    for file in '{{ wasm_out }}'/*; do
+        for leak in "$HOME" "$cargo_home" "$repo"; do
+            if grep -qiF -- "$leak" "$file"; then
+                echo "error: $(basename "$file") contains a local path; check the --remap-path-prefix flags" >&2
+                exit 1
+            fi
+        done
+    done
+    (cd '{{ wasm_out }}' && for file in *; do printf '%s  %8s bytes  %s\n' "$(sha256sum "$file" | cut -d ' ' -f 1)" "$(wc -c < "$file")" "$file"; done)
 
 # Apply all automatic fixes: lint fixes first, then formatting.
 fix:
