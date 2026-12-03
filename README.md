@@ -12,6 +12,10 @@ Everyone in the family gets their own account, and cheaperdrive sets no limit on
 
 ## Deploy
 
+Setting up takes three guides: this Deploy section, [Set up Cloudflare Access](docs/setup/access.md) and, later, [Update your copy](docs/setup/update.md). [docs/setup](docs/setup/README.md) lists them in order, with a check for each and a table of what to do when something looks wrong.
+
+Using an AI assistant to help? Point it at this repository and ask it to read [AGENTS.md](AGENTS.md) first. That file tells it how to walk you through the guides safely.
+
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/AGregDev/cheaperdrive)
 
 The button copies this repository to your GitHub account and deploys it to your Cloudflare account. It creates the D1 database and the R2 bucket for you.
