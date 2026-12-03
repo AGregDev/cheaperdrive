@@ -251,6 +251,42 @@ describe("raw download helpers", () => {
     expect(parseRange("bytes=-0", 10)).toEqual({ kind: "unsatisfiable" });
   });
 
+  it("handles 20+ digit values and values beyond Number.MAX_SAFE_INTEGER", () => {
+    const twenty = "9".repeat(20);
+    const unsafe = String(Number.MAX_SAFE_INTEGER + 2); // 9007199254740993
+    const huge = "9".repeat(400); // Number() gives Infinity
+    for (const big of [twenty, unsafe, huge]) {
+      expect(parseRange(`bytes=${big}-`, 10)).toEqual({
+        kind: "unsatisfiable",
+      });
+      expect(parseRange(`bytes=${big}-${big}`, 10)).toEqual({
+        kind: "unsatisfiable",
+      });
+      expect(parseRange(`bytes=0-${big}`, 10)).toEqual({
+        kind: "partial",
+        start: 0,
+        end: 9,
+      });
+      expect(parseRange(`bytes=3-${big}`, 10)).toEqual({
+        kind: "partial",
+        start: 3,
+        end: 9,
+      });
+      expect(parseRange(`bytes=-${big}`, 10)).toEqual({
+        kind: "partial",
+        start: 0,
+        end: 9,
+      });
+      expect(parseRange(`bytes=${big}-0`, 10)).toEqual({ kind: "full" });
+    }
+    // Leading zeros do not change the value.
+    expect(parseRange(`bytes=${"0".repeat(30)}5-`, 10)).toEqual({
+      kind: "partial",
+      start: 5,
+      end: 9,
+    });
+  });
+
   it("matches ETags weakly and with *", () => {
     expect(etagMatches('"a"', '"a"')).toBe(true);
     expect(etagMatches('W/"a"', '"a"')).toBe(true);

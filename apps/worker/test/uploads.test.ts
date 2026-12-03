@@ -18,9 +18,15 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createApp } from "../src/app";
+import { runHourlyJobs } from "../src/jobs";
 import { utf8Length } from "../src/names";
 import { r2Storage, type StorageAdapter } from "../src/storage";
-import { expectedPartSize, planParts } from "../src/uploads";
+import { MAX_RENAME_CANDIDATES } from "../src/tree";
+import {
+  expectedPartSize,
+  planParts,
+  queueLateObjectStatement,
+} from "../src/uploads";
 import { uuidv7 } from "../src/uuid";
 import {
   api,
@@ -776,5 +782,479 @@ describe("DELETE /api/uploads/{id}", () => {
     await expectError(await start(alex, "b.bin", 1), 413, "quota_exceeded");
     await api(app, alex, "DELETE", `/api/uploads/${session.id}`);
     await started(alex, "b.bin", 1);
+  });
+});
+
+describe("CSRF on upload routes", () => {
+  it("rejects parts, completion and cancel from another origin or without Origin", async () => {
+    const session = await started(alex, "a.bin", 1);
+    for (const origin of [{ Origin: "https://evil.example" }, {}]) {
+      for (const [method, path, init] of [
+        [
+          "PUT",
+          `/api/uploads/${session.id}/parts/1`,
+          { body: pattern(1), headers: { "Content-Length": "1" } },
+        ],
+        [
+          "POST",
+          `/api/uploads/${session.id}/complete`,
+          {
+            body: JSON.stringify({ blake3: BLAKE3 }),
+            headers: { "Content-Type": "application/json" },
+          },
+        ],
+        ["DELETE", `/api/uploads/${session.id}`, { headers: {} }],
+      ] satisfies [
+        string,
+        string,
+        { body?: BodyInit; headers: Record<string, string> },
+      ][]) {
+        await expectError(
+          await api(app, alex, method, path, {
+            ...init,
+            headers: { ...init.headers, ...origin },
+            noOrigin: true,
+          }),
+          403,
+          "csrf_rejected",
+        );
+      }
+    }
+    const untouched = await getSession(alex, session.id);
+    expect(untouched.status).toBe("active");
+    expect(untouched.parts).toEqual([]);
+    expect(await bucketBytes(`files/${session.fileId}`)).toBeUndefined();
+  });
+});
+
+describe("rename exhaustion", () => {
+  /** Live folders named `a (2).txt` to `a (last).txt` in the home folder. */
+  async function takeNumbered(last: number): Promise<void> {
+    await env.DB.prepare(
+      `WITH RECURSIVE n (i) AS (SELECT 2 UNION ALL SELECT i + 1 FROM n WHERE i < ?4)
+       INSERT INTO folders (id, parent_id, owner_id, name, name_key, created_at, created_by, updated_at)
+       SELECT lower(hex(randomblob(16))), ?1, ?2, 'a (' || i || ').txt', 'a (' || i || ').txt', ?3, ?2, ?3
+       FROM n WHERE NOT EXISTS (
+         SELECT 1 FROM folders WHERE parent_id = ?1 AND name = 'a (' || i || ').txt')`,
+    )
+      .bind(alex.homeId, alex.id, Date.now(), last)
+      .run();
+  }
+
+  it("answers 409 once a (2) to a (501) are taken", async () => {
+    await upload(alex, "a.txt", pattern(1));
+    await takeNumbered(MAX_RENAME_CANDIDATES);
+    const session = await started(alex, "a.txt", 1, { onConflict: "rename" });
+    expect(session.name).toBe(`a (${String(MAX_RENAME_CANDIDATES + 1)}).txt`);
+    await takeNumbered(MAX_RENAME_CANDIDATES + 1);
+    await expectError(
+      await start(alex, "a.txt", 1, { onConflict: "rename" }),
+      409,
+      "name_conflict",
+    );
+  });
+});
+
+/** A promise to pause a storage call at, and one to let it go on. */
+function gate(): {
+  reached: PromiseWithResolvers<undefined>;
+  release: PromiseWithResolvers<undefined>;
+  pass: () => Promise<void>;
+} {
+  const reached = Promise.withResolvers<undefined>();
+  const release = Promise.withResolvers<undefined>();
+  return {
+    reached,
+    release,
+    pass: async () => {
+      reached.resolve(undefined);
+      await release.promise;
+    },
+  };
+}
+
+/** Real R2 storage, with some methods replaced, that records every call by name. */
+function countingStorage(overrides: Partial<StorageAdapter> = {}): {
+  storage: StorageAdapter;
+  calls: string[];
+} {
+  const inner: StorageAdapter = { ...r2Storage(env.BUCKET), ...overrides };
+  const calls: string[] = [];
+  return {
+    calls,
+    storage: {
+      get: (key, range) => {
+        calls.push("get");
+        return inner.get(key, range);
+      },
+      head: (key) => {
+        calls.push("head");
+        return inner.head(key);
+      },
+      put: (key, body, length) => {
+        calls.push("put");
+        return inner.put(key, body, length);
+      },
+      delete: (keys) => {
+        calls.push("delete");
+        return inner.delete(keys);
+      },
+      list: (prefix, cursor) => {
+        calls.push("list");
+        return inner.list(prefix, cursor);
+      },
+      createMultipart: (key) => {
+        calls.push("createMultipart");
+        return inner.createMultipart(key);
+      },
+      uploadPart: (key, uploadId, partNumber, body, length) => {
+        calls.push("uploadPart");
+        return inner.uploadPart(key, uploadId, partNumber, body, length);
+      },
+      completeMultipart: (key, uploadId, parts) => {
+        calls.push("completeMultipart");
+        return inner.completeMultipart(key, uploadId, parts);
+      },
+      abortMultipart: (key, uploadId) => {
+        calls.push("abortMultipart");
+        return inner.abortMultipart(key, uploadId);
+      },
+    },
+  };
+}
+
+/** Real R2 storage that runs `after` once an object has been assembled. */
+function afterAssembly(after: () => Promise<void>): StorageAdapter {
+  const r2 = r2Storage(env.BUCKET);
+  return countingStorage({
+    async completeMultipart(key, uploadId, parts) {
+      const info = await r2.completeMultipart(key, uploadId, parts);
+      await after();
+      return info;
+    },
+    async put(key, body, length) {
+      const info = await r2.put(key, body, length);
+      if (length === 0) {
+        await after();
+      }
+      return info;
+    },
+  }).storage;
+}
+
+function cancel(user: TestUser, sessionId: string): Promise<Response> {
+  return api(app, user, "DELETE", `/api/uploads/${sessionId}`);
+}
+
+async function takeName(user: TestUser, name: string): Promise<void> {
+  const response = await api(app, user, "POST", "/api/folders", {
+    json: { parentId: user.homeId, name },
+  });
+  expect(response.status).toBe(201);
+}
+
+/** Whether the session's file row and its object exist. */
+async function fileAndObject(
+  session: UploadSession,
+): Promise<{ row: boolean; object: boolean }> {
+  const files = await rows(
+    z.object({ id: z.string() }),
+    "SELECT id FROM files WHERE id = ?1",
+    session.fileId,
+  );
+  const object = await env.BUCKET.head(`files/${session.fileId}`);
+  return { row: files.length === 1, object: object !== null };
+}
+
+async function outbox(): Promise<string[]> {
+  const queued = await rows(
+    z.object({ object_key: z.string() }),
+    "SELECT object_key FROM object_deletions ORDER BY object_key",
+  );
+  return queued.map((row) => row.object_key);
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+describe("objects of sessions that never commit", () => {
+  it(
+    "deletes a multipart object assembled before a name_conflict, once cancelled",
+    SLOW,
+    async () => {
+      app = createApp({
+        storage: () => afterAssembly(() => takeName(alex, "big.bin")),
+      });
+      const bytes = pattern(MIN_PART_SIZE + 1);
+      const session = await started(alex, "big.bin", bytes.length);
+      await sendAll(alex, session, bytes);
+      await expectError(await complete(alex, session.id), 409, "name_conflict");
+      expect(await fileAndObject(session)).toEqual({
+        row: false,
+        object: true,
+      });
+
+      expect((await cancel(alex, session.id)).status).toBe(204);
+      await runHourlyJobs(env.DB, r2Storage(env.BUCKET), Date.now());
+      expect(await fileAndObject(session)).toEqual({
+        row: false,
+        object: false,
+      });
+      expect(await outbox()).toEqual([]);
+      expect(await bytesUsed(alex)).toBe(0);
+    },
+  );
+
+  it(
+    "deletes a multipart object assembled before a quota_exceeded, once expired",
+    SLOW,
+    async () => {
+      app = createApp({
+        storage: () => afterAssembly(() => setQuota(alex, 1)),
+      });
+      const bytes = pattern(MIN_PART_SIZE + 1);
+      const session = await started(alex, "big.bin", bytes.length);
+      await sendAll(alex, session, bytes);
+      await expectError(
+        await complete(alex, session.id),
+        413,
+        "quota_exceeded",
+      );
+      expect(await fileAndObject(session)).toEqual({
+        row: false,
+        object: true,
+      });
+
+      await runHourlyJobs(
+        env.DB,
+        r2Storage(env.BUCKET),
+        Date.now() + 10 * DAY_MS,
+      );
+      expect((await getSession(alex, session.id)).status).toBe("expired");
+      expect(await fileAndObject(session)).toEqual({
+        row: false,
+        object: false,
+      });
+      expect(await outbox()).toEqual([]);
+      expect(await bytesUsed(alex)).toBe(0);
+    },
+  );
+
+  it("deletes the empty object of a partCount 0 session after a conflict and a cancel", async () => {
+    app = createApp({
+      storage: () => afterAssembly(() => takeName(alex, "empty.txt")),
+    });
+    const session = await started(alex, "empty.txt", 0);
+    await expectError(await complete(alex, session.id), 409, "name_conflict");
+    expect(await fileAndObject(session)).toEqual({ row: false, object: true });
+
+    expect((await cancel(alex, session.id)).status).toBe(204);
+    await runHourlyJobs(env.DB, r2Storage(env.BUCKET), Date.now());
+    expect(await fileAndObject(session)).toEqual({
+      row: false,
+      object: false,
+    });
+  });
+
+  it(
+    "answers the name and quota pre-checks before any storage call",
+    SLOW,
+    async () => {
+      const counted = countingStorage();
+      app = createApp({ storage: () => counted.storage });
+      const bytes = pattern(MIN_PART_SIZE + 1);
+      const session = await started(alex, "big.bin", bytes.length);
+      const empty = await started(alex, "empty.txt", 0);
+      await sendAll(alex, session, bytes);
+      counted.calls.length = 0;
+
+      await takeName(alex, "BIG.bin");
+      await takeName(alex, "Empty.txt");
+      await expectError(await complete(alex, session.id), 409, "name_conflict");
+      await expectError(await complete(alex, empty.id), 409, "name_conflict");
+      await setQuota(alex, bytes.length - 1);
+      await expectError(
+        await complete(alex, session.id, "rename"),
+        413,
+        "quota_exceeded",
+      );
+      expect(counted.calls).toEqual([]);
+
+      await setQuota(alex, null);
+      expect((await complete(alex, session.id, "rename")).status).toBe(201);
+      expect(counted.calls).toEqual(["completeMultipart"]);
+    },
+  );
+});
+
+describe("complete against cancel", () => {
+  it(
+    "leaves no object when a multipart upload is cancelled after assembly",
+    SLOW,
+    async () => {
+      const paused = gate();
+      app = createApp({ storage: () => afterAssembly(paused.pass) });
+      const bytes = pattern(MIN_PART_SIZE + 1);
+      const session = await started(alex, "big.bin", bytes.length);
+      await sendAll(alex, session, bytes);
+
+      const completing = complete(alex, session.id);
+      await paused.reached.promise;
+      // The object is assembled; the cancel wins the race to D1.
+      expect((await cancel(alex, session.id)).status).toBe(204);
+      paused.release.resolve(undefined);
+      await expectError(await completing, 409, "upload_not_active");
+      // The completion queued the object it had assembled.
+      await runHourlyJobs(env.DB, r2Storage(env.BUCKET), Date.now());
+      expect(await fileAndObject(session)).toEqual({
+        row: false,
+        object: false,
+      });
+      expect(await outbox()).toEqual([]);
+    },
+  );
+
+  it("leaves no object when a one-part upload is cancelled during completion", async () => {
+    const paused = gate();
+    const r2 = r2Storage(env.BUCKET);
+    const session = await started(alex, "a.bin", 3);
+    await sendAll(alex, session, pattern(3));
+    // The cancel stops in its immediate delete, after its batch.
+    const cancelApp = createApp({
+      storage: () =>
+        countingStorage({
+          async delete(keys) {
+            await paused.pass();
+            await r2.delete(keys);
+          },
+        }).storage,
+    });
+    const cancelling = api(
+      cancelApp,
+      alex,
+      "DELETE",
+      `/api/uploads/${session.id}`,
+    );
+    await paused.reached.promise;
+    await expectError(
+      await complete(alex, session.id),
+      409,
+      "upload_not_active",
+    );
+    paused.release.resolve(undefined);
+    expect((await cancelling).status).toBe(204);
+    await runHourlyJobs(env.DB, r2, Date.now());
+    expect(await fileAndObject(session)).toEqual({
+      row: false,
+      object: false,
+    });
+  });
+
+  it("keeps a late write queued when an immediate delete is in flight", async () => {
+    const r2 = r2Storage(env.BUCKET);
+    const session = await started(alex, "a.bin", 3);
+    await sendAll(alex, session, pattern(3));
+    const key = `files/${session.fileId}`;
+    // Between the cancel's storage delete and its queue cleanup, a late
+    // one-part write lands and re-queues the key.
+    const cancelApp = createApp({
+      storage: () =>
+        countingStorage({
+          async delete(keys) {
+            await r2.delete(keys);
+            await env.BUCKET.put(key, "late");
+            await queueLateObjectStatement(env.DB, key, Date.now()).run();
+          },
+        }).storage,
+    });
+    expect(
+      (await api(cancelApp, alex, "DELETE", `/api/uploads/${session.id}`))
+        .status,
+    ).toBe(204);
+    expect(await outbox()).toEqual([key]);
+    await runHourlyJobs(env.DB, r2, Date.now() + 1000);
+    expect(await env.BUCKET.head(key)).toBeNull();
+    expect(await outbox()).toEqual([]);
+  });
+
+  it.each([
+    ["one-part", 3],
+    ["multipart", MIN_PART_SIZE + 1],
+  ])(
+    "keeps the file row and the object together when a %s complete and a cancel race",
+    SLOW,
+    async (_kind, size) => {
+      const bytes = pattern(size);
+      const session = await started(alex, "race.bin", size);
+      await sendAll(alex, session, bytes);
+      const [completed, cancelled] = await Promise.all([
+        complete(alex, session.id),
+        cancel(alex, session.id),
+      ]);
+      expect([201, 409]).toContain(completed.status);
+      expect([204, 409]).toContain(cancelled.status);
+      // Exactly one of them won.
+      expect(completed.status === 201).toBe(cancelled.status === 409);
+      await runHourlyJobs(env.DB, r2Storage(env.BUCKET), Date.now());
+      const state = await fileAndObject(session);
+      expect(state.row).toBe(state.object);
+      expect(state.row).toBe(completed.status === 201);
+    },
+  );
+});
+
+describe("re-sent part of a one-part upload", () => {
+  it("answers 200 from the stored part without writing again, so the committed bytes stay", async () => {
+    const paused = gate();
+    const r2 = r2Storage(env.BUCKET);
+    let target = "";
+    let puts = 0;
+    app = createApp({
+      storage: () =>
+        countingStorage({
+          async put(key, body, length) {
+            if (key === target) {
+              puts += 1;
+              if (puts > 1) {
+                // A slow re-send: without the fix it would wait here and
+                // write after the completion.
+                await paused.pass();
+              }
+            }
+            return r2.put(key, body, length);
+          },
+        }).storage,
+    });
+    const first = pattern(5);
+    const session = await started(alex, "a.bin", 5);
+    target = `files/${session.fileId}`;
+    expect((await sendPart(alex, session.id, 1, first)).status).toBe(200);
+
+    const resent = await Promise.race([
+      sendPart(alex, session.id, 1, pattern(5, 100)),
+      paused.reached.promise.then(() => "the re-send wrote to storage"),
+    ]);
+    expect(resent).toBeInstanceOf(Response);
+    if (!(resent instanceof Response)) {
+      return;
+    }
+    expect(resent.status).toBe(200);
+    expect(UploadedPart.parse(await resent.json())).toEqual({
+      partNumber: 1,
+      size: 5,
+    });
+    expect(puts).toBe(1);
+
+    const completed = await complete(alex, session.id);
+    expect(completed.status).toBe(201);
+    paused.release.resolve(undefined);
+    expect(await bucketBytes(target)).toEqual(first);
+    const download = await api(
+      app,
+      alex,
+      "GET",
+      `/api/files/${session.fileId}/raw`,
+    );
+    expect(download.status).toBe(200);
+    expect(new Uint8Array(await download.arrayBuffer())).toEqual(first);
   });
 });

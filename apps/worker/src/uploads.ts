@@ -51,7 +51,7 @@ import { uuidv7 } from "./uuid";
 /** A session expires this long after it starts, a day before R2's 7-day auto-abort. */
 export const UPLOAD_TTL_MS = 6 * 24 * 60 * 60 * 1000;
 /** Completion retries a lost name race this many times with `rename`. */
-export const MAX_COMPLETE_ATTEMPTS = 20;
+export const MAX_COMPLETE_ATTEMPTS = 5;
 
 const MIB = 1024 * 1024;
 
@@ -328,9 +328,11 @@ export interface PutPartInput {
 }
 
 /**
- * Streams one part into storage and records it. A part sent again replaces
- * the stored one. Throws `not_found`, `upload_not_active`,
- * `invalid_request` (part number), `length_required` or `part_size_mismatch`.
+ * Streams one part into storage and records it. A part of a multipart
+ * upload sent again replaces the stored one; the part of a one-part upload,
+ * once stored, is kept and returned as it is. Throws `not_found`,
+ * `upload_not_active`, `invalid_request` (part number), `length_required`
+ * or `part_size_mismatch`.
  */
 export async function putPart(
   db: Db,
@@ -363,6 +365,22 @@ export async function putPart(
       "part_size_mismatch",
       `Part ${String(partNumber)} must be exactly ${String(expected)} bytes.`,
     );
+  }
+  if (session.backend_upload_id === null) {
+    // A one-part upload writes straight to `files/<fileId>`, the key the
+    // file keeps after completion. Once part 1 is stored it is never written
+    // again: a slow re-send that ended after completion would replace the
+    // live bytes behind the stored BLAKE3. A re-send gets the stored part,
+    // its body unread, so client retries stay idempotent. Left open: two
+    // first sends of part 1 at the same time with different bytes, where the
+    // later write wins; that only affects the sender's own file.
+    const [stored] = await readParts(db, sessionId);
+    if (stored !== undefined) {
+      return UploadedPart.parse({
+        partNumber: stored.part_number,
+        size: stored.size,
+      });
+    }
   }
 
   let etag: string;
@@ -408,14 +426,7 @@ export async function putPart(
     // Cancelled while the part was on its way. A one-part upload just wrote
     // the whole object, which nothing will ever point at: queue it.
     if (session.backend_upload_id === null) {
-      await db
-        .prepare(
-          `INSERT INTO object_deletions (object_key, queued_at)
-           SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM versions WHERE object_key = ?1)
-           ON CONFLICT (object_key) DO NOTHING`,
-        )
-        .bind(session.object_key, now)
-        .run();
+      await queueLateObjectStatement(db, session.object_key, now).run();
     }
     throw new ApiError("upload_not_active");
   }
@@ -456,9 +467,13 @@ async function assembleObject(
 }
 
 /**
- * Completes a session: checks every part, assembles the object, then writes
- * the file, its first version, `bytes_used`, a `file.upload` event and the
- * session's `completed` status in one batch guarded by the quota.
+ * Completes a session: checks every part, pre-checks the name and the quota,
+ * assembles the object, then writes the file, its first version,
+ * `bytes_used`, a `file.upload` event and the session's `completed` status
+ * in one batch guarded by the quota. A lost name race is retried up to
+ * {@link MAX_COMPLETE_ATTEMPTS} times with `rename`. When the session was
+ * cancelled or expired meanwhile, the object key is queued for deletion and
+ * `upload_not_active` thrown.
  */
 export async function completeUpload(
   db: Db,
@@ -487,33 +502,79 @@ export async function completeUpload(
     throw new ApiError("upload_incomplete");
   }
 
-  await assembleObject(storage, session, parts);
+  // Cheap pre-checks, so the common conflict and over-quota cases fail
+  // before anything is assembled. The completion batch stays the real check.
+  let name = await resolveName(
+    db,
+    session.folder_id,
+    session.name,
+    input.onConflict,
+  );
+  if (name === undefined) {
+    throw new ApiError("name_conflict");
+  }
+  if (!(await quotaFits(db, session))) {
+    throw new ApiError("quota_exceeded");
+  }
 
-  for (let attempt = 1; attempt <= MAX_COMPLETE_ATTEMPTS; attempt += 1) {
-    const name = await resolveName(
-      db,
-      session.folder_id,
-      session.name,
-      input.onConflict,
-    );
-    if (name === undefined) {
-      throw new ApiError("name_conflict");
-    }
-    try {
-      return await commitFile(db, session, name, input.blake3, now);
-    } catch (error) {
-      if (!isNameConflict(error, "files_live_name")) {
-        throw error;
+  try {
+    await assembleObject(storage, session, parts);
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await commitFile(db, session, name, input.blake3, now);
+      } catch (error) {
+        if (!isNameConflict(error, "files_live_name")) {
+          throw error;
+        }
+        if (input.onConflict === "fail" || attempt >= MAX_COMPLETE_ATTEMPTS) {
+          throw new ApiError("name_conflict");
+        }
+        console.warn(
+          `uploads: completion attempt ${String(attempt)} lost a name race, retrying`,
+        );
       }
-      if (input.onConflict === "fail") {
+      name = await resolveName(
+        db,
+        session.folder_id,
+        session.name,
+        input.onConflict,
+      );
+      if (name === undefined) {
         throw new ApiError("name_conflict");
       }
-      console.warn(
-        `uploads: completion attempt ${String(attempt)} lost a name race, retrying`,
-      );
     }
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.code === "upload_not_active") {
+      // Cancelled or expired meanwhile: the object may be assembled already,
+      // and no version will ever point at it.
+      const current = await readSession(db, sessionId);
+      if (current === undefined || effectiveStatus(current, now) !== "active") {
+        await queueLateObjectStatement(db, session.object_key, now).run();
+        throw new ApiError("upload_not_active");
+      }
+    }
+    throw error;
   }
-  throw new ApiError("name_conflict");
+}
+
+const QuotaRow = zod.object({
+  quota_bytes: zod.number().nullable(),
+  bytes_used: zod.number(),
+});
+
+/** True when the session's file fits the quota of the user it counts for. */
+async function quotaFits(db: Db, session: SessionRow): Promise<boolean> {
+  const user = await firstRow(
+    QuotaRow,
+    db
+      .prepare("SELECT quota_bytes, bytes_used FROM users WHERE id = ?1")
+      .bind(session.quota_user_id),
+  );
+  return (
+    user !== undefined &&
+    (user.quota_bytes === null ||
+      user.bytes_used + session.declared_size <= user.quota_bytes)
+  );
 }
 
 /**
@@ -600,10 +661,12 @@ async function commitFile(
 }
 
 /**
- * Cancels an active session. Its multipart upload is aborted; the object of
- * a one-part upload is queued in `object_deletions` in the same batch and
- * deleted right away when possible. Cancelling an aborted or expired session
- * does nothing; a completed one throws `upload_not_active`.
+ * Cancels an active session. Its object key is queued in `object_deletions`
+ * in the same batch, whatever the session stored: a one-part object, or one
+ * assembled by a completion that then failed. The multipart upload is
+ * aborted and the queued object deleted right away when possible.
+ * Cancelling an aborted or expired session does nothing; a completed one
+ * throws `upload_not_active`.
  */
 export async function cancelUpload(
   db: Db,
@@ -637,16 +700,21 @@ export async function cancelUpload(
   }
   if (session.backend_upload_id !== null) {
     await abortQuietly(storage, session.object_key, session.backend_upload_id);
-  } else if (queued?.meta.changes === 1) {
-    await deleteQueuedNow(db, storage, session.object_key);
+  }
+  if (queued?.meta.changes === 1) {
+    await deleteQueuedNow(db, storage, session.object_key, now);
   }
 }
 
 /**
- * Queues the object of a one-part session that has a stored part, unless a
- * version uses that key (the session completed after all).
+ * Queues the object key of a session that is being cancelled, unless a
+ * version uses the key (the session completed after all). Whatever the
+ * session stored goes: a one-part object, or an object that a completion
+ * assembled before it failed. Deleting a missing key is fine. Put it in the
+ * batch that changes the session's status; the hourly expiry does the same
+ * for many sessions at once.
  */
-export function queueOrphanStatement(
+function queueOrphanStatement(
   db: Db,
   sessionId: string,
   now: number,
@@ -655,25 +723,53 @@ export function queueOrphanStatement(
     .prepare(
       `INSERT INTO object_deletions (object_key, queued_at)
        SELECT s.object_key, ?2 FROM upload_sessions s
-       WHERE s.id = ?1 AND s.backend_upload_id IS NULL
-         AND EXISTS (SELECT 1 FROM upload_parts WHERE session_id = s.id)
+       WHERE s.id = ?1
          AND NOT EXISTS (SELECT 1 FROM versions WHERE object_key = s.object_key)
        ON CONFLICT (object_key) DO NOTHING`,
     )
     .bind(sessionId, now);
 }
 
-/** Deletes a queued object now; on failure the hourly job retries it. */
+/**
+ * Queues `key` after a write that landed once its session was no longer
+ * active (a late one-part `put`, or an assembly whose completion then
+ * failed), unless a version uses the key. A row already queued gets its
+ * `queued_at` raised by one: a delete in flight removes only the row with
+ * the `queued_at` it read, so this row stays and a later run deletes the
+ * late bytes too.
+ */
+export function queueLateObjectStatement(
+  db: Db,
+  key: string,
+  now: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO object_deletions (object_key, queued_at)
+       SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM versions WHERE object_key = ?1)
+       ON CONFLICT (object_key) DO UPDATE SET queued_at = object_deletions.queued_at + 1`,
+    )
+    .bind(key, now);
+}
+
+/**
+ * Deletes an object this request queued at `queuedAt`. The queue row goes
+ * only while no late write has re-queued the key; on failure the hourly job
+ * retries it.
+ */
 async function deleteQueuedNow(
   db: Db,
   storage: StorageAdapter,
   key: string,
+  queuedAt: number,
 ): Promise<void> {
   try {
     await storage.delete([key]);
     await db
-      .prepare("DELETE FROM object_deletions WHERE object_key = ?1")
-      .bind(key)
+      .prepare(
+        "DELETE FROM object_deletions WHERE object_key = ?1 AND queued_at = ?2",
+      )
+      .bind(key, queuedAt)
       .run();
   } catch (error) {
     console.warn(

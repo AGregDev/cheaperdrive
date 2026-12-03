@@ -12,14 +12,18 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createApp } from "../src/app";
+import type { Db } from "../src/db";
 import worker from "../src/index";
 import {
+  EXPIRE_BATCH,
   expireUploads,
+  HOURLY_CALL_BUDGET,
   isMissingUpload,
   processObjectDeletions,
+  runHourlyJobs,
 } from "../src/jobs";
 import { r2Storage, type StorageAdapter } from "../src/storage";
-import { UPLOAD_TTL_MS } from "../src/uploads";
+import { queueLateObjectStatement, UPLOAD_TTL_MS } from "../src/uploads";
 import {
   api,
   clearBucket,
@@ -119,12 +123,15 @@ describe("expireUploads", () => {
     });
     expect(await statusOf(session.id)).toBe("expired");
     expect(aborts).toEqual([`files/${session.fileId}`]);
-    expect(await queued()).toEqual([]);
+    // Queued too: a failed completion may have assembled the object already.
+    expect(await queued()).toEqual([
+      { object_key: `files/${session.fileId}`, attempts: 0, last_error: null },
+    ]);
     // Nothing left to do on the next run.
     expect((await expireUploads(env.DB, storage, later())).expired).toBe(0);
   });
 
-  it("expires a one-part upload and queues its object, which the outbox deletes", async () => {
+  it("expires one-part uploads and queues their keys, which the outbox deletes", async () => {
     const stored = await startUpload(3);
     await sendPart(stored, 1, Uint8Array.of(1, 2, 3));
     const unsent = await startUpload(4);
@@ -133,13 +140,19 @@ describe("expireUploads", () => {
     expect((await expireUploads(env.DB, storage, later())).expired).toBe(2);
     expect(aborts).toEqual([]);
     expect(await statusOf(unsent.id)).toBe("expired");
-    expect(await queued()).toEqual([
-      { object_key: `files/${stored.fileId}`, attempts: 0, last_error: null },
-    ]);
+    expect(await queued()).toEqual(
+      [stored, unsent]
+        .map((session) => ({
+          object_key: `files/${session.fileId}`,
+          attempts: 0,
+          last_error: null,
+        }))
+        .sort((a, b) => (a.object_key < b.object_key ? -1 : 1)),
+    );
     expect(await env.BUCKET.head(`files/${stored.fileId}`)).not.toBeNull();
 
     expect(await processObjectDeletions(env.DB, storage, later())).toEqual({
-      deleted: 1,
+      deleted: 2,
       failed: 0,
     });
     expect(await env.BUCKET.head(`files/${stored.fileId}`)).toBeNull();
@@ -208,6 +221,36 @@ describe("processObjectDeletions", () => {
     expect(await queued()).toEqual([]);
   });
 
+  it("keeps a key that a late write re-queued while the delete ran", async () => {
+    await env.BUCKET.put("files/late", "x");
+    await env.DB.prepare(
+      "INSERT INTO object_deletions (object_key, queued_at) VALUES ('files/late', 1)",
+    ).run();
+    const r2 = r2Storage(env.BUCKET);
+    const racing: StorageAdapter = {
+      ...r2,
+      async delete(keys) {
+        await r2.delete(keys);
+        // A late one-part write lands after the delete.
+        await env.BUCKET.put("files/late", "late bytes");
+        await queueLateObjectStatement(env.DB, "files/late", Date.now()).run();
+      },
+    };
+    expect(await processObjectDeletions(env.DB, racing, Date.now())).toEqual({
+      deleted: 1,
+      failed: 0,
+    });
+    expect(await queued()).toEqual([
+      { object_key: "files/late", attempts: 0, last_error: null },
+    ]);
+    expect(await processObjectDeletions(env.DB, r2, Date.now())).toEqual({
+      deleted: 1,
+      failed: 0,
+    });
+    expect(await env.BUCKET.head("files/late")).toBeNull();
+    expect(await queued()).toEqual([]);
+  });
+
   it("does nothing on an empty queue", async () => {
     expect(
       await processObjectDeletions(env.DB, r2Storage(env.BUCKET), Date.now()),
@@ -245,5 +288,107 @@ describe("scheduled handler", () => {
     await waitOnExecutionContext(ctx);
     expect(await queued()).toEqual([]);
     expect(await env.BUCKET.head("files/queued")).toBeNull();
+  });
+});
+
+/** `env.DB`, counting D1 subrequests: every batch, and every statement run outside one. */
+function countingDb(): { db: Db; calls: () => number } {
+  let prepared = 0;
+  let batched = 0;
+  let batches = 0;
+  return {
+    // The jobs run each prepared statement exactly once, alone or in a batch.
+    calls: () => prepared - batched + batches,
+    db: {
+      prepare: (query) => {
+        prepared += 1;
+        return env.DB.prepare(query);
+      },
+      batch: (statements) => {
+        batches += 1;
+        batched += statements.length;
+        return env.DB.batch(statements);
+      },
+    },
+  };
+}
+
+/** Storage that only counts calls; aborts and deletes succeed. */
+function fakeStorage(): {
+  storage: StorageAdapter;
+  calls: string[];
+  deleted: string[];
+} {
+  const calls: string[] = [];
+  const deleted: string[] = [];
+  const unused = () => Promise.reject(new Error("not used by the jobs"));
+  return {
+    calls,
+    deleted,
+    storage: {
+      get: unused,
+      head: unused,
+      put: unused,
+      list: unused,
+      createMultipart: unused,
+      uploadPart: unused,
+      completeMultipart: unused,
+      abortMultipart: () => {
+        calls.push("abort");
+        return Promise.resolve();
+      },
+      delete: (keys) => {
+        calls.push("delete");
+        deleted.push(...keys);
+        return Promise.resolve();
+      },
+    },
+  };
+}
+
+describe("hourly subrequest budget", () => {
+  it("stays within the budget with 60 expired multipart sessions and finishes them over later runs", async () => {
+    const now = Date.now();
+    await env.DB.prepare(
+      `WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 60)
+       INSERT INTO upload_sessions (id, user_id, quota_user_id, folder_id, file_id, is_new_file,
+         version_id, name, mime_type, declared_size, part_size, part_count, object_key,
+         backend_upload_id, status, created_at, updated_at, expires_at)
+       SELECT 's' || i, ?1, ?1, ?2, 'f' || i, 1, 'v' || i, 'n' || i || '.bin',
+         'application/octet-stream', 10485760, 5242880, 2, 'files/f' || i, 'u' || i,
+         'active', ?3, ?3, ?3 + i
+       FROM n`,
+    )
+      .bind(alex.id, alex.homeId, now - UPLOAD_TTL_MS)
+      .run();
+    expect(HOURLY_CALL_BUDGET).toBeLessThanOrEqual(25);
+
+    const fake = fakeStorage();
+    const perRun: { storage: number; d1: number }[] = [];
+    for (let run = 0; run < 4; run += 1) {
+      const counting = countingDb();
+      const before = fake.calls.length;
+      await runHourlyJobs(counting.db, fake.storage, now + 1);
+      perRun.push({
+        storage: fake.calls.length - before,
+        d1: counting.calls(),
+      });
+    }
+
+    for (const run of perRun) {
+      expect(run.storage).toBeLessThanOrEqual(EXPIRE_BATCH + 1);
+      expect(run.storage + run.d1).toBeLessThanOrEqual(HOURLY_CALL_BUDGET);
+    }
+    // 20 aborts and one delete call per run, then nothing left to do.
+    expect(perRun.map((run) => run.storage)).toEqual([21, 21, 21, 0]);
+    expect(perRun[3]?.d1).toBe(2);
+    expect(fake.calls.filter((call) => call === "abort")).toHaveLength(60);
+    expect(new Set(fake.deleted).size).toBe(60);
+    expect(await queued()).toEqual([]);
+    const active = await rows(
+      Status,
+      "SELECT status FROM upload_sessions WHERE status = 'active'",
+    );
+    expect(active).toEqual([]);
   });
 });
