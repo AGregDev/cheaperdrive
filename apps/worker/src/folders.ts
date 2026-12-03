@@ -29,7 +29,7 @@ import {
   FolderListingSchema,
   IdParamsSchema,
 } from "./schemas";
-import { folderAccess } from "./tree";
+import { folderAccess, MAX_TREE_DEPTH } from "./tree";
 import { uuidv7 } from "./uuid";
 
 /** Where a listing page ended: the last entry returned. */
@@ -321,7 +321,7 @@ const createFolderRoute = createRoute({
       content: { "application/json": { schema: CreatedFolderSchema } },
     },
     400: errorContent(
-      "`invalid_name`: the name breaks a name rule; `invalid_request`: anything else in the body is invalid.",
+      "`invalid_name`: the name breaks a name rule; `invalid_request`: the parent is already at the deepest level, or anything else in the body is invalid.",
     ),
     404: errorContent(
       "`not_found`: no such live parent folder, or one this user may not see.",
@@ -368,8 +368,17 @@ export function registerFolderRoutes(
     const { parentId, name } = c.req.valid("json");
     const user = c.get("user");
     const db = c.env.DB;
-    if ((await folderAccess(db, user.id, parentId)) === undefined) {
+    const parent = await folderAccess(db, user.id, parentId);
+    if (parent === undefined) {
       throw new ApiError("not_found");
+    }
+    // Breadcrumbs hold the root too, so their length is the parent's depth
+    // plus one. A child deeper than MAX_TREE_DEPTH could never be opened.
+    if (parent.breadcrumbs.length > MAX_TREE_DEPTH) {
+      throw new ApiError(
+        "invalid_request",
+        "Folders cannot be nested this deep.",
+      );
     }
     return c.json(await createFolder(db, user.id, parentId, name), 201);
   });
