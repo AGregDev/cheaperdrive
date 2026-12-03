@@ -26,24 +26,25 @@ async function fulfillMeWithError(
 }
 
 test.describe("signed in through the local dev identity", () => {
-  test("shows the test user as the owner with their home folder", async ({
+  test("shows the test user as the owner in the header, in their home folder", async ({
     page,
   }) => {
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { level: 1, name: "Welcome to cheaperdrive" }),
+      page.getByRole("heading", { level: 1, name: E2E_HOME_FOLDER }),
     ).toBeVisible();
     // The display name is the Worker's choice; the email is fixed.
-    const signedInAs = page.getByText(/^Signed in as /);
+    const header = page.getByRole("banner");
+    const signedInAs = header.getByText(/^Signed in as /);
     await expect(signedInAs).toBeVisible();
     await expect(signedInAs).toContainText(`(${E2E_EMAIL})`);
-    const facts = page.getByRole("main").getByRole("definition");
-    await expect(facts).toHaveText(["Owner", E2E_HOME_FOLDER]);
+    await expect(header.getByRole("term")).toHaveText(["Role"]);
+    await expect(header.getByRole("definition")).toHaveText(["Owner"]);
     await expect(page.getByRole("link", { name: "Sign out" })).toHaveAttribute(
       "href",
       "/cdn-cgi/access/logout",
     );
-    await expect(page).toHaveTitle("cheaperdrive");
+    await expect(page).toHaveTitle(`${E2E_HOME_FOLDER} - cheaperdrive`);
   });
 
   test("the signed-in screen has no WCAG 2.2 AA violations", async ({
@@ -51,6 +52,9 @@ test.describe("signed in through the local dev identity", () => {
   }) => {
     await page.goto("/");
     await expect(page.getByRole("link", { name: "Sign out" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: E2E_HOME_FOLDER }),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });
@@ -149,6 +153,19 @@ test.describe("error screens", () => {
         await route.fulfill({ status: 200, json: me });
       }
     });
+    // Kim's home folder exists only in this test, so the listing is faked too.
+    await page.route(`**/api/folders/${me.homeFolder.id}`, (route) =>
+      route.fulfill({
+        status: 200,
+        json: {
+          folder: { id: me.homeFolder.id, name: "kim", parentId: null },
+          breadcrumbs: [{ id: me.homeFolder.id, name: "kim" }],
+          folders: [],
+          files: [],
+          nextCursor: null,
+        },
+      }),
+    );
 
     await page.goto("/");
     await expect(
@@ -159,17 +176,10 @@ test.describe("error screens", () => {
     failNext = false;
     await page.getByRole("button", { name: "Try again" }).focus();
     await page.keyboard.press("Enter");
-    const heading = page.getByRole("heading", {
-      level: 1,
-      name: "Welcome to cheaperdrive",
-    });
+    const heading = page.getByRole("heading", { level: 1, name: "kim" });
     await expect(heading).toBeFocused();
-    await expect(page.getByRole("main")).toContainText(
-      "Signed in as Kim (kim@example.com)",
-    );
-    await expect(page.getByRole("main").getByRole("definition")).toHaveText([
-      "Member",
-      "kim",
-    ]);
+    const header = page.getByRole("banner");
+    await expect(header).toContainText("Signed in as Kim (kim@example.com)");
+    await expect(header.getByRole("definition")).toHaveText(["Member"]);
   });
 });
