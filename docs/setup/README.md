@@ -10,6 +10,8 @@ These guides are for the family owner: the person who deploys cheaperdrive to th
 | 4   | [Set up Cloudflare Access](access.md), step 4, last item | Your family can sign in, each with their own home folder                         |
 | 5   | [Update your copy](update.md), whenever there is news    | `<address>/s/test` shows `{"error":{"code":"not_found","message":"Not found."}}` |
 
+Once set up, everyone in the family can follow [Use cheaperdrive](use.md): folders, uploads, downloads and what each message means.
+
 `<address>` is your cheaperdrive address, such as `https://cheaperdrive-family.yourname.workers.dev`.
 
 Using an AI assistant to help you? Point it at this repository and ask it to read [AGENTS.md](../../AGENTS.md) first. That file tells it how to walk you through these guides safely.
@@ -27,6 +29,8 @@ Open these in a private browser window, so you are not signed in already.
 | After sign-in, cheaperdrive says "Access is not set up"             | `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is missing, a placeholder or wrong | [Access guide](access.md), step 3                                                                                  |
 | After sign-in, **Role** says **Member** on your own account         | Someone else signed in first and became the owner                       | [Access guide](access.md#if-the-wrong-person-became-the-owner)                                                     |
 | After sign-in, "Your account is turned off"                         | The owner turned this account off                                       | Ask the owner                                                                                                      |
+| After sign-in, "Folder not found"                                   | The link points to a folder that does not exist or is not yours         | Select **Go to your home folder**                                                                                  |
+| An upload says "Failed: …" or "Not enough space…"                   | See [Use cheaperdrive](use.md#if-something-looks-wrong)                 | Usually **Retry**                                                                                                  |
 | After sign-in, "Something went wrong"                               | An unexpected error, or cheaperdrive could not be reached               | Select **Try again**. If it stays, [open an issue](https://github.com/AGregDev/cheaperdrive/issues)                |
 | The Cloudflare build failed after an update                         | Usually a line in the wrong place in `wrangler.jsonc`                   | [Update your copy](update.md#if-the-build-fails)                                                                   |
 | The Deploy form says "You must reinstall the Cloudflare GitHub App" | The GitHub app cannot create the new repository                         | [README](../../README.md#deploy), the paragraph below the form table                                               |

@@ -1,0 +1,69 @@
+# Use cheaperdrive
+
+This guide is for everyone in the family. It covers what this version can do: folders, uploads and downloads. Your owner must have finished [Set up Cloudflare Access](access.md) first.
+
+## Sign in
+
+1. Open your family's cheaperdrive address.
+2. Cloudflare Access asks for your email. Enter it, then type the code that Access emails you.
+3. cheaperdrive opens your home folder. Its name is the page heading. The top of the page shows `Signed in as <your name> (<your email>)` and your **Role**.
+
+Your home folder is private inside the app: other family members cannot open it. The owner runs the Cloudflare account, the database and the storage bucket, so the owner can read every file outside the app. cheaperdrive is not end-to-end encrypted.
+
+## Make a folder
+
+1. Open the folder that should contain it.
+2. Select **New folder**.
+3. Type the name in **Folder name** and select **Create**.
+
+Names follow a few rules:
+
+- A name cannot be empty, `.` or `..`, cannot contain `/`, and can be at most 255 bytes long (about 255 Latin letters, fewer for other scripts).
+- Names ignore upper and lower case: `Photos` and `photos` count as the same name, so one folder cannot hold both. The same goes for a file and a folder with the same name.
+- Invisible control characters and text-direction marks are not allowed.
+
+The breadcrumbs above the heading show where you are. Select any part of them to go back up.
+
+## Upload files
+
+1. Open the folder the files should go to.
+2. Select **Upload files** and pick one or more files. You can also drag files onto the folder.
+3. The **Uploads** list shows each file with its progress, for example `12 MB of 40 MB`, and its status: **Waiting**, **Uploading**, **Finishing**, then **Done**.
+
+Good to know:
+
+- **Keep the page open** until every file says **Done**. Closing or reloading the page stops the uploads; your browser warns you first.
+- **Big files are fine.** One file can be up to about 928 GiB. Files go up in parts, so a dropped connection only repeats the part that was in flight. cheaperdrive retries a failed part by itself a few times.
+- **If a file says Failed**, select **Retry**. It carries on from the parts that already arrived. Select **Cancel** instead to give up; that also frees the space the upload held.
+- **Folders cannot be uploaded yet.** Dragging a folder skips it, and the page says so. Make the folder with **New folder**, then upload its files into it.
+- **Storage quota.** If the owner gave you a quota, a file that would go over it fails with `Not enough space: this file would go over your storage quota.`
+
+### When a name is taken
+
+If the folder already has a file or folder with the same name, cheaperdrive asks before doing anything. The dialog **Name already taken** says `"<name>" already exists in this folder.`
+
+- **Keep both** uploads the new file with a number added, such as `photo (2).jpg`. The list then says `Saved as photo (2).jpg`.
+- **Skip** does not upload that file.
+- Tick **Do this for the other files too** to give the same answer for the rest of the files you picked together.
+
+Replacing a file with a new version comes in a later version.
+
+## Download a file
+
+Select **Download** next to the file. Your browser saves it under its name.
+
+## Not in this version yet
+
+Renaming, moving and deleting files, the trash, older versions, previews, search, share links, shared folders and folder uploads come in later versions. So does resuming an upload after you close the page.
+
+## If something looks wrong
+
+| What you see                                                      | What to do                                                                                                  |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| **Folder not found**                                              | The link points to a folder that does not exist or that you cannot open. Select **Go to your home folder**. |
+| **Folder not loaded**                                             | Your connection dropped or the service had a problem. Select **Try again**.                                 |
+| An upload says `Failed: The connection to cheaperdrive was lost.` | Check your connection, then select **Retry**.                                                               |
+| An upload says `Failed: Something went wrong.`                    | Select **Retry**. If it keeps failing, tell your owner.                                                     |
+| An upload says `Failed: This upload is no longer active.`         | The upload was cancelled or waited too long (6 days). Select **Retry** to start it again.                   |
+| `Not enough space: this file would go over your storage quota.`   | Free some space or ask your owner for a bigger quota.                                                       |
+| Any other sign-in or error screen                                 | Your owner can look it up in [Where am I?](README.md#where-am-i).                                           |

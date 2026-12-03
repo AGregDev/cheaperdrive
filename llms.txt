@@ -11,6 +11,7 @@ AI assistants helping someone deploy, set up or update their copy: read AGENTS.m
 - [README](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/README.md): what it is, what it costs, and the Deploy button with its form
 - [Set up Cloudflare Access](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/docs/setup/access.md): sign-in, share links, becoming the owner, adding the family
 - [Update your copy](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/docs/setup/update.md): bring a deployed copy up to date without losing its settings
+- [Use cheaperdrive](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/docs/setup/use.md): for every family member: folders, uploads, downloads, name conflicts and what each message means
 
 ## Project
 
