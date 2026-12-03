@@ -2,10 +2,15 @@ Third-party notices for the cheaperdrive web app
 =================================================
 
 cheaperdrive is MIT-licensed (see LICENSE in the source repository,
-https://github.com/AGregDev/cheaperdrive). The web app hashes files with a
-WebAssembly module (assets/blake3_bg-*.wasm) and its JavaScript glue. They are
-built from the cheaperdrive-hash-wasm crate by `just wasm` and contain the
-third-party code below.
+https://github.com/AGregDev/cheaperdrive). This file has two parts:
+
+1. The crates compiled into the WebAssembly module
+   (assets/blake3_bg-*.wasm) and its JavaScript glue. They are built from
+   the cheaperdrive-hash-wasm crate by `just wasm`. This part is written by
+   hand in apps/web/notices/wasm-crates.txt.
+2. The npm packages bundled into the JavaScript files (assets/*.js, the
+   hash worker included). The build generates this part
+   (apps/web/notices/thirdPartyNotices.ts).
 
 The crate list comes from:
   cargo tree -p cheaperdrive-hash-wasm --target wasm32-unknown-unknown -e normal
