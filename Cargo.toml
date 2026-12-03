@@ -18,6 +18,8 @@ clap = { version = "4", features = ["derive"] }
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 # Dev-only: property tests for cheaperdrive-hash.
 proptest = { version = "1", default-features = false, features = ["std"] }
+# Dev-only: reads the BLAKE3 test vectors in crates/hash/tests/vectors.json.
+serde_json = "1"
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = "0.3"
@@ -69,3 +71,14 @@ map_unwrap_or = "deny"
 manual_assert = "deny"
 default_trait_access = "deny"
 used_underscore_binding = "deny"
+
+# `just wasm`: the browser build of crates/hash-wasm. Optimised for speed
+# (hashing large files), one codegen unit and fat LTO for a small, repeatable
+# output, no unwinding code and no debug info.
+[profile.wasm-release]
+inherits = "release"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
