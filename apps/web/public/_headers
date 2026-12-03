@@ -1,0 +1,18 @@
+# Security headers for the app shell and every static asset. Workers Static
+# Assets apply this file; responses from the Worker (/api/*, /s/*) set their
+# own headers. Vite copies public/ into dist/ unchanged.
+#
+# - script-src 'wasm-unsafe-eval': compiling the BLAKE3 WebAssembly module.
+# - worker-src 'self': the hash worker, a same-origin module script.
+# - img-src data:: small inline images in CSS.
+# - style-src 'self': the built stylesheet. React's style props are set
+#   through the CSSOM, which this does not block. The two hashes allow the
+#   two fixed <style> elements React Aria adds itself: touch-action for
+#   pressable elements (usePress), and overscroll-behavior while a dialog is
+#   open on iOS (usePreventScroll). src/headers.test.ts checks them against
+#   the installed react-aria, so an upgrade that changes them fails the tests.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'sha256-38RhXrc7EdReTKsOm23ZPOCUgniTUUcjky8QOOrQx6o=' 'sha256-gYiS/BvZvRcK27JIXTuwhZ3hs2+VJ1X+2gUlE+farlg='; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff

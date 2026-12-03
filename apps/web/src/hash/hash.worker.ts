@@ -1,6 +1,8 @@
 // Module Web Worker that hashes one blob off the main thread. Start it
 // through hashFile (hashFile.ts), which parses what this worker posts.
 
+// First: no zod schema may be built before this sets `jitless`.
+import "../zodConfig";
 import { hashBlob, loadBlake3 } from "./blake3";
 import { type HashWorkerMessage, hashRequestSchema } from "./messages";
 

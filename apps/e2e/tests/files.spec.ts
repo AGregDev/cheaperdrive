@@ -9,6 +9,7 @@ import { E2E_HOME_FOLDER } from "../e2e-user";
 // `initSync` with the bytes directly (what `loadBlake3Sync` does).
 import { blake3Hex, initSync } from "../../web/src/hash/generated/blake3.js";
 import { expectNoAxeViolations } from "./axe";
+import { watchCspViolations } from "./csp";
 
 // Shapes from packages/api/src/index.ts (apps/e2e does not depend on it).
 const Me = z.object({
@@ -26,6 +27,16 @@ initSync({
   module: readFileSync(
     new URL("../../web/src/hash/generated/blake3_bg.wasm", import.meta.url),
   ),
+});
+
+// Every flow here (upload, hashing in the worker, download) must run under
+// the app's Content-Security-Policy without a single violation.
+let cspViolations: string[] = [];
+test.beforeEach(async ({ page }) => {
+  cspViolations = await watchCspViolations(page);
+});
+test.afterEach(() => {
+  expect(cspViolations).toEqual([]);
 });
 
 /** The home folder's id, from `GET /api/me`. */
