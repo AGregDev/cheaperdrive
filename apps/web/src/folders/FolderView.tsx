@@ -18,6 +18,7 @@ import { rawFileUrl } from "../api/client";
 import { useAppServices } from "../context";
 import { formatDateTime, formatSize } from "../format";
 import { useRouteFocus } from "../routeFocus";
+import { dropStatusText, readDroppedFiles } from "./drop";
 import { NewFolderDialog } from "./NewFolderDialog";
 import { NOT_FOUND_HEADING, NotFoundView } from "./NotFoundView";
 import { folderPath } from "./paths";
@@ -26,9 +27,8 @@ import { isFolderNotFound, useFolderListing } from "./queries";
 /** The empty-state sentence. */
 export const EMPTY_FOLDER_MESSAGE = "This folder is empty.";
 
-/** Shown when a drop held only folders. */
-export const DROPPED_FOLDERS_MESSAGE =
-  "Folders cannot be uploaded yet, so they were left out. Drop files instead.";
+// The drop messages live in drop.ts with the code that reads a drop.
+export { DROPPED_FOLDERS_MESSAGE, UNREADABLE_DROP_MESSAGE } from "./drop";
 
 /** What React Aria passes to a drop zone's `onDrop`. */
 type DropEvent = Parameters<NonNullable<DropZoneProps["onDrop"]>>[0];
@@ -136,8 +136,10 @@ function FolderContents({
   const onDrop = async (event: DropEvent): Promise<void> => {
     const fileItems = event.items.filter(isFileDropItem);
     const skippedFolders = event.items.some(isDirectoryDropItem);
-    setDropMessage(skippedFolders ? DROPPED_FOLDERS_MESSAGE : "");
-    const dropped = await Promise.all(fileItems.map((item) => item.getFile()));
+    setDropMessage(dropStatusText(skippedFolders, 0));
+    // Never rejects: unreadable items are counted, the rest uploaded.
+    const { files: dropped, unreadable } = await readDroppedFiles(fileItems);
+    setDropMessage(dropStatusText(skippedFolders, unreadable));
     upload(dropped);
   };
 
