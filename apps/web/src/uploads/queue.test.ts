@@ -95,6 +95,8 @@ function setup(overrides: Partial<UploadQueueDeps> = {}) {
   const hashes: { signal: AbortSignal; resolve: (hex: string) => void }[] = [];
   const log: string[] = [];
   const uploaded: FileEntry[] = [];
+  /** The folder of every `onFileUploaded` call, in order. */
+  const refreshed: string[] = [];
 
   const api = {
     createUpload: vi.fn((request: CreateUploadRequest) => {
@@ -163,7 +165,10 @@ function setup(overrides: Partial<UploadQueueDeps> = {}) {
     api,
     sendPart,
     hash,
-    onFileUploaded: (entry) => uploaded.push(entry),
+    onFileUploaded: (folderId, entry) => {
+      refreshed.push(folderId);
+      if (entry !== null) uploaded.push(entry);
+    },
     wait: () => Promise.resolve(),
     random: () => 0,
     ...overrides,
@@ -193,6 +198,7 @@ function setup(overrides: Partial<UploadQueueDeps> = {}) {
     hashes,
     log,
     uploaded,
+    refreshed,
     sessions,
     finishAll,
   };
@@ -252,13 +258,16 @@ describe("UploadQueue", () => {
 
     t.hashes[0]?.resolve(HEX);
     await flush();
+    // No abort signal: once sent, the completion may store the file at any
+    // moment, so it is never aborted.
     expect(t.api.completeUpload).toHaveBeenCalledWith(
       "session-" + String(nextSession - 1),
       { blake3: HEX, onConflict: "fail" },
-      expect.any(AbortSignal),
     );
+    expect(t.api.completeUpload.mock.calls[0]).toHaveLength(2);
     expect(statuses(t.queue)).toEqual(["done"]);
     expect(t.uploaded.map((f) => f.name)).toEqual(["a.txt"]);
+    expect(t.refreshed).toEqual([FOLDER]);
     expect(t.queue.getSnapshot().announcements.map((a) => a.text)).toEqual([
       "a.txt uploaded.",
     ]);
@@ -613,6 +622,286 @@ describe("UploadQueue", () => {
     await t.finishAll();
     expect(t.api.createUpload).toHaveBeenCalledTimes(2);
     expect(statuses(t.queue)).toEqual(["done"]);
+  });
+
+  describe("Cancel while finishing", () => {
+    /** Starts one file whose parts are stored, so only hash and complete remain. */
+    async function finishing() {
+      const t = setup();
+      const gate = deferred<FileEntry>();
+      t.api.completeUpload.mockImplementationOnce((id, request) => {
+        t.log.push(`complete ${id} ${request.onConflict ?? ""}`);
+        return gate.promise;
+      });
+      t.queue.add([file("a.bin", 1)], FOLDER);
+      await flush();
+      for (const p of t.parts) p.resolve();
+      await flush();
+      const id = t.queue.getSnapshot().items[0]?.id ?? "";
+      return { ...t, gate, id };
+    }
+
+    it("Cancel still works while the hash is not ready", async () => {
+      const t = await finishing();
+      expect(t.queue.getSnapshot().items[0]).toMatchObject({
+        status: "finishing",
+        canCancel: true,
+      });
+      await t.queue.cancel(t.id);
+      await flush();
+      expect(t.hashes[0]?.signal.aborted).toBe(true);
+      expect(t.api.completeUpload).not.toHaveBeenCalled();
+      expect(t.api.cancelUpload).toHaveBeenCalledTimes(1);
+      expect(statuses(t.queue)).toEqual(["cancelled"]);
+    });
+
+    it("once the complete request is sent, Cancel is hidden and does nothing", async () => {
+      const t = await finishing();
+      t.hashes[0]?.resolve(HEX);
+      await flush();
+      expect(t.api.completeUpload).toHaveBeenCalledTimes(1);
+      expect(t.queue.getSnapshot().items[0]).toMatchObject({
+        status: "finishing",
+        canCancel: false,
+      });
+
+      await t.queue.cancel(t.id);
+      expect(t.api.cancelUpload).not.toHaveBeenCalled();
+      expect(statuses(t.queue)).toEqual(["finishing"]);
+
+      // The server stored the file: the list says so.
+      const session = [...t.sessions.values()][0];
+      if (session === undefined) throw new Error("no session");
+      t.gate.resolve(entryFor(session));
+      await flush();
+      expect(statuses(t.queue)).toEqual(["done"]);
+      expect(t.queue.getSnapshot().items[0]?.canCancel).toBe(false);
+    });
+
+    it("Cancel in the same tick as the hash finishes sends no complete request", async () => {
+      const t = await finishing();
+      // The hash resolves, and Cancel runs before the queue's continuation.
+      t.hashes[0]?.resolve(HEX);
+      await t.queue.cancel(t.id);
+      await flush();
+      expect(t.api.completeUpload).not.toHaveBeenCalled();
+      expect(t.api.cancelUpload).toHaveBeenCalledTimes(1);
+      expect(statuses(t.queue)).toEqual(["cancelled"]);
+    });
+
+    it("offers Cancel again after a name conflict at completion", async () => {
+      const t = await finishing();
+      t.gate.reject(apiError(409, "name_conflict"));
+      t.hashes[0]?.resolve(HEX);
+      await flush();
+      expect(t.queue.getSnapshot().conflict?.stage).toBe("complete");
+      expect(t.queue.getSnapshot().items[0]?.canCancel).toBe(true);
+      await t.queue.cancel(t.id);
+      await flush();
+      expect(t.queue.getSnapshot().conflict).toBeNull();
+      expect(t.api.cancelUpload).toHaveBeenCalledTimes(1);
+      expect(statuses(t.queue)).toEqual(["cancelled"]);
+    });
+
+    it("offers no Cancel after a complete request whose answer was lost", async () => {
+      const t = await finishing();
+      t.gate.reject(new ApiError(0, { failure: "network" }));
+      t.hashes[0]?.resolve(HEX);
+      await flush();
+      expect(t.queue.getSnapshot().items[0]).toMatchObject({
+        status: "failed",
+        canCancel: false,
+      });
+      await t.queue.cancel(t.id);
+      expect(t.api.cancelUpload).not.toHaveBeenCalled();
+      expect(statuses(t.queue)).toEqual(["failed"]);
+    });
+
+    it("offers Cancel after a completion the server refused", async () => {
+      const t = await finishing();
+      t.gate.reject(apiError(413, "quota_exceeded"));
+      t.hashes[0]?.resolve(HEX);
+      await flush();
+      expect(t.queue.getSnapshot().items[0]).toMatchObject({
+        status: "failed",
+        canCancel: true,
+      });
+      await t.queue.cancel(t.id);
+      expect(t.api.cancelUpload).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("Retry after the complete answer was lost", () => {
+    /**
+     * Uploads one file whose completion the server stores, but whose answer
+     * never arrives.
+     */
+    async function lostCompletion(name = "a.bin") {
+      const t = setup();
+      t.api.completeUpload.mockImplementationOnce((id) => {
+        t.log.push(`complete ${id}`);
+        const session = t.sessions.get(id);
+        if (session !== undefined) session.status = "completed";
+        return Promise.reject(new ApiError(0, { failure: "network" }));
+      });
+      t.queue.add([file(name, 3)], FOLDER);
+      await t.finishAll();
+      expect(statuses(t.queue)).toEqual(["failed"]);
+      return t;
+    }
+
+    it("marks the file done without sending it again", async () => {
+      const t = await lostCompletion();
+      expect(t.queue.getSnapshot().failedWithSession).toBe(true);
+      t.log.length = 0;
+      t.queue.retry(t.queue.getSnapshot().items[0]?.id ?? "");
+      await t.finishAll();
+      expect(t.log).toEqual([expect.stringMatching(/^get session-/)]);
+      expect(t.sendPart).toHaveBeenCalledTimes(2);
+      expect(t.api.createUpload).toHaveBeenCalledTimes(1);
+      expect(t.api.completeUpload).toHaveBeenCalledTimes(1);
+      expect(t.queue.getSnapshot().items[0]).toMatchObject({
+        status: "done",
+        savedAs: null,
+        bytesSent: 3,
+        canCancel: false,
+      });
+      expect(t.queue.getSnapshot().failedWithSession).toBe(false);
+      expect(t.refreshed).toEqual([FOLDER]);
+      expect(t.queue.getSnapshot().announcements.at(-1)?.text).toBe(
+        "a.bin uploaded.",
+      );
+    });
+
+    it("shows Saved as when the stored name is known to differ", async () => {
+      // The server stores names in NFC; the picked name here is NFD.
+      const picked = "Café.txt";
+      const stored = picked.normalize("NFC");
+      const t = setup();
+      t.api.createUpload.mockImplementationOnce((request) => {
+        const session = sessionFor(request, { name: stored });
+        t.sessions.set(session.id, session);
+        return Promise.resolve(session);
+      });
+      t.api.completeUpload.mockImplementationOnce((id) => {
+        const session = t.sessions.get(id);
+        if (session !== undefined) session.status = "completed";
+        return Promise.reject(new ApiError(0, { failure: "network" }));
+      });
+      t.queue.add([file(picked, 1)], FOLDER);
+      await t.finishAll();
+      t.queue.retry(t.queue.getSnapshot().items[0]?.id ?? "");
+      await t.finishAll();
+      expect(t.queue.getSnapshot().items[0]).toMatchObject({
+        status: "done",
+        savedAs: stored,
+      });
+      expect(t.queue.getSnapshot().announcements.at(-1)?.text).toBe(
+        `${stored} uploaded.`,
+      );
+    });
+
+    it("shows no Saved as after Keep both, since the final name is not known", async () => {
+      const t = setup();
+      t.api.completeUpload.mockRejectedValueOnce(
+        apiError(409, "name_conflict"),
+      );
+      t.queue.add([file("a.txt", 1)], FOLDER);
+      await t.finishAll();
+      t.api.completeUpload.mockImplementationOnce((id) => {
+        const session = t.sessions.get(id);
+        if (session !== undefined) session.status = "completed";
+        return Promise.reject(new ApiError(0, { failure: "network" }));
+      });
+      t.queue.resolveConflict("rename", false);
+      await t.finishAll();
+      expect(statuses(t.queue)).toEqual(["failed"]);
+      t.queue.retry(t.queue.getSnapshot().items[0]?.id ?? "");
+      await t.finishAll();
+      expect(t.queue.getSnapshot().items[0]).toMatchObject({
+        status: "done",
+        savedAs: null,
+      });
+      expect(t.api.completeUpload).toHaveBeenCalledTimes(2);
+    });
+
+    it.each(["aborted", "expired"] satisfies UploadSession["status"][])(
+      "starts a new session when the old one is %s",
+      async (status) => {
+        const t = setup();
+        t.queue.add([file("a.bin", 1)], FOLDER);
+        await flush();
+        t.parts[0]?.reject(new ApiError(400, { failure: "invalid-response" }));
+        await flush();
+        for (const session of t.sessions.values()) session.status = status;
+        t.queue.retry(t.queue.getSnapshot().items[0]?.id ?? "");
+        await t.finishAll();
+        expect(t.api.createUpload).toHaveBeenCalledTimes(2);
+        expect(statuses(t.queue)).toEqual(["done"]);
+      },
+    );
+  });
+
+  describe("session check", () => {
+    it.each([
+      ["a different size", { size: 99 }],
+      [
+        "a different folder",
+        { folderId: "01938a6e-7a00-7000-8000-0000000000ff" },
+      ],
+      ["a session that is not active", { status: "completed" }],
+    ] satisfies [string, Partial<UploadSession>][])(
+      "fails the file on %s and sends no part",
+      async (_label, overrides) => {
+        const t = setup();
+        t.api.createUpload.mockImplementationOnce((request) =>
+          Promise.resolve(sessionFor(request, overrides)),
+        );
+        t.queue.add([file("a.bin", 4)], FOLDER);
+        await t.finishAll();
+        expect(t.sendPart).not.toHaveBeenCalled();
+        expect(t.api.completeUpload).not.toHaveBeenCalled();
+        expect(t.queue.getSnapshot().items[0]).toMatchObject({
+          status: "failed",
+          error: GENERIC_UPLOAD_MESSAGE,
+        });
+      },
+    );
+
+    it("fails a resumed session that does not match", async () => {
+      const t = setup();
+      t.queue.add([file("a.bin", 4)], FOLDER);
+      await flush();
+      t.parts[0]?.reject(new ApiError(400, { failure: "invalid-response" }));
+      await flush();
+      for (const session of t.sessions.values()) session.size = 8;
+      t.parts.length = 0;
+      t.sendPart.mockClear();
+      t.queue.retry(t.queue.getSnapshot().items[0]?.id ?? "");
+      await t.finishAll();
+      expect(t.sendPart).not.toHaveBeenCalled();
+      expect(t.queue.getSnapshot().items[0]).toMatchObject({
+        status: "failed",
+        error: GENERIC_UPLOAD_MESSAGE,
+      });
+    });
+  });
+
+  it("reports a failed file that still holds a session", async () => {
+    const t = setup();
+    t.api.createUpload.mockRejectedValueOnce(apiError(413, "quota_exceeded"));
+    t.queue.add([file("a.bin", 1), file("b.bin", 1)], FOLDER);
+    await flush();
+    // Failed before a session existed: nothing is reserved.
+    expect(t.queue.getSnapshot().items[0]?.status).toBe("failed");
+    expect(t.queue.getSnapshot().failedWithSession).toBe(false);
+    t.parts[0]?.reject(new ApiError(400, { failure: "invalid-response" }));
+    await flush();
+    expect(statuses(t.queue)).toEqual(["failed", "failed"]);
+    expect(t.queue.getSnapshot().busy).toBe(false);
+    expect(t.queue.getSnapshot().failedWithSession).toBe(true);
+    await t.queue.cancel(t.queue.getSnapshot().items[1]?.id ?? "");
+    expect(t.queue.getSnapshot().failedWithSession).toBe(false);
   });
 
   it("gives a new snapshot object only on change", () => {

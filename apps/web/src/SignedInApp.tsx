@@ -46,8 +46,8 @@ export function SignedInApp({
       api: apiClient,
       sendPart,
       hash: (blob, { signal }) => hashFile(blob, { signal }),
-      onFileUploaded: (file) => {
-        void refreshFolder(client, file.folderId);
+      onFileUploaded: (folderId) => {
+        void refreshFolder(client, folderId);
       },
       ...uploadDeps,
     });
