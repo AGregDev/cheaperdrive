@@ -269,6 +269,8 @@ wasm:
     $env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char] 0x1f
     cargo build -p cheaperdrive-hash-wasm --target wasm32-unknown-unknown --profile wasm-release --locked
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    # A fresh folder, so a stray file in it shows up as deleted in CI's git diff check.
+    if (Test-Path '{{ wasm_out }}') { Remove-Item -Recurse -Force '{{ wasm_out }}' }
     wasm-bindgen --target web --out-dir '{{ wasm_out }}' --out-name blake3 --remove-name-section --remove-producers-section '{{ wasm_file }}'
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     $leaks = @($HOME, $cargoHome, $repo) | ForEach-Object { $_; $_ -replace '\\', '/' } | Select-Object -Unique
@@ -293,6 +295,8 @@ wasm:
     repo="$(pwd)"
     export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=${cargo_home}=/cargo"$'\x1f'"--remap-path-prefix=${repo}=/cheaperdrive"
     cargo build -p cheaperdrive-hash-wasm --target wasm32-unknown-unknown --profile wasm-release --locked
+    # A fresh folder, so a stray file in it shows up as deleted in CI's git diff check.
+    rm -rf '{{ wasm_out }}'
     wasm-bindgen --target web --out-dir '{{ wasm_out }}' --out-name blake3 --remove-name-section --remove-producers-section '{{ wasm_file }}'
     for file in '{{ wasm_out }}'/*; do
         for leak in "$HOME" "$cargo_home" "$repo"; do
