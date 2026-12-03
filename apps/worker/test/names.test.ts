@@ -48,6 +48,7 @@ describe("home folder names", () => {
 
   it("replaces slashes and control characters", () => {
     expect(homeFolderBaseName("a/b\u0001c")).toBe("a_b_c");
+    expect(homeFolderBaseName("a\u0085b‮c")).toBe("a_b_c");
   });
 
   it("adds the first free number, keeping the display name's casing", () => {
@@ -86,6 +87,32 @@ describe("nameProblem", () => {
     expect(nameProblem("a\ud800b")).toBe("control");
     expect(nameProblem("...")).toBe("blank_key");
     expect(nameProblem(" . ")).toBe("blank_key");
+  });
+
+  it("rejects C1 and bidi controls", () => {
+    for (const code of [
+      0x80, 0x85, 0x9f, 0x061c, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d,
+      0x202e, 0x2066, 0x2067, 0x2068, 0x2069,
+    ]) {
+      expect(nameProblem(`a${String.fromCodePoint(code)}b.txt`)).toBe(
+        "control",
+      );
+    }
+    // An invoice whose name reads as a PDF but ends in .exe.
+    expect(nameProblem("invoice‮fdp.exe")).toBe("control");
+  });
+
+  it("allows the neighbours of the controls and other zero-width characters", () => {
+    for (const code of [
+      0x7e, 0xa0, 0x061b, 0x061d, 0x200b, 0x200c, 0x200d, 0x2029, 0x202f,
+      0x2065, 0x206a, 0xfeff,
+    ]) {
+      expect(
+        nameProblem(`a${String.fromCodePoint(code)}b.txt`),
+      ).toBeUndefined();
+    }
+    // A family emoji, joined with U+200D.
+    expect(nameProblem("\u{1f468}‍\u{1f469}‍\u{1f467}.jpg")).toBe(undefined);
   });
 
   it("checks the NFC form", () => {

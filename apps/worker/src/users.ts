@@ -9,7 +9,7 @@
 import { UserRole } from "@cheaperdrive/api";
 import { z } from "zod";
 import { d1Message, type Db } from "./db";
-import { nameKey } from "./names";
+import { nameKey, nameProblem } from "./names";
 import { uuidv7 } from "./uuid";
 
 /** A signed-in user with their home folder. */
@@ -55,15 +55,14 @@ export function displayNameFromEmail(email: string): string {
 }
 
 /**
- * The home folder's base name: the display name in NFC, with `/` and control
- * characters replaced by `_`, cut to 60 code points. `Home` when its name key
- * would be empty.
+ * The home folder's base name: the display name in NFC, with `/` and the
+ * characters that {@link nameProblem} calls `control` replaced by `_`, cut to
+ * 60 code points. `Home` when its name key would be empty.
  */
 export function homeFolderBaseName(displayName: string): string {
-  const cleaned = Array.from(displayName.normalize("NFC"), (char) => {
-    const code = char.codePointAt(0) ?? 0;
-    return char === "/" || code < 0x20 || code === 0x7f ? "_" : char;
-  })
+  const cleaned = Array.from(displayName.normalize("NFC"), (char) =>
+    char === "/" || nameProblem(char) === "control" ? "_" : char,
+  )
     .slice(0, MAX_BASE_NAME_CODE_POINTS)
     .join("")
     .trim();
