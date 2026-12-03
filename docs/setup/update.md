@@ -9,7 +9,7 @@ See what changed before you update: [cheaperdrive's history](https://github.com/
 ## What an update keeps
 
 - Your files, your database and your bucket.
-- The settings you entered in the dashboard: `MASTER_KEY`, `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are Worker secrets, and an update never changes them.
+- The settings you entered in the dashboard: `MASTER_KEY`, `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`. Saved with the type **Secret**, an update never changes them. Before your first update, check under your Worker's **Settings** > **Variables and Secrets** that all three show **Secret**: an update to a version from before December 2026 deletes any value saved as **Text**.
 - Three lines that the Deploy button wrote into your copy's `wrangler.jsonc`. They point each deploy at your own Worker and database, so the update must keep them:
   - `"name"`: your Worker's name, such as `cheaperdrive-family`;
   - `"database_id"`: the ID of your D1 database;
@@ -149,3 +149,7 @@ git push
 ```
 
 If that does not help, [open an issue](https://github.com/AGregDev/cheaperdrive/issues) with the error message. Remove any secrets or email addresses from it first.
+
+## If cheaperdrive says "Access is not set up" after an update
+
+The update deleted `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD`, because they were saved as **Text** instead of **Secret**. Add them again as **Secret**, as in [step 3 of the Access guide](access.md#step-3-tell-cheaperdrive-about-your-access-setup), then reload cheaperdrive. If `MASTER_KEY` is gone too, add it as **Secret** with a new value made as in the [README](../../README.md#deploy); no version so far uses it, so a new value loses nothing.
