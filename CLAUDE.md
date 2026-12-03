@@ -15,23 +15,24 @@ instead and follow the guides in [docs/setup](docs/setup/README.md).
 
 ## Repo map
 
-| Path                      | What it is                                                                                           |
-| ------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `apps/worker/`            | Cloudflare Worker (Hono): API under `/api/*`, share links under `/s/*`, cron jobs                    |
-| `apps/worker/migrations/` | D1 migrations, forward-only (ADR 0019)                                                               |
-| `apps/web/`               | React + Vite PWA, served as static assets by the same Worker                                         |
-| `crates/hash/`            | `cheaperdrive-hash`: BLAKE3 hashing library, also built for `wasm32-unknown-unknown`                 |
-| `crates/cli/`             | `cheaperdrive` CLI binary: one-way backup and export                                                 |
-| `packages/api/`           | `@cheaperdrive/api`: zod schemas for the HTTP API, shared by the Worker (OpenAPI) and the web app    |
-| `docs/architecture.md`    | Components and flows, as Mermaid diagrams                                                            |
-| `docs/setup/`             | Owner guides: Access setup and updating a deployed copy; `README.md` gives the order and checks      |
-| `AGENTS.md`, `llms.txt`   | For AI assistants helping a family owner; keep them in step with `docs/setup/` and the README        |
-| `docs/decisions/`         | ADRs (`NNNN-title.md`) and `log.md`, the one-line log of small decisions                             |
-| `wrangler.jsonc`          | Worker config. It sits at the root so the Deploy button builds web and Worker together               |
-| `compose.yaml`            | Garage, the local S3 emulator for tests (Docker, local only)                                         |
-| `mise.toml`, `justfile`   | Pinned tools (Node, pnpm, just) and the task runner. Rust is pinned by `rust-toolchain.toml` instead |
-| `scripts/doctor.ps1`      | Checks the machine and prints the exact fix for anything missing                                     |
-| `.dev.vars.example`       | Names of the Worker secrets. Copy it to `.dev.vars` (gitignored) for local dev                       |
+| Path                      | What it is                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `apps/worker/`            | Cloudflare Worker (Hono): API under `/api/*`, share links under `/s/*`, cron jobs                       |
+| `apps/worker/migrations/` | D1 migrations, forward-only (ADR 0019)                                                                  |
+| `apps/web/`               | React + Vite PWA, served as static assets by the same Worker                                            |
+| `crates/hash/`            | `cheaperdrive-hash`: BLAKE3 hashing library, also built for `wasm32-unknown-unknown`                    |
+| `crates/hash-wasm/`       | `cheaperdrive-hash-wasm`: wasm-bindgen wrapper; `just wasm` writes it to `apps/web/src/hash/generated/` |
+| `crates/cli/`             | `cheaperdrive` CLI binary: one-way backup and export                                                    |
+| `packages/api/`           | `@cheaperdrive/api`: zod schemas for the HTTP API, shared by the Worker (OpenAPI) and the web app       |
+| `docs/architecture.md`    | Components and flows, as Mermaid diagrams                                                               |
+| `docs/setup/`             | Owner guides: Access setup and updating a deployed copy; `README.md` gives the order and checks         |
+| `AGENTS.md`, `llms.txt`   | For AI assistants helping a family owner; keep them in step with `docs/setup/` and the README           |
+| `docs/decisions/`         | ADRs (`NNNN-title.md`) and `log.md`, the one-line log of small decisions                                |
+| `wrangler.jsonc`          | Worker config. It sits at the root so the Deploy button builds web and Worker together                  |
+| `compose.yaml`            | Garage, the local S3 emulator for tests (Docker, local only)                                            |
+| `mise.toml`, `justfile`   | Pinned tools (Node, pnpm, just) and the task runner. Rust is pinned by `rust-toolchain.toml` instead    |
+| `scripts/doctor.ps1`      | Checks the machine and prints the exact fix for anything missing                                        |
+| `.dev.vars.example`       | Names of the Worker secrets. Copy it to `.dev.vars` (gitignored) for local dev                          |
 
 ## Commands
 
@@ -42,25 +43,26 @@ PowerShell 7 (`pwsh`) on Linux.
 First time on a machine: install mise, run `mise install` (this brings `just`),
 then `just setup`.
 
-| Command                 | What it does                                                                                  |
-| ----------------------- | --------------------------------------------------------------------------------------------- |
-| `just doctor`           | Check tools (MSVC Build Tools, mise, Rust, Node, just, Docker, gh)                            |
-| `just setup`            | Install pinned tools, dependencies, the Playwright browser and the git hooks                  |
-| `just dev`              | Start the S3 emulator, Vite on :5173 and the Worker on :8787 (Vite proxies `/api/` and `/s/`) |
-| `just fmt`              | Format TypeScript, Markdown, JSON, YAML and Rust                                              |
-| `just lint`             | ESLint and Clippy, warnings are errors                                                        |
-| `just typecheck`        | `tsc` in every package                                                                        |
-| `just test`             | `test-unit`, then `test-integration`                                                          |
-| `just test-unit`        | Vitest, nextest (unit and property tests) and Rust doctests; no Docker                        |
-| `just test-integration` | Start the S3 emulator, run the Garage tests in workerd, stop it again                         |
-| `just e2e`              | Playwright and axe (WCAG 2.2 AA) against a local build on :8788                               |
-| `just coverage`         | Vitest and llvm-cov coverage; lcov files in `apps/*/coverage/` and `target/lcov.info`         |
-| `just bench`            | Criterion hashing benchmarks (`just bench-quick` for a short run)                             |
-| `just audit`            | `pnpm audit` and `cargo deny check`                                                           |
-| `just build`            | Build web, Worker and Rust, and check the hash crate for `wasm32`                             |
-| `just fix`              | Apply formatter and auto-fixable lint changes                                                 |
-| `just ci`               | Everything CI runs on Linux: format check, lint, typecheck, test, e2e, build                  |
-| `just ci-no-docker`     | Same without the Docker tests; CI runs it on Windows                                          |
+| Command                 | What it does                                                                                        |
+| ----------------------- | --------------------------------------------------------------------------------------------------- |
+| `just doctor`           | Check tools (MSVC Build Tools, mise, Rust, Node, just, wasm-bindgen, Docker, gh)                    |
+| `just setup`            | Install pinned tools, dependencies, the Playwright browser and the git hooks                        |
+| `just dev`              | Start the S3 emulator, Vite on :5173 and the Worker on :8787 (Vite proxies `/api/` and `/s/`)       |
+| `just fmt`              | Format TypeScript, Markdown, JSON, YAML and Rust                                                    |
+| `just lint`             | ESLint and Clippy, warnings are errors                                                              |
+| `just typecheck`        | `tsc` in every package                                                                              |
+| `just test`             | `test-unit`, then `test-integration`                                                                |
+| `just test-unit`        | Vitest, nextest (unit and property tests) and Rust doctests; no Docker                              |
+| `just test-integration` | Start the S3 emulator, run the Garage tests in workerd, stop it again                               |
+| `just e2e`              | Playwright and axe (WCAG 2.2 AA) against a local build on :8788                                     |
+| `just coverage`         | Vitest and llvm-cov coverage; lcov files in `apps/*/coverage/` and `target/lcov.info`               |
+| `just bench`            | Criterion hashing benchmarks (`just bench-quick` for a short run)                                   |
+| `just audit`            | `pnpm audit` and `cargo deny check`                                                                 |
+| `just build`            | Build web, Worker and Rust, and check the hash crate for `wasm32`                                   |
+| `just wasm`             | Rebuild the BLAKE3 WebAssembly module into `apps/web/src/hash/generated/` (committed; CI checks it) |
+| `just fix`              | Apply formatter and auto-fixable lint changes                                                       |
+| `just ci`               | Everything CI runs on Linux: format check, lint, typecheck, test, e2e, build                        |
+| `just ci-no-docker`     | Same without the Docker tests; CI runs it on Windows                                                |
 
 On Windows, run `mise install` (or `just setup`) in your own terminal, not
 from inside the Claude desktop app. The app is MSIX-packaged, so tools it

@@ -81,6 +81,7 @@ Run everything through `just` from the repository root. Run `just` with no argum
 | `just e2e`          | Playwright and axe accessibility tests against a local build                        |
 | `just bench`        | Hashing benchmarks (`just bench-quick` for a short run)                             |
 | `just build`        | Build the web app, the Worker and the Rust crates                                   |
+| `just wasm`         | Rebuild the browser hashing module (WebAssembly); commit the changed files          |
 | `just fix`          | Apply formatter and auto-fixable lint changes                                       |
 | `just ci`           | Everything CI runs. Needs Docker                                                    |
 | `just ci-no-docker` | Everything CI runs except the tests that need Docker                                |
