@@ -1,8 +1,6 @@
-import { Hono } from "hono";
+import { createApp } from "./app";
 
-const app = new Hono<{ Bindings: Env }>();
-
-app.get("/api/health", (c) => c.json({ status: "ok" }));
+const app = createApp();
 
 const scheduled: ExportedHandlerScheduledHandler<Env> = () => {
   // Scheduled jobs (ADR 0006, 0008) come in later slices.
