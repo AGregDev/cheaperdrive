@@ -17,8 +17,10 @@ const REGENERATE = "pnpm --filter @cheaperdrive/worker openapi";
 const document = buildOpenApiDocument();
 
 const Ref = z.object({ $ref: z.string() });
-const JsonResponse = z.object({
-  content: z.object({ "application/json": z.object({ schema: Ref }) }),
+const ResponseObject = z.object({
+  content: z
+    .record(z.string(), z.object({ schema: z.record(z.string(), z.unknown()) }))
+    .optional(),
 });
 const Document = z.object({
   openapi: z.literal("3.1.0"),
@@ -27,7 +29,7 @@ const Document = z.object({
     z.record(
       z.string(),
       z.object({
-        responses: z.record(z.string(), JsonResponse),
+        responses: z.record(z.string(), ResponseObject),
         security: z.array(z.record(z.string(), z.array(z.string()))).optional(),
       }),
     ),
@@ -37,6 +39,21 @@ const Document = z.object({
     securitySchemes: z.record(z.string(), z.unknown()),
   }),
 });
+
+/** The `$ref` of each JSON response, by status. */
+function jsonRefs(
+  responses: Record<string, z.infer<typeof ResponseObject>>,
+): Record<string, string | undefined> {
+  return Object.fromEntries(
+    Object.entries(responses).map(([status, response]) => {
+      const schema = response.content?.["application/json"]?.schema;
+      return [
+        status,
+        schema === undefined ? undefined : Ref.parse(schema).$ref,
+      ];
+    }),
+  );
+}
 
 beforeEach(resetUsers);
 
@@ -52,14 +69,7 @@ describe("OpenAPI document", () => {
     const parsed = Document.parse(document);
     const me = parsed.paths["/api/me"]?.get;
     expect(me?.security).toEqual([{ cloudflareAccess: [] }]);
-    expect(
-      Object.fromEntries(
-        Object.entries(me?.responses ?? {}).map(([status, response]) => [
-          status,
-          response.content["application/json"].schema.$ref,
-        ]),
-      ),
-    ).toEqual({
+    expect(jsonRefs(me?.responses ?? {})).toEqual({
       200: "#/components/schemas/Me",
       401: "#/components/schemas/ErrorBody",
       403: "#/components/schemas/ErrorBody",
@@ -67,18 +77,89 @@ describe("OpenAPI document", () => {
       503: "#/components/schemas/ErrorBody",
     });
     expect(
-      parsed.paths["/api/health"]?.get?.responses["200"]?.content[
-        "application/json"
-      ].schema.$ref,
+      jsonRefs(parsed.paths["/api/health"]?.get?.responses ?? {})["200"],
     ).toBe("#/components/schemas/Health");
     expect(Object.keys(parsed.components.schemas).sort()).toEqual([
+      "CompleteUploadRequest",
+      "CreateFolderRequest",
+      "CreateUploadRequest",
+      "CreatedFolder",
       "ErrorBody",
+      "FileEntry",
+      "FolderListing",
       "Health",
       "Me",
+      "UploadSession",
+      "UploadedPart",
     ]);
     expect(Object.keys(parsed.components.securitySchemes)).toEqual([
       "cloudflareAccess",
     ]);
+  });
+});
+
+describe("slice 2 routes", () => {
+  const parsed = Document.parse(document);
+  const error = "#/components/schemas/ErrorBody";
+
+  it.each([
+    ["/api/folders/{id}", "get", "FolderListing", ["400", "404"]],
+    ["/api/folders", "post", "CreatedFolder", ["400", "404", "409"]],
+    ["/api/uploads", "post", "UploadSession", ["400", "404", "409", "413"]],
+    ["/api/uploads/{id}", "get", "UploadSession", ["400", "404"]],
+    [
+      "/api/uploads/{id}/parts/{partNumber}",
+      "put",
+      "UploadedPart",
+      ["400", "404", "409", "411"],
+    ],
+    [
+      "/api/uploads/{id}/complete",
+      "post",
+      "FileEntry",
+      ["400", "404", "409", "413"],
+    ],
+    ["/api/uploads/{id}", "delete", undefined, ["400", "404", "409"]],
+    ["/api/files/{id}", "get", "FileEntry", ["400", "404"]],
+    ["/api/files/{id}/raw", "get", undefined, ["400", "404", "416"]],
+  ])("documents %s %s", (path, method, success, errors) => {
+    const operation = parsed.paths[path]?.[method];
+    expect(operation?.security).toEqual([{ cloudflareAccess: [] }]);
+    const refs = jsonRefs(operation?.responses ?? {});
+    if (success !== undefined) {
+      expect(Object.values(refs)).toContain(`#/components/schemas/${success}`);
+    }
+    for (const status of [...errors, "401", "403", "500", "503"]) {
+      expect(refs[status], `${method} ${path} ${status}`).toBe(error);
+    }
+  });
+
+  it("documents the part body and raw responses as binary, not JSON", () => {
+    const PartBody = z.object({
+      paths: z.object({
+        "/api/uploads/{id}/parts/{partNumber}": z.object({
+          put: z.object({
+            requestBody: z.object({
+              content: z.record(z.string(), z.unknown()),
+            }),
+          }),
+        }),
+      }),
+    });
+    expect(
+      Object.keys(
+        PartBody.parse(document).paths["/api/uploads/{id}/parts/{partNumber}"]
+          .put.requestBody.content,
+      ),
+    ).toEqual(["application/octet-stream"]);
+    const raw = parsed.paths["/api/files/{id}/raw"]?.get;
+    expect(Object.keys(raw?.responses["200"]?.content ?? {})).toEqual([
+      "application/octet-stream",
+    ]);
+    expect(raw?.responses["304"]?.content).toBeUndefined();
+    expect(
+      parsed.paths["/api/uploads/{id}"]?.delete?.responses["204"]?.content,
+    ).toBeUndefined();
   });
 });
 

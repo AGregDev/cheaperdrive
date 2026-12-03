@@ -62,3 +62,19 @@ export function errorResponse(
 ): Response {
   return c.json(errorBody(code, message), errorStatus[code]);
 }
+
+/**
+ * A failure that maps to one {@link ErrorCode}. Route handlers throw it; the
+ * app's error handler turns it into the matching {@link ErrorBody} response.
+ */
+export class ApiError extends Error {
+  /** The code sent in `error.code`. */
+  readonly code: ErrorCode;
+
+  /** `message` replaces the default message for `code`; it is sent to the client. */
+  constructor(code: ErrorCode, message?: string) {
+    super(message ?? defaultMessages[code]);
+    this.name = "ApiError";
+    this.code = code;
+  }
+}

@@ -97,13 +97,96 @@ export async function callApp(
   return response;
 }
 
-/** Deletes every user, folder and activity event (storage is per test file). */
+/**
+ * Deletes every row the tests create, children before parents: activity,
+ * the deletion outbox, upload parts and sessions, files (their versions
+ * cascade), folders and users. Storage is per test file; see
+ * {@link clearBucket}.
+ */
 export async function resetUsers(): Promise<void> {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM activity_events"),
+    env.DB.prepare("DELETE FROM object_deletions"),
+    env.DB.prepare("DELETE FROM upload_parts"),
+    env.DB.prepare("DELETE FROM upload_sessions"),
+    env.DB.prepare("DELETE FROM versions"),
+    env.DB.prepare("DELETE FROM files"),
     env.DB.prepare("DELETE FROM folders"),
     env.DB.prepare("DELETE FROM users"),
   ]);
+}
+
+/** Deletes every object in the test bucket. */
+export async function clearBucket(): Promise<void> {
+  for (;;) {
+    const page = await env.BUCKET.list();
+    if (page.objects.length > 0) {
+      await env.BUCKET.delete(page.objects.map((object) => object.key));
+    }
+    if (!page.truncated) {
+      return;
+    }
+  }
+}
+
+/** A signed-in test user. */
+export interface TestUser {
+  email: string;
+  token: string;
+  id: string;
+  homeId: string;
+}
+
+const MeShape = z.object({
+  user: z.object({ id: z.string() }),
+  homeFolder: z.object({ id: z.string() }),
+});
+
+/** Signs `email` in through `/api/me`, creating the user on first use. */
+export async function signIn(
+  app: OpenAPIHono<AppEnv>,
+  email: string,
+): Promise<TestUser> {
+  const token = await userToken(email);
+  const response = await callApp(app, `${PROD_ORIGIN}/api/me`, {
+    headers: accessHeaders(token),
+  });
+  const me = MeShape.parse(await response.json());
+  return { email, token, id: me.user.id, homeId: me.homeFolder.id };
+}
+
+/** Options for {@link api}. */
+export interface ApiInit {
+  /** Sent as a JSON body with its content type. */
+  json?: unknown;
+  /** A raw body; `json` wins when both are set. */
+  body?: BodyInit | null;
+  headers?: Record<string, string>;
+  /** Leave out the `Origin` header that unsafe methods otherwise get. */
+  noOrigin?: boolean;
+}
+
+/** Calls `app` as `user` on `path`, with `Origin` on unsafe methods. */
+export async function api(
+  app: OpenAPIHono<AppEnv>,
+  user: TestUser,
+  method: string,
+  path: string,
+  init: ApiInit = {},
+): Promise<Response> {
+  const headers: Record<string, string> = {
+    ...accessHeaders(user.token),
+    ...init.headers,
+  };
+  if (!["GET", "HEAD"].includes(method) && init.noOrigin !== true) {
+    headers.Origin = PROD_ORIGIN;
+  }
+  let body = init.body ?? null;
+  if (init.json !== undefined) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(init.json);
+  }
+  return callApp(app, `${PROD_ORIGIN}${path}`, { method, headers, body });
 }
 
 /** Runs a query and parses every row with `schema`. */
