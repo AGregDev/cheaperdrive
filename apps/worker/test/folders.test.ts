@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createApp } from "../src/app";
 import { encodeCursor } from "../src/folders";
+import { MAX_TREE_DEPTH } from "../src/tree";
 import { uuidv7 } from "../src/uuid";
 import { api, resetUsers, rows, signIn, type TestUser } from "./helpers";
 
@@ -343,6 +344,48 @@ describe("POST /api/folders", () => {
       404,
       "not_found",
     );
+  });
+
+  it("opens folders down to MAX_TREE_DEPTH and creates none below it", async () => {
+    // chain[d] is the folder at depth d below the home folder (depth 0).
+    const chain = [alex.homeId];
+    const now = Date.now();
+    const inserts = [];
+    for (let depth = 1; depth <= MAX_TREE_DEPTH + 1; depth += 1) {
+      const id = uuidv7();
+      inserts.push(
+        env.DB.prepare(
+          `INSERT INTO folders (id, parent_id, owner_id, name, name_key, created_at, created_by, updated_at)
+           VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?3, ?5)`,
+        ).bind(id, chain.at(-1), alex.id, `d${String(depth)}`, now),
+      );
+      chain.push(id);
+    }
+    await env.DB.batch(inserts);
+    const at = (depth: number): string => chain[depth] ?? "";
+
+    const deepest = await list(alex, at(MAX_TREE_DEPTH));
+    expect(deepest.breadcrumbs).toHaveLength(MAX_TREE_DEPTH + 1);
+    await expectError(
+      await api(app, alex, "GET", `/api/folders/${at(MAX_TREE_DEPTH + 1)}`),
+      404,
+      "not_found",
+    );
+
+    // A parent one level above the limit still takes a child...
+    const child = await mkdir(alex, at(MAX_TREE_DEPTH - 1), "last");
+    expect((await list(alex, child.id)).breadcrumbs).toHaveLength(
+      MAX_TREE_DEPTH + 1,
+    );
+    // ...but a parent at the limit does not.
+    const body = await expectError(
+      await api(app, alex, "POST", "/api/folders", {
+        json: { parentId: at(MAX_TREE_DEPTH), name: "too deep" },
+      }),
+      400,
+      "invalid_request",
+    );
+    expect(body.error.message).toBe("Folders cannot be nested this deep.");
   });
 
   it("answers 403 csrf_rejected without Origin", async () => {

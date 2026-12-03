@@ -662,7 +662,7 @@
             }
           },
           "400": {
-            "description": "`invalid_name`: the name breaks a name rule; `invalid_request`: anything else in the body is invalid.",
+            "description": "`invalid_name`: the name breaks a name rule; `invalid_request`: the parent is already at the deepest level, or anything else in the body is invalid.",
             "content": {
               "application/json": {
                 "schema": {
