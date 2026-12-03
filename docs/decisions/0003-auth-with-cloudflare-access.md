@@ -38,7 +38,7 @@ Option A. On every request outside `/s/*`, the Worker [validates](https://develo
 - `iss` equals `https://<team>.cloudflareaccess.com`;
 - `exp` is in the future and `nbf` is not.
 
-The team domain and AUD tag are Worker settings. The JWKS is cached. Access rotates its signing key every 6 weeks and keeps the old key valid for 7 days, so the cache refetches when it sees an unknown `kid`. Requests without a valid JWT get `401`. This covers the `workers.dev` URL and preview URLs if they are left enabled. The setup guide still sets `workers_dev = false` in the Wrangler config, because a dashboard-only change is reverted on the next deploy ([workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)).
+The team domain and AUD tag are Worker settings. The JWKS is cached. Access rotates its signing key every 6 weeks and keeps the old key valid for 7 days, so the cache refetches when it sees an unknown `kid`. Requests without a valid JWT get `401`. This covers the `workers.dev` URL and preview URLs if they are left enabled. `workers.dev` stays on and preview URLs are off; see the resolution below.
 
 The CLI sends `CF-Access-Client-Id` and `CF-Access-Client-Secret`. The Access application needs a policy with the Service Auth action ([service tokens](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/)). A service-token JWT has no `email`. It carries `common_name` set to the token's Client ID, and `sub` is empty ([application token](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/application-token/)). The Worker maps identities like this:
 
@@ -62,5 +62,9 @@ Bad, costs and risks:
 
 ## Open points
 
-- `jose` library or WebCrypto directly for JWT verification. Workers WebCrypto supports RSASSA-PKCS1-v1_5 `verify` ([Web Crypto](https://developers.cloudflare.com/workers/runtime-apis/web-crypto/)); JWK import for RSA keys is to verify in slice 1. [`jose`](https://github.com/panva/jose) would be a new runtime dependency and needs the owner's OK.
-- Device registration: the owner pastes the service token's Client ID in settings (stricter), or the Worker creates a device on the first valid service-token request (simpler).
+- Device registration: the owner pastes the service token's Client ID in settings (stricter), or the Worker creates a device on the first valid service-token request (simpler). To decide in slice 8; until then every service-token request gets `403`.
+
+Resolved by the owner on 2026-12-03 (slice 1 plan):
+
+- **JWT library: [`jose`](https://github.com/panva/jose).** Cloudflare's own Access example uses it, it has no dependencies, and it handles algorithm pinning, `kid` lookup, JWKS caching and clock skew. That is less security-critical code of our own than verifying with WebCrypto directly.
+- **`workers.dev` stays on.** Many families have no custom domain, so the `workers.dev` address is the app's main address, and the JWT check protects it. This replaces the earlier plan to set `workers_dev = false` in the guide. `preview_urls` is set to `false` in `wrangler.jsonc`, because preview versions would run against the real D1 and R2. Cloudflare documents Access applications for `workers.dev` hostnames ([Workers Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)). The `/s/*` bypass application on a `workers.dev` hostname is checked live on the owner's deploy in slice 1.

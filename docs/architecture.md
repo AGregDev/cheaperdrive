@@ -10,7 +10,7 @@ Three rules shape everything below:
 
 - **The Worker does little CPU work.** Workers Free gives 10 ms of CPU per request; time spent waiting on the network does not count ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/)). So the Worker streams bytes and never hashes file content. Clients compute BLAKE3 hashes.
 - **The bucket is the source of truth for bytes.** Objects sit at plain keys (`files/<id>`, `versions/<id>/<versionId>`), and a scheduled job writes `manifest.json` so the bucket alone can be restored. See ADR 0006 (object keys and manifest): [decisions/0006-object-keys-and-manifest.md](decisions/0006-object-keys-and-manifest.md).
-- **Every request is authenticated, except share links.** The Worker validates the Access JWT itself. It does not rely on Access alone.
+- **Every API request is authenticated; share links never are.** The Worker validates the Access JWT itself on `/api/*` and does not rely on Access alone. It never reads an Access JWT on `/s/*`.
 
 ## Components
 
@@ -76,26 +76,40 @@ sequenceDiagram
   else CLI
     B->>A: request with CF-Access-Client-Id and CF-Access-Client-Secret
   end
-  A->>W: request plus Cf-Access-Jwt-Assertion
-  W->>W: find signing key by kid in the in-memory JWKS cache
-  opt kid unknown or cache stale
-    W->>J: GET /cdn-cgi/access/certs
-    J-->>W: public keys
+  A->>W: request plus Cf-Access-Jwt-Assertion, none on /s/*
+  alt path is /s/*
+    W->>W: share-link checks only, never reads the JWT
+  else DEV_ACCESS_EMAIL set and host is localhost, 127.0.0.1 or [::1]
+    W->>W: local dev only, that email is the signed-in user
+  else ACCESS_TEAM_DOMAIN or ACCESS_AUD missing or invalid
+    W-->>B: 503 access_not_configured
+  else
+    W->>W: find signing key by kid in the in-memory JWKS cache
+    opt kid unknown or cache stale
+      W->>J: GET /cdn-cgi/access/certs
+      J-->>W: public keys
+    end
+    W->>W: verify RS256 signature, aud, iss, exp and nbf, else 401 unauthenticated
   end
-  W->>W: verify RS256 signature, aud, iss, exp and nbf
-  alt JWT has an email (person)
-    W->>D: find user by email
+  alt identity has an email (person)
+    W->>D: find user by lower-case email
     opt first valid login for this email
       W->>D: one batch: insert user (owner if no owner yet) and home folder, log event
     end
+    W->>W: 403 account_disabled if the owner disabled the account
   else JWT has common_name and no email (service token)
     W->>D: find device by access_client_id = common_name
     W->>W: reject if unknown or revoked, allow backup routes only
   end
-  W-->>B: response, or 401 or 403
+  W-->>B: response, or 401, 403 or 503 with an ErrorBody
 ```
 
-- **Validation.** The JWT comes in the `Cf-Access-Jwt-Assertion` header. The Worker checks the RS256 signature against the team's keys at `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`, then `aud` (the application's AUD tag) and `iss` (the team domain). Cloudflare recommends the header over the `CF_Authorization` cookie, because the cookie is not guaranteed to reach the origin ([validate JWTs](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)). A request without a valid JWT gets 401, including requests that reach the Worker through `workers.dev` and skip Access. The setup guide should also turn the `workers.dev` route off (`workers_dev = false`) as defence in depth.
+- **Where the check runs.** `wrangler.jsonc` sends `/api/*` and `/s/*` to the Worker first; every other path is a static asset, served without the Worker. Assets are public, open-source code with no user data. The Worker checks the JWT on every `/api/*` request, except `GET /api/health`, which answers without sign-in. It never checks it on `/s/*`, which Access bypasses (see [Share links](#share-links)).
+- **Not configured.** Until the owner sets the `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` secrets, the Worker answers every API request except the health check with `503 access_not_configured`, and the app says "Access is not set up". The owner's guide is [setup/access.md](setup/access.md).
+- **Validation.** The JWT comes in the `Cf-Access-Jwt-Assertion` header. The Worker checks the RS256 signature against the team's keys at `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`, then `aud` (the application's AUD tag) and `iss` (the team domain). Cloudflare recommends the header over the `CF_Authorization` cookie, because the cookie is not guaranteed to reach the origin ([validate JWTs](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)). A request without a valid JWT gets `401 unauthenticated`, including requests that reach the Worker through a hostname with no Access application. The `workers.dev` address stays on, because many families have no other address; the JWT check is what protects it (ADR 0003).
+- **First login.** The first valid request with an email creates the user and a private home folder named after the email's local part, in one D1 batch. The very first user becomes the owner, later ones members. A disabled account gets `403 account_disabled`.
+- **Local dev identity.** When the Worker variable `DEV_ACCESS_EMAIL` is set and the request host is exactly `localhost`, `127.0.0.1` or `[::1]`, that email is the signed-in user and no JWT is needed. Any other host ignores it. It lives only in a developer's own `.dev.vars` and in the e2e server script, never in `wrangler.jsonc` or `.dev.vars.example`, which the Deploy button turns into deploy form fields.
+- **The app.** The web app calls `GET /api/me` once on load and shows a screen for each outcome: signed in, `401`, `403 account_disabled`, `403 forbidden`, `503 access_not_configured`, or any other failure with a retry button. Sign out is a link to Access's `/cdn-cgi/access/logout`.
 - **Key cache.** Access rotates signing keys every 6 weeks by default; old keys stay valid for 7 days after rotation (same page). The Worker caches the key set per isolate and refetches when it sees an unknown `kid`, at most once per short interval, so a flood of bad tokens cannot hammer the certs endpoint.
 - **Service tokens.** A service-token JWT has no `email`; `sub` is an empty string; `common_name` holds the token's Client ID ([application token](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/application-token/)). The Worker maps `common_name` to a registered device (`devices.access_client_id`). The owner registers the Client ID in settings; the secret never reaches cheaperdrive.
 - **Owner.** The first valid login becomes the owner. The insert picks the role in the same statement, and a partial unique index allows only one owner row, so two first logins at once cannot both win. The setup guide allows only the owner's email in Access until the owner has signed in once.
