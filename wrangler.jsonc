@@ -10,6 +10,10 @@
   // and R2. workers_dev stays on (the default): it is the main address for
   // families without a custom domain, and the Access JWT check protects it.
   "preview_urls": false,
+  // Keep variables set in the dashboard on every deploy. Owners enter the
+  // Access settings there, and without this a deploy deletes any of them
+  // saved as Text instead of Secret (secrets are always kept).
+  "keep_vars": true,
   "observability": {
     "enabled": true,
   },
