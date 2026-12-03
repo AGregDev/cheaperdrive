@@ -81,6 +81,16 @@
                   "account_disabled",
                   "csrf_rejected",
                   "not_found",
+                  "invalid_request",
+                  "invalid_name",
+                  "part_size_mismatch",
+                  "name_conflict",
+                  "upload_not_active",
+                  "upload_incomplete",
+                  "length_required",
+                  "quota_exceeded",
+                  "file_too_large",
+                  "range_not_satisfiable",
                   "access_not_configured",
                   "internal"
                 ]
