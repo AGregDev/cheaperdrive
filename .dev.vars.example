@@ -1,9 +1,11 @@
 # Copy to .dev.vars for local development. Never commit .dev.vars.
-# None of these are read yet; they document the variables later slices need.
+# The Worker reads ACCESS_TEAM_DOMAIN and ACCESS_AUD. Until both are valid
+# (not these placeholders), every /api/* route except /api/health answers 503.
+# MASTER_KEY is not read yet; a later slice needs it.
 
 # Cloudflare Access team domain, e.g. https://<team>.cloudflareaccess.com
 ACCESS_TEAM_DOMAIN=https://your-team.cloudflareaccess.com
-# Application Audience (AUD) tag of the Access application
+# Application Audience (AUD) tag of the Access application: 64 hex characters
 ACCESS_AUD=replace-with-your-access-aud-tag
 # 32 random bytes, base64. Encrypts stored S3 credentials (ADR 0009).
 # Generate with: node -e "console.log(crypto.getRandomValues(Buffer.alloc(32)).toString('base64'))"
