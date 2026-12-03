@@ -1,0 +1,23 @@
+[package]
+name = "cheaperdrive-hash-wasm"
+version = "0.1.0"
+description = "WebAssembly bindings of cheaperdrive-hash for the browser (wasm-bindgen)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+# cdylib: the .wasm that `just wasm` builds. rlib: lets the workspace tests
+# and Clippy use the crate on the host as well.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+cheaperdrive-hash = { path = "../hash" }
+# Exact pin: the generated JS glue must match the `wasm-bindgen` CLI pinned in
+# mise.toml, or the CLI refuses the module.
+wasm-bindgen = "=0.2.130"
+
+[lints]
+workspace = true
