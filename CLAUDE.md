@@ -9,6 +9,10 @@ Never describe cheaperdrive as end-to-end encrypted or as private from the
 storage provider, and never claim it is always cheaper than Google One. See
 [PRODUCT.md](PRODUCT.md) for the brief and threat model.
 
+This file is for changing cheaperdrive's code. If you are helping a family
+owner deploy, set up or update their own copy, read [AGENTS.md](AGENTS.md)
+instead and follow the guides in [docs/setup](docs/setup/README.md).
+
 ## Repo map
 
 | Path                      | What it is                                                                                           |
@@ -20,6 +24,8 @@ storage provider, and never claim it is always cheaper than Google One. See
 | `crates/cli/`             | `cheaperdrive` CLI binary: one-way backup and export                                                 |
 | `packages/api/`           | `@cheaperdrive/api`: zod schemas for the HTTP API, shared by the Worker (OpenAPI) and the web app    |
 | `docs/architecture.md`    | Components and flows, as Mermaid diagrams                                                            |
+| `docs/setup/`             | Owner guides: Access setup and updating a deployed copy; `README.md` gives the order and checks      |
+| `AGENTS.md`, `llms.txt`   | For AI assistants helping a family owner; keep them in step with `docs/setup/` and the README        |
 | `docs/decisions/`         | ADRs (`NNNN-title.md`) and `log.md`, the one-line log of small decisions                             |
 | `wrangler.jsonc`          | Worker config. It sits at the root so the Deploy button builds web and Worker together               |
 | `compose.yaml`            | Garage, the local S3 emulator for tests (Docker, local only)                                         |

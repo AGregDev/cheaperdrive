@@ -1,0 +1,25 @@
+# cheaperdrive
+
+> Self-hosted, open-source (MIT) Google Drive alternative for families. Each family deploys its own copy to its own Cloudflare account (one Worker, a D1 database and an R2 bucket) with a Deploy button. Sign-in runs through Cloudflare Access. Not end-to-end encrypted.
+
+AI assistants helping someone deploy, set up or update their copy: read AGENTS.md first, then follow the setup guides in order. Each step names the exact screen, button or command and says what the person should see. Developers changing the code: read CLAUDE.md.
+
+## Owner guides
+
+- [Guide for AI assistants](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/AGENTS.md): how to walk an owner through the guides, safety rules and the facts you need
+- [Setup overview](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/docs/setup/README.md): the order of the guides, a "done when" check for each, and a "Where am I?" table
+- [README](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/README.md): what it is, what it costs, and the Deploy button with its form
+- [Set up Cloudflare Access](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/docs/setup/access.md): sign-in, share links, becoming the owner, adding the family
+- [Update your copy](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/docs/setup/update.md): bring a deployed copy up to date without losing its settings
+
+## Project
+
+- [Product brief](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/PRODUCT.md): scope, user flows and threat model
+- [Architecture](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/docs/architecture.md): components and flows
+- [Decision records](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/docs/decisions/README.md): ADR index
+- [Contributor guide for AI agents](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/CLAUDE.md): commands, standards and rules for changing the code
+
+## Optional
+
+- [Contributing](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/CONTRIBUTING.md)
+- [Security policy](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/SECURITY.md)
