@@ -87,6 +87,16 @@ Run everything through `just` from the repository root. Run `just` with no argum
 | `just coverage`     | Tests with coverage reports                                                         |
 | `just audit`        | Check npm and cargo dependencies for known vulnerabilities (pnpm audit, cargo deny) |
 
+### Local sign-in
+
+Cloudflare Access does not run locally. To sign in as a user under `just dev`, put this line in your own `.dev.vars` (gitignored):
+
+```sh
+DEV_ACCESS_EMAIL=you@example.com
+```
+
+The Worker then treats every request as signed in by that email. It works only when the request host is `localhost`, `127.0.0.1` or `[::1]`, and is ignored everywhere else. Never add it to `.dev.vars.example`: the Deploy button turns that file into the deploy form's fields. The e2e tests set it themselves (`apps/e2e/scripts/serve-worker.ts`).
+
 ## Branches, commits and pull requests
 
 - One branch per change. Branch from `main`.
