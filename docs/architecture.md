@@ -189,11 +189,13 @@ sequenceDiagram
   B->>B: preview with img, video, escaped text or PDF.js
 ```
 
-- **Streaming.** The Worker pipes the bucket's body stream into the response. It never buffers a whole file. Range requests make video seeking work. The R2 binding `get()` takes a `range` option and `onlyIf` conditions; when R2 cannot satisfy a range it throws an error ending in `(10039)` ([R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)), which the Worker maps to 416. The S3 adapter forwards the `Range` header on a signed GET.
-- **One range only.** A multi-range request gets the full body with 200. HTTP lets a server ignore `Range`.
+- **Streaming.** The Worker pipes the bucket's body stream into the response. It never buffers a whole file. Range requests make video seeking work. The R2 binding `get()` takes a `range` option ([R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)). The Worker checks the range against the size stored in D1 and answers 416 itself, with `Content-Range: bytes */<size>`. The S3 adapter forwards the `Range` header on a signed GET.
+- **One range only.** `bytes=a-b`, `bytes=a-` and `bytes=-n` get 206. A multi-range, reversed or malformed request gets the full body with 200; HTTP lets a server ignore `Range`. Any range on an empty file gets 416. `If-Range` is not supported yet.
+- **HEAD.** Hono runs the GET handler for HEAD and drops the body; the handler skips the bucket read.
 - **Headers.** Every raw response sends `Content-Disposition: attachment`, `Content-Security-Policy: sandbox; default-src 'none'` and `X-Content-Type-Options: nosniff`. So an uploaded HTML or SVG file cannot run script in the app's origin, even if opened directly.
 - **Previews.** The app shows previews only through safe elements: `<img>`, `<video>`, text inserted as escaped text, and PDF.js. `Content-Disposition` does not stop `<img>` or `<video>` from loading the bytes.
-- **Caching.** Responses carry `Cache-Control: private` and the object's ETag, so shared caches never keep a family file.
+- **Caching.** Raw responses carry `Cache-Control: private, no-cache` and the version id as a strong ETag, so shared caches never keep a family file and the browser revalidates. A matching `If-None-Match` gets 304. Every other `/api/*` response, errors included, sends `Cache-Control: no-store`.
+- **File name.** `Content-Disposition: attachment; filename="<ASCII fallback>"; filename*=UTF-8''<percent-encoded>` (RFC 6266 and RFC 8187). The fallback replaces non-printable ASCII, quotes, backslashes and `%` with `_`.
 
 ## Share links
 
