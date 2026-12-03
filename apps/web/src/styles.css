@@ -1,6 +1,7 @@
 /*
  * Minimal styles until the design system arrives (Phase 7). System colours
- * keep text contrast at WCAG AA in light and dark mode.
+ * keep text contrast at WCAG AA in light and dark mode. Spacing is on a
+ * 4 px grid (0.25rem steps).
  */
 :root {
   color-scheme: light dark;
@@ -14,29 +15,38 @@ body {
   color: CanvasText;
 }
 
+/* The header lines up with the 60rem content column below it. */
 .site-header {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: 0.5rem 1.5rem;
   align-items: center;
-  justify-content: space-between;
-  padding: 0.75rem 1rem;
+  padding: 0.75rem max(1rem, calc((100% - 60rem) / 2));
   border-bottom: 1px solid GrayText;
 }
 
 .site-name {
   margin: 0;
-  font-weight: 700;
+  margin-inline-end: auto;
+  font-weight: 600;
 }
 
 main {
   max-width: 60rem;
-  padding: 1rem;
+  padding: 1.5rem 1rem 3rem;
   margin: 0 auto;
 }
 
 h1 {
+  margin: 0.5rem 0 1rem;
   font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
   line-height: 1.25;
 }
 
@@ -47,7 +57,7 @@ h1 {
 }
 
 .facts dt {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .facts dd {
@@ -85,16 +95,26 @@ h1:focus-visible {
   border: 0;
 }
 
-/* Header: who is signed in. */
+/* Header: who is signed in, on one line when it fits. */
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  align-items: baseline;
+}
+
 .account p {
   margin: 0;
 }
 
 .account .facts {
+  display: flex;
+  gap: 0.5rem;
   margin: 0;
 }
 
-/* Links in lists and tables get at least a 24 by 24 px target (WCAG 2.5.8). */
+/* Standalone links get at least a 24 by 24 px target (WCAG 2.5.8). */
+.site-header a,
 .breadcrumbs a,
 .listing a,
 .empty-state a,
@@ -110,7 +130,7 @@ main > p > a {
   flex-wrap: wrap;
   gap: 0.25rem;
   padding: 0;
-  margin: 1rem 0 0;
+  margin: 0;
   list-style: none;
 }
 
@@ -121,7 +141,7 @@ main > p > a {
 }
 
 .breadcrumbs [aria-current="page"] {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .toolbar {
@@ -130,26 +150,34 @@ main > p > a {
   gap: 0.5rem;
 }
 
+.drop-message {
+  margin: 1rem 0 0;
+}
+
 .drop-message:empty {
   display: none;
 }
 
 /* The drop zone: a dashed outline while files are dragged over it, and a
-   focus ring for its hidden paste button. */
+   focus ring for its hidden paste button. Outlines take no space, so the
+   table lines up with the heading. */
 .drop-zone {
   min-height: 6rem;
-  padding: 0.5rem;
-  margin-top: 1rem;
-  border: 2px solid transparent;
+  margin-top: 1.5rem;
 }
 
 .drop-zone[data-drop-target] {
-  border: 2px dashed CanvasText;
+  outline: 2px dashed CanvasText;
+  outline-offset: 0.5rem;
 }
 
 .drop-zone[data-focus-visible] {
   outline: 3px solid Highlight;
-  outline-offset: 2px;
+  outline-offset: 0.5rem;
+}
+
+.empty-state p {
+  margin: 0 0 0.5rem;
 }
 
 .listing {
@@ -157,21 +185,45 @@ main > p > a {
   border-collapse: collapse;
 }
 
-.listing caption {
-  font-weight: 700;
-  text-align: start;
-}
-
 .listing th,
 .listing td {
-  padding: 0.5rem;
+  padding: 0.5rem 0.75rem;
   text-align: start;
   vertical-align: top;
   border-bottom: 1px solid GrayText;
 }
 
+/* The first and last columns line up with the heading and the toolbar. */
+.listing th:first-child,
+.listing td:first-child {
+  padding-inline-start: 0;
+}
+
+.listing th:last-child,
+.listing td:last-child {
+  padding-inline-end: 0;
+}
+
+.listing thead th {
+  font-weight: 600;
+}
+
 .listing tbody th {
   font-weight: 400;
+}
+
+.listing .numeric {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.listing .numeric,
+.listing time {
+  font-variant-numeric: tabular-nums;
+}
+
+.listing .row-actions {
+  text-align: end;
 }
 
 .listing .file-name {
@@ -208,14 +260,18 @@ main > p > a {
 }
 
 .dialog h2 {
-  margin-top: 0;
+  margin: 0 0 1rem;
+}
+
+.dialog p {
+  margin: 0 0 0.75rem;
 }
 
 .dialog-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-top: 1rem;
+  margin-top: 1.5rem;
 }
 
 .text-field {
@@ -238,7 +294,11 @@ main > p > a {
 /* Errors are text first; the weight is only an extra cue. */
 .field-error,
 .form-error {
-  font-weight: 700;
+  font-weight: 600;
+}
+
+.form-error {
+  margin: 0.75rem 0 0;
 }
 
 .checkbox {
@@ -263,21 +323,28 @@ main > p > a {
   outline-offset: 2px;
 }
 
-/* The upload list. */
+/* The upload list. Rows share the list's columns (subgrid), so names,
+   progress bars, statuses and buttons line up from row to row. */
 .uploads {
-  margin-top: 2rem;
+  margin-top: 2.5rem;
+}
+
+.uploads h2 {
+  margin: 0 0 0.5rem;
 }
 
 .upload-list {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 2fr) auto;
   padding: 0;
+  margin: 0;
   list-style: none;
 }
 
 .upload-row {
   display: grid;
-  grid-template-columns:
-    minmax(8rem, 2fr) minmax(8rem, 2fr) minmax(6rem, 2fr)
-    auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   gap: 0.25rem 1rem;
   align-items: center;
   padding: 0.5rem 0;
@@ -292,15 +359,24 @@ main > p > a {
   grid-column: 1 / -1;
 }
 
+/* Every row keeps room for a 44 px button, so rows have one height. */
 .upload-actions {
   display: flex;
+  grid-row: 1;
+  grid-column: -2;
   gap: 0.5rem;
+  justify-content: flex-end;
+  min-height: 2.75rem;
 }
 
 .progress {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+}
+
+.progress-text {
+  font-variant-numeric: tabular-nums;
 }
 
 .progress-track {
@@ -315,8 +391,34 @@ main > p > a {
   background: CanvasText;
 }
 
+/* Narrow screens: name and status on the left, buttons on the right, the
+   progress bar across the row below. */
 @media (max-width: 40rem) {
-  .upload-row {
-    grid-template-columns: 1fr;
+  .upload-list {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .upload-name {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .upload-status {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .upload-actions {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+
+  .progress {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+
+  .upload-saved-as {
+    grid-row: 4;
   }
 }
