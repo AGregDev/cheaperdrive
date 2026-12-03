@@ -1,3 +1,5 @@
+// First: no zod schema may be built before this sets `jitless`.
+import "./zodConfig";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
