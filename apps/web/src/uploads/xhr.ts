@@ -3,7 +3,7 @@
 
 import { UploadedPart } from "@cheaperdrive/api";
 import { ApiError, errorFromBody, partUrl } from "../api/client";
-import { abortError } from "./retry";
+import { abortError, parseRetryAfter } from "./retry";
 
 /** The parts of `XMLHttpRequest` that {@link sendPartWith} uses. */
 export interface XhrLike {
@@ -11,6 +11,7 @@ export interface XhrLike {
   setRequestHeader(name: string, value: string): void;
   send(body: Blob): void;
   abort(): void;
+  getResponseHeader(name: string): string | null;
   readonly status: number;
   readonly responseText: string;
   readonly upload: {
@@ -41,6 +42,20 @@ export type SendPart = (
   options: SendPartOptions,
 ) => Promise<UploadedPart>;
 
+/** No upload progress for this long aborts a part, which is then retried: 60 s. */
+export const PART_STALL_TIMEOUT_MS = 60_000;
+
+/** Options of {@link sendPartWith}. */
+export interface SendPartWithOptions {
+  /**
+   * Abort a part when no upload progress arrives for this long, in
+   * milliseconds. {@link PART_STALL_TIMEOUT_MS} by default.
+   */
+  stallTimeoutMs?: number;
+  /** The current time in milliseconds, for `Retry-After` dates. */
+  now?: () => number;
+}
+
 /**
  * Parses a response text as JSON.
  * @param text The response text.
@@ -57,10 +72,21 @@ function parseJson(text: string): unknown {
 
 /**
  * Builds a {@link SendPart} on top of an XHR factory.
+ *
+ * A watchdog aborts a part when no upload progress event arrives for
+ * `stallTimeoutMs` (counted from the send, then from each progress event,
+ * until the response arrives) and rejects with a network {@link ApiError},
+ * so the normal retry runs. There is no overall timeout: a large part on a
+ * slow link may take many minutes while it keeps moving.
  * @param createXhr Makes a new request object; `new XMLHttpRequest()` in the app.
+ * @param options The stall timeout and the clock.
  * @returns The part sender.
  */
-export function sendPartWith(createXhr: () => XhrLike): SendPart {
+export function sendPartWith(
+  createXhr: () => XhrLike,
+  options: SendPartWithOptions = {},
+): SendPart {
+  const { stallTimeoutMs = PART_STALL_TIMEOUT_MS, now = Date.now } = options;
   return (uploadId, partNumber, body, { onProgress, signal }) =>
     new Promise<UploadedPart>((resolve, reject) => {
       if (signal.aborted) {
@@ -68,25 +94,52 @@ export function sendPartWith(createXhr: () => XhrLike): SendPart {
         return;
       }
       const xhr = createXhr();
+      let settled = false;
+      let stallTimer: ReturnType<typeof setTimeout> | undefined;
       const onAbort = (): void => {
         xhr.abort();
       };
       const finish = (settle: () => void): void => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(stallTimer);
         signal.removeEventListener("abort", onAbort);
         settle();
+      };
+      const networkError = (): void => {
+        finish(() => {
+          reject(new ApiError(0, { failure: "network" }));
+        });
+      };
+      const watch = (): void => {
+        clearTimeout(stallTimer);
+        stallTimer = setTimeout(() => {
+          // Settle first, so the abort event that follows is ignored.
+          networkError();
+          xhr.abort();
+        }, stallTimeoutMs);
       };
 
       xhr.open("PUT", partUrl(uploadId, partNumber));
       xhr.setRequestHeader("Accept", "application/json");
       xhr.setRequestHeader("Content-Type", "application/octet-stream");
       xhr.upload.addEventListener("progress", (event) => {
+        if (settled) return;
+        watch();
         onProgress?.(event.loaded);
       });
       xhr.addEventListener("load", () => {
         finish(() => {
           const json = parseJson(xhr.responseText);
           if (xhr.status < 200 || xhr.status > 299) {
-            reject(errorFromBody(xhr.status, json));
+            reject(
+              errorFromBody(xhr.status, json, {
+                retryAfterMs: parseRetryAfter(
+                  xhr.getResponseHeader("Retry-After"),
+                  now(),
+                ),
+              }),
+            );
             return;
           }
           const part = UploadedPart.safeParse(json);
@@ -97,11 +150,6 @@ export function sendPartWith(createXhr: () => XhrLike): SendPart {
           }
         });
       });
-      const networkError = (): void => {
-        finish(() => {
-          reject(new ApiError(0, { failure: "network" }));
-        });
-      };
       xhr.addEventListener("error", networkError);
       xhr.addEventListener("timeout", networkError);
       xhr.addEventListener("abort", () => {
@@ -111,6 +159,7 @@ export function sendPartWith(createXhr: () => XhrLike): SendPart {
       });
       signal.addEventListener("abort", onAbort, { once: true });
       xhr.send(body);
+      watch();
     });
 }
 

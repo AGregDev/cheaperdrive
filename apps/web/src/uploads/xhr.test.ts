@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
-import { sendPartWith, type XhrLike } from "./xhr";
+import {
+  PART_STALL_TIMEOUT_MS,
+  sendPartWith,
+  type SendPartWithOptions,
+  type XhrLike,
+} from "./xhr";
 
 /** A scripted stand-in for XMLHttpRequest. */
 class FakeXhr implements XhrLike {
@@ -11,6 +16,7 @@ class FakeXhr implements XhrLike {
   aborted = false;
   status = 0;
   responseText = "";
+  readonly responseHeaders = new Map<string, string>();
   private readonly events = new EventTarget();
   private readonly progressListeners: ((event: { loaded: number }) => void)[] =
     [];
@@ -37,6 +43,9 @@ class FakeXhr implements XhrLike {
     this.aborted = true;
     this.events.dispatchEvent(new Event("abort"));
   }
+  getResponseHeader(name: string): string | null {
+    return this.responseHeaders.get(name.toLowerCase()) ?? null;
+  }
   addEventListener(type: string, listener: () => void): void {
     this.events.addEventListener(type, listener);
   }
@@ -58,11 +67,14 @@ class FakeXhr implements XhrLike {
 }
 
 /** Starts one part upload with a fresh fake. */
-function start(signal = new AbortController().signal) {
+function start(
+  signal = new AbortController().signal,
+  options: SendPartWithOptions = {},
+) {
   const xhr = new FakeXhr();
   const progress: number[] = [];
   const body = new Blob(["hello"]);
-  const result = sendPartWith(() => xhr)("upload-id", 2, body, {
+  const result = sendPartWith(() => xhr, options)("upload-id", 2, body, {
     signal,
     onProgress: (loaded) => progress.push(loaded),
   });
@@ -126,5 +138,87 @@ describe("sendPart", () => {
     controller.abort();
     await expect(result).rejects.toBeInstanceOf(DOMException);
     expect(xhr.aborted).toBe(true);
+  });
+
+  it("keeps the server's Retry-After in seconds on a 429", async () => {
+    const { xhr, result } = start();
+    xhr.responseHeaders.set("retry-after", "7");
+    xhr.respond(429, "Too many requests");
+    await expect(result).rejects.toMatchObject({
+      status: 429,
+      retryAfterMs: 7000,
+    });
+  });
+
+  it("reads a Retry-After HTTP date against the clock", async () => {
+    const now = Date.parse("Wed, 02 Dec 2026 10:00:00 GMT");
+    const { xhr, result } = start(new AbortController().signal, {
+      now: () => now,
+    });
+    xhr.responseHeaders.set("retry-after", "Wed, 02 Dec 2026 10:00:12 GMT");
+    xhr.respond(429, { error: { code: "internal", message: "Slow down." } });
+    await expect(result).rejects.toMatchObject({
+      status: 429,
+      retryAfterMs: 12_000,
+    });
+  });
+
+  it("has no Retry-After wait when the header is missing", async () => {
+    const { xhr, result } = start();
+    xhr.respond(429, "Too many requests");
+    await expect(result).rejects.toMatchObject({ retryAfterMs: undefined });
+  });
+});
+
+describe("sendPart stall watchdog", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("waits 60 s by default", async () => {
+    expect(PART_STALL_TIMEOUT_MS).toBe(60_000);
+    const { xhr, result } = start();
+    const settled = result.catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(xhr.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(xhr.aborted).toBe(true);
+    expect(await settled).toMatchObject({ status: 0, failure: "network" });
+  });
+
+  it("aborts a part with no progress for the stall time, as a network error", async () => {
+    const { xhr, result } = start(new AbortController().signal, {
+      stallTimeoutMs: 1000,
+    });
+    const settled = result.catch((error: unknown) => error);
+    xhr.progress(1);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(xhr.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(xhr.aborted).toBe(true);
+    const error = await settled;
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 0, failure: "network" });
+  });
+
+  it("restarts the stall time on each progress event", async () => {
+    const { xhr, progress, result } = start(new AbortController().signal, {
+      stallTimeoutMs: 1000,
+    });
+    // Slow but moving: 10 s in all, never 1 s without progress.
+    for (let i = 1; i <= 20; i++) {
+      await vi.advanceTimersByTimeAsync(900);
+      xhr.progress(i);
+    }
+    expect(xhr.aborted).toBe(false);
+    expect(progress).toHaveLength(20);
+    xhr.respond(200, { partNumber: 2, size: 5 });
+    await expect(result).resolves.toEqual({ partNumber: 2, size: 5 });
+    // The finished part leaves no timer behind.
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(xhr.aborted).toBe(false);
   });
 });

@@ -44,15 +44,22 @@ export class ApiError extends Error {
   readonly serverMessage: string | undefined;
   /** Set when there was no usable error body. */
   readonly failure: ApiFailure | undefined;
+  /**
+   * How long the server asked the client to wait before trying again
+   * (`Retry-After`), in milliseconds, when it said so.
+   */
+  readonly retryAfterMs: number | undefined;
 
   /**
    * @param status The HTTP status, or 0 for a network failure.
    * @param details The parsed error body, or why there is none.
+   * @param options The server's `Retry-After`, already in milliseconds.
    */
   constructor(
     status: number,
     details:
       { code: ErrorCode; serverMessage: string } | { failure: ApiFailure },
+    options: { retryAfterMs?: number | undefined } = {},
   ) {
     super(
       status === 0
@@ -61,6 +68,7 @@ export class ApiError extends Error {
     );
     this.name = "ApiError";
     this.status = status;
+    this.retryAfterMs = options.retryAfterMs;
     if ("code" in details) {
       this.code = details.code;
       this.serverMessage = details.serverMessage;
@@ -101,16 +109,25 @@ async function readJson(response: Response): Promise<unknown> {
  * Turns a non-2xx status and its body into an {@link ApiError}.
  * @param status The HTTP status.
  * @param body The parsed JSON body, or undefined.
+ * @param options The server's `Retry-After` in milliseconds, if any.
  * @returns The error to throw.
  */
-export function errorFromBody(status: number, body: unknown): ApiError {
+export function errorFromBody(
+  status: number,
+  body: unknown,
+  options: { retryAfterMs?: number | undefined } = {},
+): ApiError {
   const parsed = ErrorBody.safeParse(body);
   return parsed.success
-    ? new ApiError(status, {
-        code: parsed.data.error.code,
-        serverMessage: parsed.data.error.message,
-      })
-    : new ApiError(status, { failure: "invalid-response" });
+    ? new ApiError(
+        status,
+        {
+          code: parsed.data.error.code,
+          serverMessage: parsed.data.error.message,
+        },
+        options,
+      )
+    : new ApiError(status, { failure: "invalid-response" }, options);
 }
 
 /** Options for one request. */

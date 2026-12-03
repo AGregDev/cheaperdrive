@@ -4,7 +4,10 @@ import {
   backoffDelay,
   isRetryable,
   MAX_RETRIES,
+  MAX_RETRY_AFTER_MS,
+  parseRetryAfter,
   RETRY_DELAYS_MS,
+  retryDelay,
   sleep,
   untilAborted,
   withRetry,
@@ -44,6 +47,52 @@ describe("backoffDelay", () => {
   it("adds at most 20% jitter", () => {
     expect(backoffDelay(0, () => 0.999)).toBeLessThanOrEqual(1200);
     expect(backoffDelay(4, () => 0.5)).toBe(17600);
+  });
+});
+
+describe("parseRetryAfter", () => {
+  const now = Date.parse("Wed, 02 Dec 2026 10:00:00 GMT");
+
+  it.each([
+    ["seconds", "5", 5000],
+    ["zero", "0", 0],
+    ["seconds with spaces", " 3 ", 3000],
+    ["seconds above the cap", "3600", MAX_RETRY_AFTER_MS],
+    ["an HTTP date", "Wed, 02 Dec 2026 10:00:30 GMT", 30_000],
+    ["a date in the past", "Wed, 02 Dec 2026 09:00:00 GMT", 0],
+    ["a date beyond the cap", "Thu, 03 Dec 2026 10:00:00 GMT", 60_000],
+  ])("reads %s", (_label, value, expected) => {
+    expect(parseRetryAfter(value, now)).toBe(expected);
+  });
+
+  it.each([null, "", "soon", "-5", "1.5"])("ignores %j", (value) => {
+    expect(parseRetryAfter(value, now)).toBeUndefined();
+  });
+});
+
+describe("retryDelay", () => {
+  const tooMany = (retryAfterMs?: number): ApiError =>
+    new ApiError(429, { failure: "invalid-response" }, { retryAfterMs });
+
+  it("uses Retry-After on a 429 instead of the backoff", () => {
+    expect(retryDelay(tooMany(30_000), 0, () => 0)).toBe(30_000);
+    expect(retryDelay(tooMany(0), 3, () => 0)).toBe(0);
+  });
+
+  it("caps Retry-After at 60 s", () => {
+    expect(retryDelay(tooMany(600_000), 0, () => 0)).toBe(60_000);
+  });
+
+  it("falls back to the backoff without Retry-After, or for other statuses", () => {
+    expect(retryDelay(tooMany(), 2, () => 0)).toBe(4000);
+    expect(
+      retryDelay(
+        new ApiError(503, { failure: "invalid-response" }, { retryAfterMs: 1 }),
+        2,
+        () => 0,
+      ),
+    ).toBe(4000);
+    expect(retryDelay(network(), 0, () => 0)).toBe(1000);
   });
 });
 
@@ -96,6 +145,32 @@ describe("withRetry with fake timers", () => {
     await vi.advanceTimersByTimeAsync(2000);
     await expect(result).resolves.toBe("ok");
     expect(attempts).toBe(3);
+  });
+
+  it("waits for the server's Retry-After after a 429", async () => {
+    const controller = new AbortController();
+    let attempts = 0;
+    const result = withRetry(
+      () => {
+        attempts++;
+        return attempts < 2
+          ? Promise.reject(
+              new ApiError(
+                429,
+                { failure: "invalid-response" },
+                { retryAfterMs: 10_000 },
+              ),
+            )
+          : Promise.resolve("ok");
+      },
+      { signal: controller.signal, random: () => 0 },
+    );
+    // The backoff alone would retry after 1 s.
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(attempts).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(result).resolves.toBe("ok");
+    expect(attempts).toBe(2);
   });
 
   it("stops at once on 409 upload_not_active", async () => {
