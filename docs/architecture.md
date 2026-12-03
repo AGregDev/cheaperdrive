@@ -126,16 +126,20 @@ sequenceDiagram
   participant D as D1
   participant K as Bucket
 
-  C->>C: compute BLAKE3 of the file
-  C->>W: POST /api/uploads with folder, name, size, hash
+  C->>W: POST /api/uploads with folder, name, size, type, onConflict
   W->>D: check folder permission and name
-  W->>K: create multipart upload
-  K-->>W: uploadId
+  opt two or more parts
+    W->>K: create multipart upload
+    K-->>W: uploadId
+  end
   W->>D: insert session only if bytes_used plus reserved plus size fits quota
   W-->>C: sessionId, partSize, partCount
+  par hash while uploading
+    C->>C: BLAKE3 of the file in a Web Worker
+  end
   loop each part
     C->>W: PUT /api/uploads/id/parts/n with the part body
-    W->>K: upload part as a stream
+    W->>K: upload part as a stream (one put when there is one part)
     K-->>W: etag
     W->>D: upsert part number, size, etag
   end
@@ -144,18 +148,21 @@ sequenceDiagram
   W->>D: read stored parts
   W-->>C: parts already stored
   C->>W: PUT only the missing parts
-  C->>W: POST /api/uploads/id/complete
-  W->>D: read parts, recheck quota with the actual size
+  C->>W: POST /api/uploads/id/complete with the hash
+  W->>D: read parts
   W->>K: complete multipart upload with the part list
-  W->>D: one batch: file and version rows, bytes_used, activity event, session done
-  W-->>C: file id and version id
+  W->>D: one batch, guarded by the quota: file and version rows, bytes_used, activity event, session done
+  W-->>C: the new file
 ```
 
 - **Part size.** R2 needs at least 5 MiB per part except the last, all parts except the last the same size, and at most 10,000 parts ([R2 multipart](https://developers.cloudflare.com/r2/objects/multipart-objects/)). The Worker request body limit is 100 MB on Free and Pro ([limits](https://developers.cloudflare.com/workers/platform/limits/)). The server picks the part size at session start: the smallest whole number of MiB that keeps the count at 10,000 or fewer, at least 8 MiB, at most 95 MiB. That caps one file at about 928 GiB. The Worker rejects a part whose `Content-Length` does not match.
 - **Resume.** The R2 binding has `uploadPart`, `abort` and `complete`, but no call to list parts ([R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)). So the Worker stores each part's number, size and ETag in D1 (`upload_parts`). `resumeMultipartUpload` does not check that the uploadId is valid (same page), so the Worker trusts only the uploadId stored in the session row. A re-sent part overwrites the stored row.
 - **Quota.** The quota check runs twice: at session start with the declared size (plus the declared sizes of the user's other active sessions), and at completion with the sum of the stored part sizes. Each check is one conditional SQL statement, so two sessions cannot both slip past the limit. If the session insert fails the quota check, the Worker aborts the multipart upload it just created.
+- **Small and empty files.** A file of one part goes to the bucket with one put, without a multipart upload; its session has no uploadId. An empty file has no parts: completion writes the empty object.
+- **Same name.** `onConflict` is `fail` (the default: 409 `name_conflict`) or `rename`, which stores `name (2).ext`, `name (3).ext` and so on. The check runs at start and again at completion, where the unique index decides. After a 409 at completion the session stays active, so the client can complete again with `rename` or cancel.
 - **Order of writes.** Bytes go to the bucket first, then D1 commits. A crash in between leaves an orphan object, never a D1 row that points at nothing. The hourly job aborts expired sessions and their multipart uploads. R2 itself aborts incomplete multipart uploads after 7 days by default (R2 multipart page), so sessions expire after 6 days.
-- **Hash.** The Worker records the client's BLAKE3 hash but cannot check it (no hashing in the Worker). The CLI export command can verify hashes when it downloads. Streaming `request.body` into `uploadPart` needs a known length; to verify in the upload slice.
+- **Hash.** The client sends its BLAKE3 hash with the completion, so the upload starts at once while a Web Worker hashes the file in parallel. The browser and the CLI use the same Rust crate (`crates/hash`, built to WebAssembly for the browser). The Worker records the hash but cannot check it (no hashing in the Worker). The CLI export command can verify hashes when it downloads.
+- **Known length.** R2 needs a stream of known length. The Worker pipes each part body through a `FixedLengthStream` of the part's size, so a short or long body fails the write.
 
 ## Download and preview
 
