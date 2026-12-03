@@ -34,8 +34,9 @@ Good to know:
 
 - **Keep the page open** until every file says **Done**. Closing or reloading the page stops the uploads; your browser warns you first.
 - **Big files are fine.** One file can be up to about 928 GiB. Files go up in parts, so a dropped connection only repeats the part that was in flight. cheaperdrive retries a failed part by itself a few times.
-- **If a file says Failed**, select **Retry**. It carries on from the parts that already arrived. Select **Cancel** instead to give up; that also frees the space the upload held.
-- **Folders cannot be uploaded yet.** Dragging a folder skips it, and the page says so. Make the folder with **New folder**, then upload its files into it.
+- **If a file says Failed**, select **Retry**. It carries on from the parts that already arrived. Select **Cancel** instead to give up; that also frees the space the upload held. While a file has a failed upload, your browser also warns you before you close the page, because the upload still holds that space.
+- **Cancel goes away while a file is being saved.** Once cheaperdrive starts saving a finished file, it can no longer be cancelled. If saving fails at that point, **Retry** finds out whether the file was stored and finishes it without sending it again.
+- **Folders cannot be uploaded yet.** Dragging a folder skips it, and the page says so. Make the folder with **New folder**, then upload its files into it. If some dropped items cannot be read, the page says `Some dropped items could not be read and were left out.`
 - **Storage quota.** If the owner gave you a quota, a file that would go over it fails with `Not enough space: this file would go over your storage quota.`
 
 ### When a name is taken
