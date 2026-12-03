@@ -1,8 +1,12 @@
 import { type JSX, useCallback, useEffect, useState } from "react";
 import { loadMe } from "./me";
 import { documentTitle, Screen, type ViewState } from "./screens";
+import { SignedInApp } from "./SignedInApp";
 
-/** The root component: loads the signed-in user and shows the matching screen. */
+/**
+ * The root component: loads the signed-in user, then shows the folder views
+ * or the screen that explains why it cannot.
+ */
 export function App(): JSX.Element {
   const [state, setState] = useState<ViewState>({ kind: "loading" });
   // Counts "Try again" clicks. Each change reloads, and any value above 0
@@ -22,7 +26,10 @@ export function App(): JSX.Element {
   }, [attempt]);
 
   useEffect(() => {
-    document.title = documentTitle(state);
+    // Signed in, the folder views set the title.
+    if (state.kind !== "signed-in") {
+      document.title = documentTitle(state);
+    }
   }, [state]);
 
   const retry = useCallback(() => {
@@ -30,5 +37,8 @@ export function App(): JSX.Element {
     setAttempt((n) => n + 1);
   }, []);
 
+  if (state.kind === "signed-in") {
+    return <SignedInApp me={state.me} focusHeading={attempt > 0} />;
+  }
   return <Screen state={state} onRetry={retry} focusHeading={attempt > 0} />;
 }

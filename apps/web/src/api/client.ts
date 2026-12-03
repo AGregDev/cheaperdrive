@@ -1,0 +1,275 @@
+// The HTTP client for the folder, upload and file routes. Every response is
+// parsed with the @cheaperdrive/api schemas; nothing is trusted unparsed.
+
+import {
+  type CompleteUploadRequest,
+  CreatedFolder,
+  type CreateFolderRequest,
+  type CreateUploadRequest,
+  ErrorBody,
+  type ErrorCode,
+  FileEntry,
+  FolderListing,
+  UploadSession,
+} from "@cheaperdrive/api";
+import { z } from "zod";
+
+/** The parsed body of a 204 response. */
+const NoContent = z.null();
+
+/** The part of `fetch` the client needs, so tests can pass a fake. */
+export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
+
+/** Why a request failed, when the server did not say so with an error code. */
+export type ApiFailure =
+  /** No response at all: offline, DNS, or a blocked redirect. */
+  | "network"
+  /** A response whose body does not match the schema for its status. */
+  | "invalid-response";
+
+/**
+ * A failed API request.
+ *
+ * `code` is the server's error code when the body was a valid
+ * {@link ErrorBody}. `serverMessage` is the server's text for people; show it
+ * only for 4xx codes the app expects, never for 5xx. `message` is always a
+ * safe generic text.
+ */
+export class ApiError extends Error {
+  /** The HTTP status, or 0 when there was no response. */
+  readonly status: number;
+  /** The server's error code, if it sent a valid error body. */
+  readonly code: ErrorCode | undefined;
+  /** The server's message for people, if it sent a valid error body. */
+  readonly serverMessage: string | undefined;
+  /** Set when there was no usable error body. */
+  readonly failure: ApiFailure | undefined;
+
+  /**
+   * @param status The HTTP status, or 0 for a network failure.
+   * @param details The parsed error body, or why there is none.
+   */
+  constructor(
+    status: number,
+    details:
+      { code: ErrorCode; serverMessage: string } | { failure: ApiFailure },
+  ) {
+    super(
+      status === 0
+        ? "The request did not reach cheaperdrive."
+        : `The request failed with status ${String(status)}.`,
+    );
+    this.name = "ApiError";
+    this.status = status;
+    if ("code" in details) {
+      this.code = details.code;
+      this.serverMessage = details.serverMessage;
+      this.failure = undefined;
+    } else {
+      this.code = undefined;
+      this.serverMessage = undefined;
+      this.failure = details.failure;
+    }
+  }
+}
+
+/**
+ * Whether `error` is an {@link ApiError} with the given error code.
+ * @param error Anything thrown.
+ * @param code The code to look for.
+ * @returns True for a matching API error.
+ */
+export function hasErrorCode(error: unknown, code: ErrorCode): boolean {
+  return error instanceof ApiError && error.code === code;
+}
+
+/**
+ * Reads a JSON body.
+ * @param response A fetch response.
+ * @returns The parsed JSON, or `undefined` when the body is not JSON.
+ */
+async function readJson(response: Response): Promise<unknown> {
+  try {
+    const body: unknown = await response.json();
+    return body;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Turns a non-2xx status and its body into an {@link ApiError}.
+ * @param status The HTTP status.
+ * @param body The parsed JSON body, or undefined.
+ * @returns The error to throw.
+ */
+export function errorFromBody(status: number, body: unknown): ApiError {
+  const parsed = ErrorBody.safeParse(body);
+  return parsed.success
+    ? new ApiError(status, {
+        code: parsed.data.error.code,
+        serverMessage: parsed.data.error.message,
+      })
+    : new ApiError(status, { failure: "invalid-response" });
+}
+
+/** Options for one request. */
+interface RequestOptions {
+  method?: "GET" | "POST" | "DELETE";
+  body?: unknown;
+  signal?: AbortSignal | undefined;
+}
+
+/** The API calls the web app makes, each returning parsed data. */
+export interface ApiClient {
+  /**
+   * `GET /api/folders/{id}`: one page of a folder.
+   * @param folderId The folder.
+   * @param cursor The `nextCursor` of the previous page, or null for the first.
+   * @param signal Aborts the request.
+   */
+  getFolder(
+    folderId: string,
+    cursor: string | null,
+    signal?: AbortSignal,
+  ): Promise<FolderListing>;
+  /**
+   * `POST /api/folders`: creates a folder.
+   * @param request Parent folder and name.
+   */
+  createFolder(request: CreateFolderRequest): Promise<CreatedFolder>;
+  /**
+   * `POST /api/uploads`: starts an upload session.
+   * @param request Folder, name, size, type and conflict policy.
+   * @param signal Aborts the request.
+   */
+  createUpload(
+    request: CreateUploadRequest,
+    signal?: AbortSignal,
+  ): Promise<UploadSession>;
+  /**
+   * `GET /api/uploads/{id}`: the session and its stored parts, to resume.
+   * @param uploadId The session id.
+   * @param signal Aborts the request.
+   */
+  getUpload(uploadId: string, signal?: AbortSignal): Promise<UploadSession>;
+  /**
+   * `POST /api/uploads/{id}/complete`: finishes an upload.
+   * @param uploadId The session id.
+   * @param request The BLAKE3 hash and conflict policy.
+   * @param signal Aborts the request.
+   */
+  completeUpload(
+    uploadId: string,
+    request: CompleteUploadRequest,
+    signal?: AbortSignal,
+  ): Promise<FileEntry>;
+  /**
+   * `DELETE /api/uploads/{id}`: cancels an upload session.
+   * @param uploadId The session id.
+   */
+  cancelUpload(uploadId: string): Promise<void>;
+}
+
+/**
+ * The URL of a file's raw bytes, which the Worker sends as an attachment.
+ * @param fileId The file.
+ * @returns A same-origin path.
+ */
+export function rawFileUrl(fileId: string): string {
+  return `/api/files/${encodeURIComponent(fileId)}/raw`;
+}
+
+/**
+ * The URL to `PUT` one part of an upload to.
+ * @param uploadId The session id.
+ * @param partNumber From 1 to the session's `partCount`.
+ * @returns A same-origin path.
+ */
+export function partUrl(uploadId: string, partNumber: number): string {
+  return `/api/uploads/${encodeURIComponent(uploadId)}/parts/${String(partNumber)}`;
+}
+
+/**
+ * Creates an {@link ApiClient}.
+ * @param fetchFn The fetch implementation; the browser's `fetch` by default.
+ * @returns The client.
+ */
+export function createApiClient(fetchFn: FetchLike = fetch): ApiClient {
+  /**
+   * Sends one request and parses the success body with `schema`.
+   * @param url A same-origin path.
+   * @param schema The schema for a 2xx body.
+   * @param options Method, JSON body and abort signal.
+   * @returns The parsed body.
+   */
+  async function request<T extends z.ZodType>(
+    url: string,
+    schema: T,
+    options: RequestOptions = {},
+  ): Promise<z.infer<T>> {
+    const headers: Record<string, string> = { Accept: "application/json" };
+    const init: RequestInit = {
+      method: options.method ?? "GET",
+      credentials: "same-origin",
+      headers,
+    };
+    if (options.body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify(options.body);
+    }
+    if (options.signal !== undefined) {
+      init.signal = options.signal;
+    }
+
+    let response: Response;
+    try {
+      response = await fetchFn(url, init);
+    } catch (error) {
+      if (options.signal?.aborted === true) {
+        throw error;
+      }
+      throw new ApiError(0, { failure: "network" });
+    }
+
+    const body = response.status === 204 ? null : await readJson(response);
+    if (!response.ok) {
+      throw errorFromBody(response.status, body);
+    }
+    const parsed = schema.safeParse(body);
+    if (!parsed.success) {
+      throw new ApiError(response.status, { failure: "invalid-response" });
+    }
+    return parsed.data;
+  }
+
+  return {
+    getFolder: (folderId, cursor, signal) =>
+      request(
+        `/api/folders/${encodeURIComponent(folderId)}${
+          cursor === null ? "" : `?cursor=${encodeURIComponent(cursor)}`
+        }`,
+        FolderListing,
+        { signal },
+      ),
+    createFolder: (body) =>
+      request("/api/folders", CreatedFolder, { method: "POST", body }),
+    createUpload: (body, signal) =>
+      request("/api/uploads", UploadSession, { method: "POST", body, signal }),
+    getUpload: (uploadId, signal) =>
+      request(`/api/uploads/${encodeURIComponent(uploadId)}`, UploadSession, {
+        signal,
+      }),
+    completeUpload: (uploadId, body, signal) =>
+      request(
+        `/api/uploads/${encodeURIComponent(uploadId)}/complete`,
+        FileEntry,
+        { method: "POST", body, signal },
+      ),
+    cancelUpload: async (uploadId) => {
+      await request(`/api/uploads/${encodeURIComponent(uploadId)}`, NoContent, {
+        method: "DELETE",
+      });
+    },
+  };
+}
