@@ -30,7 +30,7 @@ body {
 }
 
 main {
-  max-width: 40rem;
+  max-width: 60rem;
   padding: 1rem;
   margin: 0 auto;
 }
@@ -60,9 +60,263 @@ button {
   font: inherit;
 }
 
+button[data-pending] {
+  cursor: progress;
+}
+
 a:focus-visible,
 button:focus-visible,
+input:focus-visible,
 h1:focus-visible {
   outline: 3px solid Highlight;
   outline-offset: 2px;
+}
+
+/* Text for screen readers only. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Header: who is signed in. */
+.account p {
+  margin: 0;
+}
+
+.account .facts {
+  margin: 0;
+}
+
+/* Links in lists and tables get at least a 24 by 24 px target (WCAG 2.5.8). */
+.breadcrumbs a,
+.listing a,
+.empty-state a,
+main > p > a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+}
+
+.breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0;
+  margin: 1rem 0 0;
+  list-style: none;
+}
+
+.breadcrumbs li:not(:last-child)::after {
+  /* The separator is decoration: the empty alt text keeps it silent. */
+  content: "/" / "";
+  margin-inline-start: 0.25rem;
+}
+
+.breadcrumbs [aria-current="page"] {
+  font-weight: 700;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.drop-message:empty {
+  display: none;
+}
+
+/* The drop zone: a dashed outline while files are dragged over it, and a
+   focus ring for its hidden paste button. */
+.drop-zone {
+  min-height: 6rem;
+  padding: 0.5rem;
+  margin-top: 1rem;
+  border: 2px solid transparent;
+}
+
+.drop-zone[data-drop-target] {
+  border: 2px dashed CanvasText;
+}
+
+.drop-zone[data-focus-visible] {
+  outline: 3px solid Highlight;
+  outline-offset: 2px;
+}
+
+.listing {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.listing caption {
+  font-weight: 700;
+  text-align: start;
+}
+
+.listing th,
+.listing td {
+  padding: 0.5rem;
+  text-align: start;
+  vertical-align: top;
+  border-bottom: 1px solid GrayText;
+}
+
+.listing tbody th {
+  font-weight: 400;
+}
+
+.listing .file-name {
+  overflow-wrap: anywhere;
+}
+
+.load-more {
+  margin-top: 1rem;
+}
+
+/* Dialogs. */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 50%);
+}
+
+.modal {
+  width: 100%;
+  max-width: 28rem;
+  padding: 1.5rem;
+  background: Canvas;
+  color: CanvasText;
+  border: 1px solid CanvasText;
+}
+
+.dialog:focus-visible {
+  outline: 3px solid Highlight;
+}
+
+.dialog h2 {
+  margin-top: 0;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.text-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.text-field input {
+  min-height: 2.75rem;
+  padding: 0.25rem 0.5rem;
+  font: inherit;
+  border: 1px solid CanvasText;
+}
+
+.text-field input[aria-invalid="true"] {
+  border-width: 3px;
+}
+
+/* Errors are text first; the weight is only an extra cue. */
+.field-error,
+.form-error {
+  font-weight: 700;
+}
+
+.checkbox {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 1.5rem;
+  cursor: default;
+}
+
+.checkbox-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid CanvasText;
+}
+
+.checkbox[data-focus-visible] .checkbox-box {
+  outline: 3px solid Highlight;
+  outline-offset: 2px;
+}
+
+/* The upload list. */
+.uploads {
+  margin-top: 2rem;
+}
+
+.upload-list {
+  padding: 0;
+  list-style: none;
+}
+
+.upload-row {
+  display: grid;
+  grid-template-columns:
+    minmax(8rem, 2fr) minmax(8rem, 2fr) minmax(6rem, 2fr)
+    auto;
+  gap: 0.25rem 1rem;
+  align-items: center;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid GrayText;
+}
+
+.upload-name {
+  overflow-wrap: anywhere;
+}
+
+.upload-saved-as {
+  grid-column: 1 / -1;
+}
+
+.upload-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.progress-track {
+  display: block;
+  height: 0.5rem;
+  border: 1px solid CanvasText;
+}
+
+.progress-fill {
+  display: block;
+  height: 100%;
+  background: CanvasText;
+}
+
+@media (max-width: 40rem) {
+  .upload-row {
+    grid-template-columns: 1fr;
+  }
 }

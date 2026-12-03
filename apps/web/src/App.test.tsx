@@ -9,7 +9,8 @@ import {
   roleLabel,
   Screen,
   screenHeading,
-  type ViewState,
+  type ShellState,
+  SiteHeader,
 } from "./screens";
 
 const me: Me = {
@@ -22,9 +23,8 @@ const me: Me = {
   homeFolder: { id: "01938a6e-7a00-7000-8000-000000000002", name: "bob" },
 };
 
-const allStates: ViewState[] = [
+const allStates: ShellState[] = [
   { kind: "loading" },
-  { kind: "signed-in", me },
   { kind: "unauthenticated" },
   { kind: "disabled" },
   { kind: "forbidden" },
@@ -33,7 +33,7 @@ const allStates: ViewState[] = [
 ];
 
 /** Renders one screen to HTML, with a no-op retry. */
-function render(state: ViewState): string {
+function render(state: ShellState): string {
   return renderToString(
     <Screen state={state} onRetry={() => undefined} focusHeading={false} />,
   );
@@ -59,14 +59,6 @@ describe("Screen", () => {
       expect(html).toContain(screenHeading(state));
     },
   );
-
-  it("shows who is signed in, the role, the home folder and a sign-out link", () => {
-    const html = render({ kind: "signed-in", me });
-    expect(html).toContain("Signed in as Bob (bob@example.com)");
-    expect(html).toContain("<dd>Member</dd>");
-    expect(html).toContain("<dd>bob</dd>");
-    expect(html).toContain(`href="${SIGN_OUT_URL}"`);
-  });
 
   it("offers a reload when the sign-in is missing", () => {
     expect(render({ kind: "unauthenticated" })).toContain("Reload the page");
@@ -94,19 +86,39 @@ describe("Screen", () => {
     );
   });
 
-  it("shows the sign-out link in the header only when signed in", () => {
+  it("never shows the account navigation before sign-in", () => {
     for (const state of allStates) {
-      const html = render(state);
-      const hasNav = html.includes('aria-label="Account"');
-      expect(hasNav).toBe(state.kind === "signed-in");
+      expect(render(state)).not.toContain('aria-label="Account"');
     }
   });
 });
 
+describe("SiteHeader", () => {
+  it("shows who is signed in, the role and a sign-out link", () => {
+    const html = renderToString(<SiteHeader me={me} />);
+    expect(html).toContain("Signed in as Bob (bob@example.com)");
+    expect(html).toContain("<dt>Role</dt><dd>Member</dd>");
+    expect(html).toContain('aria-label="Account"');
+    expect(html).toContain(`href="${SIGN_OUT_URL}"`);
+  });
+
+  it("shows Owner for the owner", () => {
+    const owner: Me = { ...me, user: { ...me.user, role: "owner" } };
+    expect(renderToString(<SiteHeader me={owner} />)).toContain(
+      "<dd>Owner</dd>",
+    );
+  });
+
+  it("shows only the product name before sign-in", () => {
+    const html = renderToString(<SiteHeader />);
+    expect(html).toContain("cheaperdrive");
+    expect(html).not.toContain("Signed in as");
+  });
+});
+
 describe("documentTitle", () => {
-  it("is the product name when loading or signed in", () => {
+  it("is the product name when loading", () => {
     expect(documentTitle({ kind: "loading" })).toBe("cheaperdrive");
-    expect(documentTitle({ kind: "signed-in", me })).toBe("cheaperdrive");
   });
 
   it("names the problem first on error screens", () => {
