@@ -6,7 +6,9 @@ Your files, your bucket, no lock-in, no scanning.
 
 cheaperdrive itself never scans your files. Your storage provider's own terms still apply to what you keep in its bucket.
 
-> **Status:** early development. A deploy today gives you only the app shell and a health check, no file features yet.
+Everyone in the family gets their own account, and cheaperdrive sets no limit on how many people that is. A Google One plan can be shared with at most 5 other people. Sign-in runs through Cloudflare Access, which is free for up to 50 users.
+
+> **Status:** early development. A deploy today gives you sign-in through Cloudflare Access and a home folder for each family member. There are no file features yet.
 
 ## Deploy
 
@@ -38,7 +40,9 @@ If Cloudflare says _"You must reinstall the Cloudflare GitHub App to use templat
 
 When the build finishes, open `https://<project name>.<your subdomain>.workers.dev/api/health`. It shows `{"status":"ok"}`.
 
-> Until you set up Cloudflare Access, that address is public. Today it serves only the empty app shell and the health check. The Access setup guide comes with the first feature slice.
+> Until you set up Cloudflare Access, that address is public. Today it serves only the app shell and the health check.
+
+Next, follow [Set up Cloudflare Access](docs/setup/access.md): it limits sign-in to your family's email addresses and makes you the owner.
 
 ## What it is not
 
@@ -49,6 +53,8 @@ When the build finishes, open `https://<project name>.<your subdomain>.workers.d
 ## What it costs
 
 You pay Cloudflare and your storage provider directly. Cloudflare's free Workers and D1 tiers are likely enough for a family; the paid Workers plan costs $5 a month.
+
+There is no per-person price: every account shares the one bucket bill. Cloudflare Access, which handles sign-in, is free for up to 50 users; a bigger group needs a paid Zero Trust plan, $7 per seat per month (checked on 2026-12-03).
 
 Storage cost per month in USD, checked on 2026-12-02. It assumes you download 10% of what you store each month.
 
