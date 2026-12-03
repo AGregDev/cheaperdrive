@@ -44,6 +44,8 @@ When the build finishes, open `https://<project name>.<your subdomain>.workers.d
 
 Next, follow [Set up Cloudflare Access](docs/setup/access.md): it limits sign-in to your family's email addresses and makes you the owner.
 
+Your copy does not update itself. To get new features and security fixes, follow [Update your copy](docs/setup/update.md).
+
 ## What it is not
 
 - **Not end-to-end encrypted.** Files are stored as-is in your bucket, so your storage provider can read them.

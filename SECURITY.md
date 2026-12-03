@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-cheaperdrive is before 1.0. Only the latest commit on `main` gets security fixes. There are no release branches yet. If you deployed with the Deploy button, update your copy from `main` to get a fix.
+cheaperdrive is before 1.0. Only the latest commit on `main` gets security fixes. There are no release branches yet. If you deployed with the Deploy button, [update your copy](docs/setup/update.md) from `main` to get a fix.
 
 ## Report a vulnerability
 
