@@ -1,9 +1,21 @@
 import { createApp } from "./app";
+import { HOURLY_CRON, runHourlyJobs } from "./jobs";
+import { storageFor } from "./storage";
 
 const app = createApp();
 
-const scheduled: ExportedHandlerScheduledHandler<Env> = () => {
-  // Scheduled jobs (ADR 0006, 0008) come in later slices.
+/**
+ * Cron Triggers: the hourly run expires stale uploads and deletes queued
+ * objects. The daily run (`0 3 * * *`) has no jobs yet (ADR 0006, 0008).
+ */
+const scheduled: ExportedHandlerScheduledHandler<Env> = (
+  controller,
+  env,
+  ctx,
+) => {
+  if (controller.cron === HOURLY_CRON) {
+    ctx.waitUntil(runHourlyJobs(env.DB, storageFor(env), Date.now()));
+  }
 };
 
 export default {
