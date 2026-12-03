@@ -304,10 +304,13 @@ export function thirdPartyNotices(
       generateBundle(_output, bundle) {
         const problem = collect(bundle);
         if (problem !== null) this.error(problem);
-        const packages = [...roots]
-          .map(readPackageNotice)
-          // The app's own workspace packages are cheaperdrive's MIT code.
-          .filter((p) => !p.name.startsWith("@cheaperdrive/"));
+        // The app's own workspace packages are cheaperdrive's MIT code. They
+        // never get here: Vite resolves them through their symlinks to their
+        // real paths under packages/ or apps/, outside node_modules, so
+        // packageRootOf returns null for them. No filter by package name: a
+        // third-party package could take any name, and still needs its
+        // notice.
+        const packages = [...roots].map(readPackageNotice);
         let npmSection: string;
         try {
           npmSection = renderPackageNotices(packages);
