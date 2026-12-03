@@ -18,7 +18,7 @@ import {
 import { ApiError, type ApiClient, hasErrorCode } from "../api/client";
 import { FILE_TOO_LARGE_MESSAGE, uploadErrorMessage } from "./messages";
 import { missingParts } from "./parts";
-import { abortError, sleep, withRetry } from "./retry";
+import { abortError, sleep, untilAborted, withRetry } from "./retry";
 import type { SendPart } from "./xhr";
 
 /** Parts of one file sent at the same time. */
@@ -402,7 +402,7 @@ export class UploadQueue {
 
     for (;;) {
       try {
-        return await this.deps.api.createUpload(request, signal);
+        return await this.createSession(job, request, signal);
       } catch (error) {
         if (!hasErrorCode(error, "name_conflict") || job.policy === "rename") {
           throw error;
@@ -416,6 +416,39 @@ export class UploadQueue {
         request.onConflict = "rename";
       }
     }
+  }
+
+  /**
+   * Sends `POST /api/uploads` for the job.
+   *
+   * The request itself is not aborted on Cancel: the server may already have
+   * created the session, and an aborted fetch would lose its id, leaving the
+   * session open and its quota reserved until it expires. Instead the job
+   * stops waiting at once, and a session that arrives after Cancel is
+   * cancelled with DELETE.
+   * @param job The job.
+   * @param request The create request.
+   * @param signal The job's signal; aborting it rejects at once.
+   * @returns The new session.
+   */
+  private createSession(
+    job: Job,
+    request: CreateUploadRequest,
+    signal: AbortSignal,
+  ): Promise<UploadSession> {
+    const creating = this.deps.api
+      .createUpload({ ...request })
+      .then((session) => {
+        if (isCancelled(job)) {
+          void this.deleteSession(session.id);
+        } else {
+          job.sessionId = session.id;
+        }
+        return session;
+      });
+    // After Cancel nobody awaits `creating`; this stops an "unhandled" report.
+    creating.catch(() => undefined);
+    return untilAborted(creating, signal);
   }
 
   /**

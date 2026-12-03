@@ -38,6 +38,36 @@ export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 /**
+ * Waits for `promise`, but rejects as soon as `signal` aborts. The promise
+ * itself keeps running; the caller handles what it settles to later.
+ * @param promise The work to wait for.
+ * @param signal Stops the wait.
+ * @returns What `promise` resolves to, unless the signal aborts first.
+ */
+export function untilAborted<T>(
+  promise: Promise<T>,
+  signal: AbortSignal,
+): Promise<T> {
+  if (signal.aborted) return Promise.reject(abortError(signal));
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = (): void => {
+      reject(abortError(signal));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
+  });
+}
+
+/**
  * The error to reject with when `signal` aborts.
  * @param signal An aborted signal.
  * @returns The signal's reason if it is an Error, else an `AbortError`.

@@ -6,6 +6,7 @@ import {
   MAX_RETRIES,
   RETRY_DELAYS_MS,
   sleep,
+  untilAborted,
   withRetry,
 } from "./retry";
 
@@ -138,5 +139,41 @@ describe("sleep", () => {
     await expect(sleep(10, controller.signal)).rejects.toBeInstanceOf(
       DOMException,
     );
+  });
+});
+
+describe("untilAborted", () => {
+  it("resolves with the promise's value", async () => {
+    const controller = new AbortController();
+    await expect(
+      untilAborted(Promise.resolve(7), controller.signal),
+    ).resolves.toBe(7);
+  });
+
+  it("passes the promise's error on", async () => {
+    const controller = new AbortController();
+    const error = network();
+    await expect(
+      untilAborted(Promise.reject(error), controller.signal),
+    ).rejects.toBe(error);
+  });
+
+  it("rejects as soon as the signal aborts, while the promise still runs", async () => {
+    const controller = new AbortController();
+    let finish: (value: number) => void = () => undefined;
+    const work = new Promise<number>((resolve) => {
+      finish = resolve;
+    });
+    const waiting = untilAborted(work, controller.signal);
+    controller.abort();
+    await expect(waiting).rejects.toBeInstanceOf(DOMException);
+    finish(3);
+    await expect(work).resolves.toBe(3);
+  });
+
+  it("rejects at once on a signal that already aborted", async () => {
+    await expect(
+      untilAborted(Promise.resolve(1), AbortSignal.abort()),
+    ).rejects.toBeInstanceOf(DOMException);
   });
 });

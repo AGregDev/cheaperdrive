@@ -226,16 +226,15 @@ describe("UploadQueue", () => {
     t.queue.add([file("a.txt", 5, "TEXT/Plain")], FOLDER);
     await flush();
 
-    expect(t.api.createUpload).toHaveBeenCalledWith(
-      {
-        folderId: FOLDER,
-        name: "a.txt",
-        size: 5,
-        mimeType: "text/plain",
-        onConflict: "fail",
-      },
-      expect.any(AbortSignal),
-    );
+    // No abort signal: Cancel must not lose the id of a session the server
+    // is already creating.
+    expect(t.api.createUpload).toHaveBeenCalledWith({
+      folderId: FOLDER,
+      name: "a.txt",
+      size: 5,
+      mimeType: "text/plain",
+      onConflict: "fail",
+    });
     // Hashing starts as soon as the session exists, alongside the parts.
     expect(t.hash).toHaveBeenCalledTimes(1);
     expect(t.parts.map((p) => [p.partNumber, p.size])).toEqual([
@@ -517,6 +516,53 @@ describe("UploadQueue", () => {
     expect(t.queue.getSnapshot().announcements.map((a) => a.text)).toEqual([
       "b.bin uploaded.",
     ]);
+  });
+
+  it("Cancel during POST /api/uploads deletes the session that arrives after", async () => {
+    const t = setup();
+    // A gated create: the server has the request, its answer comes later.
+    const gate = deferred<UploadSession>();
+    let request: CreateUploadRequest | undefined;
+    t.api.createUpload.mockImplementationOnce((r) => {
+      request = r;
+      return gate.promise;
+    });
+    t.queue.add([file("a.bin", 4), file("b.bin", 1)], FOLDER);
+    await flush();
+    expect(t.api.createUpload).toHaveBeenCalledTimes(1);
+
+    await t.queue.cancel(t.queue.getSnapshot().items[0]?.id ?? "");
+    expect(statuses(t.queue)[0]).toBe("cancelled");
+    expect(t.api.cancelUpload).not.toHaveBeenCalled();
+    // The queue does not wait for the answer: the next file starts.
+    await flush();
+    expect(t.api.createUpload).toHaveBeenCalledTimes(2);
+
+    if (request === undefined) throw new Error("no create request");
+    const late = sessionFor(request);
+    gate.resolve(late);
+    await flush();
+    expect(t.api.cancelUpload).toHaveBeenCalledWith(late.id);
+    expect(t.parts.some((p) => p.uploadId === late.id)).toBe(false);
+    await t.finishAll();
+    expect(statuses(t.queue)).toEqual(["cancelled", "done"]);
+    expect(t.queue.getSnapshot().announcements.map((a) => a.text)).toEqual([
+      "b.bin uploaded.",
+    ]);
+  });
+
+  it("Cancel during POST /api/uploads sends no DELETE when the POST fails", async () => {
+    const t = setup();
+    const gate = deferred<UploadSession>();
+    t.api.createUpload.mockImplementationOnce(() => gate.promise);
+    t.queue.add([file("a.bin", 4)], FOLDER);
+    await flush();
+    await t.queue.cancel(t.queue.getSnapshot().items[0]?.id ?? "");
+    gate.reject(apiError(413, "quota_exceeded"));
+    await flush();
+    expect(t.api.cancelUpload).not.toHaveBeenCalled();
+    expect(statuses(t.queue)).toEqual(["cancelled"]);
+    expect(t.queue.getSnapshot().announcements).toEqual([]);
   });
 
   it("Cancel on a waiting file sends nothing", async () => {
