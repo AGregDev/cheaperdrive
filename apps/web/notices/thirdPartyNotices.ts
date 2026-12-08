@@ -3,12 +3,15 @@
 //
 // The file starts with the hand-written notices for the Rust crates in the
 // WebAssembly module (wasm-crates.txt), then lists every npm package with
-// code in an output chunk, the hash worker included, with its license text
+// code in an output chunk, the hash worker included, or with a stylesheet
+// or a file (a font, an image) in the build output, with its license text
 // read from the package's own LICENSE file. ADR 0004: bundled third-party
 // code keeps its notices in the build output.
 //
 // Packages come from the module ids of the rendered chunks in
-// `generateBundle`. The worker is a separate build, so the plugin has a
+// `generateBundle`, and from the source paths of the emitted assets. A
+// stylesheet module renders no JavaScript (Vite moves its CSS into a .css
+// asset), so it counts even with a rendered length of 0. The worker is a separate build, so the plugin has a
 // second part for `worker.plugins`; both share one list. The worker build
 // runs while the main build transforms the code that starts it, so its
 // packages are known before the main build's `generateBundle`. Small
@@ -149,13 +152,14 @@ export function renderPackageNotices(
   }
 
   const lines: string[] = [
-    "npm packages bundled into the JavaScript",
-    "----------------------------------------",
+    "npm packages bundled into the app",
+    "---------------------------------",
     "",
     "Generated at build time from the modules in assets/*.js, the hash",
-    "worker included. The license is the one in each package's",
-    "package.json; the texts come from the package's own LICENSE (and",
-    "NOTICE) files and follow the list.",
+    "worker included, the stylesheets they import and the files in",
+    "assets/ that come from a package, such as fonts. The license is the",
+    "one in each package's package.json; the texts come from the",
+    "package's own LICENSE (and NOTICE) files and follow the list.",
     "",
   ];
   for (const p of sorted) {
@@ -183,8 +187,26 @@ type BundleLike = Record<
       type: "chunk";
       modules: Record<string, { renderedLength: number }>;
     }
-  | { type: "asset" }
+  | {
+      type: "asset";
+      /** Source paths of the asset, absolute or relative to the Vite root. */
+      originalFileNames?: readonly string[];
+    }
 >;
+
+/** Stylesheet modules, by extension: they render no JavaScript. */
+const STYLESHEET = /\.(?:css|less|sass|scss|styl|stylus|pcss|postcss|sss)$/i;
+
+/**
+ * Whether a module is a stylesheet, whose code lands in a .css asset rather
+ * than in the chunk.
+ * @param moduleId A module id from a rendered chunk.
+ * @returns True for `.css`, `.scss` and the other stylesheet extensions,
+ *   query strings ignored.
+ */
+export function isStylesheet(moduleId: string): boolean {
+  return STYLESHEET.test(moduleId.replace(/[?#].*$/, ""));
+}
 
 /**
  * Virtual modules the bundler adds to chunks, by id prefix, and the npm
@@ -224,23 +246,34 @@ export function bundlerPackageRoot(name: string): string {
 }
 
 /**
- * The package roots with code in any chunk of a bundle. Modules that were
- * tree-shaken to nothing (rendered length 0) do not count.
+ * The package roots with code in any chunk of a bundle, or with an emitted
+ * asset (a font, an image). Script modules that were tree-shaken to nothing
+ * (rendered length 0) do not count; stylesheet modules always count,
+ * because their CSS is in a .css asset.
  * @param bundle The `bundle` argument of `generateBundle`.
  * @param helperRoot Finds the root of a {@link BUNDLER_HELPERS} package.
- * @returns The package roots.
+ * @param root The Vite root, which relative asset source paths start from.
+ * @returns The package roots, absolute, with forward slashes.
  * @throws {UnknownVirtualModuleError} For a virtual module with code that is
  *   not a known bundler helper.
  */
 export function packageRootsInBundle(
   bundle: BundleLike,
   helperRoot: (name: string) => string = bundlerPackageRoot,
+  root: string = process.cwd(),
 ): Set<string> {
   const roots = new Set<string>();
   for (const output of Object.values(bundle)) {
-    if (output.type !== "chunk") continue;
+    if (output.type === "asset") {
+      for (const source of output.originalFileNames ?? []) {
+        const absolute = path.resolve(root, source).replaceAll("\\", "/");
+        const packageRoot = packageRootOf(absolute);
+        if (packageRoot !== null) roots.add(packageRoot);
+      }
+      continue;
+    }
     for (const [id, info] of Object.entries(output.modules)) {
-      if (info.renderedLength === 0) continue;
+      if (info.renderedLength === 0 && !isStylesheet(id)) continue;
       if (id.startsWith("\0")) {
         const helper = BUNDLER_HELPERS.find(([prefix]) =>
           id.startsWith(prefix),
@@ -280,9 +313,17 @@ export function thirdPartyNotices(
   options: ThirdPartyNoticesOptions,
 ): ThirdPartyNoticesPlugins {
   const roots = new Set<string>();
+  // Set from the resolved config before any bundle is generated.
+  let viteRoot = process.cwd();
   const collect = (bundle: BundleLike): string | null => {
     try {
-      for (const root of packageRootsInBundle(bundle)) roots.add(root);
+      for (const root of packageRootsInBundle(
+        bundle,
+        bundlerPackageRoot,
+        viteRoot,
+      )) {
+        roots.add(root);
+      }
       return null;
     } catch (error) {
       if (error instanceof UnknownVirtualModuleError) return error.message;
@@ -301,6 +342,9 @@ export function thirdPartyNotices(
     main: {
       name: "cheaperdrive:third-party-notices",
       apply: "build",
+      configResolved(config) {
+        viteRoot = config.root;
+      },
       generateBundle(_output, bundle) {
         const problem = collect(bundle);
         if (problem !== null) this.error(problem);
