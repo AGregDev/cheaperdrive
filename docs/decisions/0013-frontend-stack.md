@@ -52,4 +52,4 @@ Bad, costs and risks:
 
 ## Open points
 
-- **Which accessible primitive library.** React Aria or an equivalent (for example Radix). To choose in the first UI slice; it is a new runtime dependency and needs the owner's OK.
+- **Which accessible primitive library.** React Aria or an equivalent (for example Radix). To choose in the first UI slice; it is a new runtime dependency and needs the owner's OK. Resolved by [0020](0020-design-system-base.md): React Aria Components.
