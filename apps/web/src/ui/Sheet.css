@@ -70,6 +70,18 @@
   min-width: 0;
 }
 
+/* Short phone-width screens (a phone with its keyboard open, 400% zoom): a
+   sticky pocket would cover most of the page (WCAG 1.4.10 Reflow). It sits in
+   the page flow after the sheet instead, and the page scrolls. Its clearance
+   then measures 0 (clearance.ts). */
+@media (width < 600px) and (height < 480px) {
+  .cd-pocket {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
+  }
+}
+
 /* Wider screens: the pocket sits at the sheet's foot and scrolls with it. */
 @media (min-width: 600px) {
   .cd-pocket {
