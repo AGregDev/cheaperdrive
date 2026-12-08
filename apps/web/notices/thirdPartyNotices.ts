@@ -1,8 +1,9 @@
 /// <reference types="node" />
 // A Vite plugin that writes THIRD-PARTY-NOTICES.txt into the build output.
 //
-// The file starts with the hand-written notices for the Rust crates in the
-// WebAssembly module (wasm-crates.txt), then lists every npm package with
+// The file starts with the hand-written notices (wasm-crates.txt) for the
+// Rust crates in the WebAssembly module and for code vendored into the
+// source (the Hairline kernel), then lists every npm package with
 // code in an output chunk, the hash worker included, or with a stylesheet
 // or a file (a font, an image) in the build output, with its license text
 // read from the package's own LICENSE file. ADR 0004: bundled third-party

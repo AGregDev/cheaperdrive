@@ -7,8 +7,9 @@ import { thirdPartyNotices } from "./notices/thirdPartyNotices.ts";
 // `wrangler dev` (apps/worker) listens here during `just dev`.
 const workerDevUrl = "http://127.0.0.1:8787";
 
-// Writes dist/THIRD-PARTY-NOTICES.txt: the hand-written WASM crate notices,
-// then every npm package in the main and worker chunks (ADR 0004).
+// Writes dist/THIRD-PARTY-NOTICES.txt: the hand-written notices (the WASM
+// crates and the vendored Hairline kernel), then every npm package in the
+// main and worker chunks (ADR 0004).
 const notices = thirdPartyNotices({
   headerFile: fileURLToPath(
     new URL("./notices/wasm-crates.txt", import.meta.url),

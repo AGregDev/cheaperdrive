@@ -1,0 +1,116 @@
+/*
+ * Hairline figures: the rules of the vendored kernel's css() (vendor/kernel.js,
+ * MIT), written out as a static stylesheet. The app's Content-Security-Policy
+ * allows no injected <style>, so the kernel's inject() is never called.
+ *
+ * The palette is the kernel's five --hairline-* properties, set to tokens
+ * (design/tokens.css): they use light-dark(), so the figure follows the
+ * light and dark theme without the kernel's own theme rules. Left out: the
+ * kernel's literal fallback colours, its focus ring and its live region (the
+ * figures here are decorative: aria-hidden, never focused).
+ */
+:where([data-hairline]) {
+  display: block;
+  position: relative;
+  aspect-ratio: 5 / 4;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  /* plate: the fill of every board, the sheet the figure stands on. */
+  --hairline-plate: var(--color-sheet);
+  /* hi: the one highlight, the open pocket's board and the clasp. */
+  --hairline-hi: var(--color-ink);
+  /* edge: silhouettes. */
+  --hairline-edge: var(--color-muted);
+  /* mid: plain strokes and the reflection. */
+  --hairline-mid: var(--color-edge);
+  /* lo: back skins, gussets, creases. */
+  --hairline-lo: var(--color-rule);
+}
+
+/* Files dragged over the drop zone tint what is behind the figure. */
+.cd-drop-zone[data-drop-target] :where([data-hairline]) {
+  --hairline-plate: var(--color-drop);
+}
+
+:where([data-hairline] > svg) {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The drawing: boards are filled with the plate colour, painted back to front. */
+:where([data-hairline] > svg) :where(path, polygon, ellipse, line) {
+  fill: var(--hairline-plate);
+  stroke: var(--hairline-mid);
+  stroke-width: var(--hairline-stroke, 0.9);
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  transition: stroke 260ms cubic-bezier(0.5, 0, 0.1, 1);
+}
+
+:where([data-hairline] > svg) :where(.nf) {
+  fill: none;
+}
+
+:where([data-hairline] > svg) :where(.fo) {
+  stroke: none;
+}
+
+:where([data-hairline] > svg) :where(.sil) {
+  stroke: var(--hairline-edge);
+}
+
+:where([data-hairline] > svg) :where(.hi) {
+  stroke: var(--hairline-hi);
+}
+
+:where([data-hairline] > svg) :where(.lo) {
+  stroke: var(--hairline-lo);
+}
+
+:where([data-hairline] > svg) :where(.dash) {
+  stroke-dasharray: 1 3;
+}
+
+:where([data-hairline] > svg) :where(.dot) {
+  stroke: none;
+  fill: var(--hairline-hi);
+  transition: fill 260ms cubic-bezier(0.5, 0, 0.1, 1);
+}
+
+:where([data-hairline] > svg) :where(.dot.m) {
+  fill: var(--hairline-edge);
+}
+
+:where([data-hairline] > svg) :where(.dot.off) {
+  fill: var(--hairline-lo);
+}
+
+:where([data-hairline] > svg) :where(.ghost path) {
+  fill: none;
+  stroke: var(--hairline-mid);
+}
+
+/* Reduced motion: the kernel already lands every tween at once; the
+   strokes and dots change colour at once too. */
+@media (prefers-reduced-motion: reduce) {
+  :where([data-hairline] > svg) :where(path, polygon, ellipse, line, .dot) {
+    transition: none;
+  }
+}
+
+/* The empty folder's figure: above the heading, smaller on phones. */
+.empty-folder-figure {
+  width: 180px;
+  max-width: 100%;
+}
+
+@media (min-width: 600px) {
+  .empty-folder-figure {
+    width: 240px;
+  }
+}
