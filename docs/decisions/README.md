@@ -23,6 +23,7 @@ Major decisions for cheaperdrive, one file each. Small decisions are one line ea
 | 0017   | Share links on `/s/*` of the same hostname                                         | Accepted | 2026-12-02 | [0017-share-links-on-a-path.md](0017-share-links-on-a-path.md)                   |
 | 0018   | Preview isolation: same origin with safe renderers                                 | Accepted | 2026-12-02 | [0018-preview-isolation.md](0018-preview-isolation.md)                           |
 | 0019   | D1 schema                                                                          | Accepted | 2026-12-02 | [0019-d1-schema.md](0019-d1-schema.md)                                           |
+| 0020   | Design system: React Aria Components with our own tokens                           | Accepted | 2026-12-08 | [0020-design-system-base.md](0020-design-system-base.md)                         |
 
 ## Template
 
