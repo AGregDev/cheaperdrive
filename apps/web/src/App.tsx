@@ -6,6 +6,7 @@ import {
   useEffect,
   useState,
 } from "react";
+import { AppErrorBoundary } from "./AppErrorBoundary";
 import { loadMe } from "./me";
 import { documentTitle, Screen, type ViewState } from "./screens";
 
@@ -52,17 +53,19 @@ export function App(): JSX.Element {
 
   if (state.kind === "signed-in") {
     return (
-      <Suspense
-        fallback={
-          <Screen
-            state={{ kind: "loading" }}
-            onRetry={retry}
-            focusHeading={attempt > 0}
-          />
-        }
-      >
-        <SignedInApp me={state.me} focusHeading={attempt > 0} />
-      </Suspense>
+      <AppErrorBoundary>
+        <Suspense
+          fallback={
+            <Screen
+              state={{ kind: "loading" }}
+              onRetry={retry}
+              focusHeading={attempt > 0}
+            />
+          }
+        >
+          <SignedInApp me={state.me} focusHeading={attempt > 0} />
+        </Suspense>
+      </AppErrorBoundary>
     );
   }
   return <Screen state={state} onRetry={retry} focusHeading={attempt > 0} />;

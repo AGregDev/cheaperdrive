@@ -18,6 +18,11 @@ import {
   SiteHeader,
 } from "./screens";
 
+// The signed-in app's chunk fails to load, as after a deploy replaced it.
+vi.mock("./SignedInApp", () => {
+  throw new Error("Failed to fetch dynamically imported module");
+});
+
 const me: Me = {
   user: {
     id: "01938a6e-7a00-7000-8000-000000000001",
@@ -57,6 +62,26 @@ describe("App", () => {
     expect(html).toContain("<header");
     expect(html).toContain("<main>");
     expect(html).toContain('role="status"');
+  });
+
+  it("shows the error screen, not a blank page, when the signed-in app fails to load", async () => {
+    // React logs the caught error; keep the test output clean.
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(me));
+    const reload = vi
+      .spyOn(window.location, "reload")
+      .mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    render(<App />);
+    const heading = await screen.findByRole("heading", {
+      level: 1,
+      name: screenHeading({ kind: "error", reason: "network" }),
+    });
+    expect(document.activeElement).toBe(heading);
+    expect(document.title).toBe("Something went wrong - cheaperdrive");
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    // A new deploy needs a fresh index.html: a full reload, not a re-render.
+    expect(reload).toHaveBeenCalledOnce();
   });
 });
 
