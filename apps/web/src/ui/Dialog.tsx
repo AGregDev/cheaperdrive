@@ -35,6 +35,13 @@ export interface DialogProps {
    * false for a choice that must be made.
    */
   isDismissable?: boolean;
+  /**
+   * Whether Escape closes the dialog. Default: the same as `isDismissable`.
+   * A dialog that must be answered can still take Escape as one of its
+   * answers (its `onOpenChange` hears the close) while the scrim stays
+   * inert, as the same-name dialog does with Skip.
+   */
+  isKeyboardDismissable?: boolean;
   /** `alertdialog` for a warning or a destructive confirmation. */
   role?: RACDialogProps["role"];
   /** Open state, when controlled; inside a DialogTrigger leave it out. */
@@ -63,6 +70,7 @@ export function Dialog({
   children,
   actions,
   isDismissable = true,
+  isKeyboardDismissable,
   role,
   isOpen,
   onOpenChange,
@@ -71,7 +79,7 @@ export function Dialog({
     <ModalOverlay
       className="cd-dialog-overlay"
       isDismissable={isDismissable}
-      isKeyboardDismissDisabled={!isDismissable}
+      isKeyboardDismissDisabled={!(isKeyboardDismissable ?? isDismissable)}
       {...(isOpen === undefined ? {} : { isOpen })}
       {...(onOpenChange === undefined ? {} : { onOpenChange })}
     >

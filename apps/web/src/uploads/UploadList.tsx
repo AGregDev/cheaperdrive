@@ -1,21 +1,24 @@
-// The upload list, the live region for finished and failed files, and the
+// The Uploads pocket, the live region for finished and failed files, and the
 // same-name dialog.
 
-import { type JSX, useEffect, useState } from "react";
-import {
-  Button,
-  CheckboxButton,
-  CheckboxField,
-  Dialog,
-  Heading,
-  Modal,
-  ModalOverlay,
-  ProgressBar,
-} from "react-aria-components";
+import { type JSX, useEffect, useId, useRef, useState } from "react";
 import { useAppServices } from "../context";
 import { formatSize } from "../format";
-import type { ConflictPrompt, UploadItem } from "./queue";
+import { Button } from "../ui/Button";
+import { Checkbox } from "../ui/Checkbox";
+import { Dialog } from "../ui/Dialog";
+import { fileIconFor } from "../ui/FileTable";
+import { Icon } from "../ui/Icon";
+import { ProgressBar } from "../ui/ProgressBar";
+import { Pocket } from "../ui/Sheet";
+import {
+  type ConflictChoice,
+  type ConflictPrompt,
+  isFinished,
+  type UploadItem,
+} from "./queue";
 import { useUploadSnapshot } from "./useUploads";
+import "./UploadList.css";
 
 /**
  * The status shown for an upload.
@@ -50,74 +53,288 @@ export function progressText(item: UploadItem): string {
   return `${formatSize(item.bytesSent)} of ${formatSize(item.size)}`;
 }
 
-/** The "Uploads" region: one row per file of this page's session. */
+/** An action a row offers. */
+export type RowAction = "retry" | "cancel";
+
+/**
+ * A row's actions, in order: Retry and Cancel for a failed file (Cancel
+ * ends its session); Cancel while it waits, uploads or finishes, until the
+ * complete request is sent ({@link UploadItem.canCancel}); none once it is
+ * finished with.
+ * @param item The upload.
+ * @returns The actions, possibly none.
+ */
+export function rowActions(item: UploadItem): readonly RowAction[] {
+  const actions: RowAction[] = [];
+  if (item.status === "failed") actions.push("retry");
+  if (item.canCancel) actions.push("cancel");
+  return actions;
+}
+
+/** Where keyboard focus goes when the focused action leaves the page. */
+export type FocusTarget =
+  | {
+      readonly kind: "action";
+      readonly itemId: string;
+      readonly action: RowAction;
+    }
+  | { readonly kind: "clear-finished" }
+  | { readonly kind: "heading" };
+
+/**
+ * The focus rule of the Uploads pocket. When the focused action button
+ * leaves the page (Cancel turning into Cancelled, Retry into uploading, a
+ * file reaching Finishing or Done, Clear finished clearing), focus goes to
+ * the same row's remaining action; else the next row's action, then the
+ * previous row's; else Clear finished; else the page's h1.
+ * @param from The row whose action had focus, or null for Clear finished,
+ *   which stands before the first row.
+ * @param before The rows when it had focus.
+ * @param after The rows now.
+ * @returns Where focus goes.
+ */
+export function focusTargetAfter(
+  from: string | null,
+  before: readonly UploadItem[],
+  after: readonly UploadItem[],
+): FocusTarget {
+  const firstAction = (item: UploadItem): FocusTarget | null => {
+    const action = rowActions(item)[0];
+    return action === undefined
+      ? null
+      : { kind: "action", itemId: item.id, action };
+  };
+  const same = after.find((item) => item.id === from);
+  const sameTarget = same === undefined ? null : firstAction(same);
+  if (sameTarget !== null) return sameTarget;
+
+  // Rows keep their order; a row added since stands after the others.
+  const order = new Map(before.map((item, index) => [item.id, index]));
+  const at = from === null ? -1 : (order.get(from) ?? -1);
+  const others = after.filter((item) => item.id !== from);
+  const isAfter = (item: UploadItem): boolean =>
+    (order.get(item.id) ?? Number.POSITIVE_INFINITY) > at;
+  const candidates = [
+    ...others.filter(isAfter),
+    ...others.filter((item) => !isAfter(item)).reverse(),
+  ];
+  for (const item of candidates) {
+    const target = firstAction(item);
+    if (target !== null) return target;
+  }
+  if (after.some((item) => isFinished(item.status))) {
+    return { kind: "clear-finished" };
+  }
+  return { kind: "heading" };
+}
+
+/**
+ * The DOM id of a row's action button.
+ * @param prefix The list's `useId` prefix.
+ * @param itemId The row.
+ * @param action The action.
+ * @returns A unique id.
+ */
+function actionId(prefix: string, itemId: string, action: RowAction): string {
+  return `${prefix}-${itemId}-${action}`;
+}
+
+/**
+ * The element a {@link FocusTarget} names.
+ * @param prefix The list's `useId` prefix.
+ * @param target The target.
+ * @returns The element, or null when it is not in the page.
+ */
+function targetElement(
+  prefix: string,
+  target: FocusTarget,
+): HTMLElement | null {
+  switch (target.kind) {
+    case "action":
+      return document.getElementById(
+        actionId(prefix, target.itemId, target.action),
+      );
+    case "clear-finished":
+      return document.getElementById(`${prefix}-clear-finished`);
+    case "heading":
+      return document.querySelector("h1");
+  }
+}
+
+/**
+ * Whether keyboard focus is lost: on `<body>`, or on an element that has
+ * left the page.
+ * @returns True when nothing in the page has focus.
+ */
+function focusIsLost(): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || !active.isConnected;
+}
+
+/** The focused action button of the pocket, and the rows at that moment. */
+interface FocusedAction {
+  /** Its row, or null for Clear finished. */
+  readonly from: string | null;
+  readonly element: Element;
+  readonly items: readonly UploadItem[];
+}
+
+/** Records the pocket's focused action, for the focus rule. */
+interface FocusTracking {
+  /**
+   * An action button got focus.
+   * @param from Its row, or null for Clear finished.
+   * @param element The button.
+   */
+  focus: (from: string | null, element: Element) => void;
+  /**
+   * An action button lost focus.
+   * @param relatedTarget Where focus went; null when it went nowhere (the
+   *   window lost focus, or the button left the page), which keeps the
+   *   record.
+   */
+  blur: (relatedTarget: Element | null) => void;
+}
+
+/**
+ * The "Uploads" pocket at the foot of the page, one row per file of this
+ * page's session, with Clear finished while there is something to clear.
+ * Nothing while the list is empty. Keyboard focus is never lost when an
+ * action leaves the page: see {@link focusTargetAfter}.
+ */
 export function UploadList(): JSX.Element | null {
   const { items } = useUploadSnapshot();
+  const { uploads } = useAppServices();
+  const prefix = useId();
+  const focused = useRef<FocusedAction | null>(null);
+
+  // After each change: if the focused action left the page and took focus
+  // with it, apply the focus rule.
+  useEffect(() => {
+    const last = focused.current;
+    if (last === null || last.element.isConnected) return;
+    focused.current = null;
+    if (!focusIsLost()) return;
+    targetElement(
+      prefix,
+      focusTargetAfter(last.from, last.items, items),
+    )?.focus();
+  }, [items, prefix]);
+
   if (items.length === 0) return null;
+
+  const tracking: FocusTracking = {
+    focus: (from, element) => {
+      focused.current = { from, element, items };
+    },
+    blur: (relatedTarget) => {
+      if (relatedTarget !== null) focused.current = null;
+    },
+  };
+  const canClear = items.some((item) => isFinished(item.status));
+
   return (
-    <section className="uploads" aria-labelledby="uploads-heading">
-      <h2 id="uploads-heading">Uploads</h2>
-      <ul className="upload-list">
+    <Pocket
+      title="Uploads"
+      {...(canClear
+        ? {
+            actions: (
+              <Button
+                id={`${prefix}-clear-finished`}
+                size="small"
+                onPress={() => {
+                  uploads.clearFinished();
+                }}
+                onFocus={(event) => {
+                  tracking.focus(null, event.target);
+                }}
+                onBlur={(event) => {
+                  tracking.blur(event.relatedTarget);
+                }}
+              >
+                Clear finished
+              </Button>
+            ),
+          }
+        : {})}
+    >
+      <ul className="upload-queue">
         {items.map((item) => (
-          <UploadRow key={item.id} item={item} />
+          <UploadRow
+            key={item.id}
+            item={item}
+            prefix={prefix}
+            tracking={tracking}
+          />
         ))}
       </ul>
-    </section>
+    </Pocket>
   );
 }
 
-/** One file: name, progress, status and its action buttons. */
-function UploadRow({ item }: { item: UploadItem }): JSX.Element {
+/** Props of {@link UploadRow}. */
+interface UploadRowProps {
+  item: UploadItem;
+  /** The list's `useId` prefix, for the action buttons' ids. */
+  prefix: string;
+  /** Records which action has focus, for the focus rule. */
+  tracking: FocusTracking;
+}
+
+/**
+ * One file: icon and name, its status in words, the progress bar while it
+ * uploads or finishes, the name it was saved as, and its actions.
+ */
+function UploadRow({ item, prefix, tracking }: UploadRowProps): JSX.Element {
   const { uploads } = useAppServices();
+  const actions = rowActions(item);
+  const inProgress = item.status === "uploading" || item.status === "finishing";
   return (
-    <li className="upload-row">
-      <span className="upload-name">{item.name}</span>
-      <ProgressBar
-        className="progress"
-        aria-label={item.name}
-        value={
-          item.size === 0 ? (item.status === "done" ? 1 : 0) : item.bytesSent
-        }
-        maxValue={Math.max(item.size, 1)}
-        valueLabel={progressText(item)}
-      >
-        {({ percentage, valueText }) => (
-          <>
-            <span className="progress-text">{valueText}</span>
-            <span className="progress-track" aria-hidden="true">
-              <span
-                className="progress-fill"
-                style={{ width: `${String(percentage ?? 0)}%` }}
-              />
-            </span>
-          </>
-        )}
-      </ProgressBar>
-      <span className="upload-status">{uploadStatusText(item)}</span>
-      {item.savedAs !== null && item.status === "done" && (
-        <span className="upload-saved-as">{`Saved as ${item.savedAs}`}</span>
-      )}
-      <span className="upload-actions">
-        {item.status === "failed" && (
-          <Button
-            onPress={() => {
-              uploads.retry(item.id);
-            }}
-          >
-            Retry<span className="visually-hidden"> {item.name}</span>
-          </Button>
-        )}
-        {/* No Cancel once the file may be stored: see UploadItem.canCancel. */}
-        {item.canCancel && (
-          <Button
-            onPress={() => {
-              void uploads.cancel(item.id);
-            }}
-          >
-            Cancel<span className="visually-hidden"> {item.name}</span>
-          </Button>
-        )}
+    <li className="upload-queue__item">
+      <span className="upload-queue__name">
+        <Icon icon={fileIconFor("file", item.name)} />
+        <span>{item.name}</span>
       </span>
+      <div className="upload-queue__state">
+        <p className="upload-queue__status">{uploadStatusText(item)}</p>
+        {inProgress && (
+          <ProgressBar
+            label={item.name}
+            hideLabel
+            value={item.bytesSent}
+            maxValue={Math.max(item.size, 1)}
+            valueLabel={progressText(item)}
+          />
+        )}
+        {item.savedAs !== null && item.status === "done" && (
+          <p className="upload-queue__saved-as">{`Saved as ${item.savedAs}`}</p>
+        )}
+      </div>
+      {actions.length > 0 && (
+        <span className="upload-queue__actions">
+          {actions.map((action) => (
+            <Button
+              key={action}
+              id={actionId(prefix, item.id, action)}
+              size="small"
+              variant={action === "cancel" ? "danger" : "secondary"}
+              onPress={() => {
+                if (action === "retry") uploads.retry(item.id);
+                else void uploads.cancel(item.id);
+              }}
+              onFocus={(event) => {
+                tracking.focus(item.id, event.target);
+              }}
+              onBlur={(event) => {
+                tracking.blur(event.relatedTarget);
+              }}
+            >
+              {action === "cancel" ? "Cancel" : "Retry"}
+              <span className="cd-visually-hidden"> {item.name}</span>
+            </Button>
+          ))}
+        </span>
+      )}
     </li>
   );
 }
@@ -131,7 +348,7 @@ export function UploadAnnouncer(): JSX.Element {
   const { announcements } = useUploadSnapshot();
   return (
     <div
-      className="visually-hidden"
+      className="cd-visually-hidden"
       aria-live="polite"
       aria-relevant="additions"
     >
@@ -171,74 +388,79 @@ export function conflictMessage(name: string): string {
 export const CONFLICT_CHOICES_MESSAGE =
   "Keep both adds the new file with a number after its name. Skip leaves it out.";
 
+/** The question the same-name dialog shows, and its checkbox. */
+interface ShownConflict {
+  readonly prompt: ConflictPrompt;
+  /** "Do this for the other files too". */
+  readonly applyToAll: boolean;
+}
+
 /**
- * The same-name dialog. It opens while the queue waits for an answer:
- * Keep both (the server renames the new file) or Skip. Escape means Skip.
+ * The same-name dialog, an alert dialog. It opens while the queue waits for
+ * an answer: Keep both (the server renames the new file) or Skip, for this
+ * file or, with the checkbox, for the rest of the batch too. Escape means
+ * Skip, for this file only; a press on the scrim does nothing.
  */
 export function ConflictDialog(): JSX.Element {
   const { conflict } = useUploadSnapshot();
   const { uploads } = useAppServices();
+  // The question on screen. It stays while the dialog closes; each new
+  // question (a new prompt object) starts with the checkbox clear.
+  const [shown, setShown] = useState<ShownConflict | null>(null);
+  if (conflict !== null && conflict !== shown?.prompt) {
+    setShown({ prompt: conflict, applyToAll: false });
+  }
+  const answer = (choice: ConflictChoice): void => {
+    uploads.resolveConflict(choice, shown?.applyToAll ?? false);
+  };
+
   return (
-    <ModalOverlay
-      className="modal-overlay"
+    <Dialog
+      title="Name already taken"
+      role="alertdialog"
+      isDismissable={false}
+      isKeyboardDismissable
       isOpen={conflict !== null}
       onOpenChange={(isOpen) => {
+        // Only Escape closes it this way; the buttons answer directly.
         if (!isOpen) uploads.resolveConflict("skip", false);
       }}
+      actions={
+        <>
+          <Button
+            onPress={() => {
+              answer("skip");
+            }}
+          >
+            Skip
+          </Button>
+          <Button
+            variant="primary"
+            onPress={() => {
+              answer("rename");
+            }}
+          >
+            Keep both
+          </Button>
+        </>
+      }
     >
-      <Modal className="modal">
-        <Dialog className="dialog" role="alertdialog">
-          {conflict !== null && (
-            <ConflictForm
-              key={`${conflict.itemId}:${conflict.stage}`}
-              conflict={conflict}
-            />
+      {shown !== null && (
+        <>
+          <p>{conflictMessage(shown.prompt.name)}</p>
+          <p>{CONFLICT_CHOICES_MESSAGE}</p>
+          {shown.prompt.othersInBatch > 0 && (
+            <Checkbox
+              isSelected={shown.applyToAll}
+              onChange={(isSelected) => {
+                setShown({ prompt: shown.prompt, applyToAll: isSelected });
+              }}
+            >
+              Do this for the other files too
+            </Checkbox>
           )}
-        </Dialog>
-      </Modal>
-    </ModalOverlay>
-  );
-}
-
-/** The dialog's content for one conflict. */
-function ConflictForm({ conflict }: { conflict: ConflictPrompt }): JSX.Element {
-  const { uploads } = useAppServices();
-  const [applyToAll, setApplyToAll] = useState(false);
-  return (
-    <>
-      <Heading slot="title">Name already taken</Heading>
-      <p>{conflictMessage(conflict.name)}</p>
-      <p>{CONFLICT_CHOICES_MESSAGE}</p>
-      {conflict.othersInBatch > 0 && (
-        <CheckboxField isSelected={applyToAll} onChange={setApplyToAll}>
-          <CheckboxButton className="checkbox">
-            {({ isSelected }) => (
-              <>
-                <span className="checkbox-box" aria-hidden="true">
-                  {isSelected ? "✓" : ""}
-                </span>
-                Do this for the other files too
-              </>
-            )}
-          </CheckboxButton>
-        </CheckboxField>
+        </>
       )}
-      <div className="dialog-actions">
-        <Button
-          onPress={() => {
-            uploads.resolveConflict("rename", applyToAll);
-          }}
-        >
-          Keep both
-        </Button>
-        <Button
-          onPress={() => {
-            uploads.resolveConflict("skip", applyToAll);
-          }}
-        >
-          Skip
-        </Button>
-      </div>
-    </>
+    </Dialog>
   );
 }

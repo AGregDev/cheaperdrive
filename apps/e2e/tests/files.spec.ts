@@ -301,15 +301,33 @@ test("uploads a 20 MiB file in 3 parts with the BLAKE3 the WebAssembly computes"
     }
   });
 
+  // Hold the completion: the row shows its progress bar only while the file
+  // uploads or finishes, so the full count is read while it finishes.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/uploads/*/complete", async (route) => {
+    await held;
+    await route.continue();
+  });
+
   await uploadFiles(page, [
     { name: "big.bin", mimeType: "application/octet-stream", buffer: content },
   ]);
-  await expect(uploadRow(page, "big.bin")).toContainText("Done", {
+  await expect(uploadRow(page, "big.bin")).toContainText("Finishing", {
     timeout: 90_000,
   });
   await expect(
     uploadRow(page, "big.bin").getByRole("progressbar"),
   ).toHaveAttribute("aria-valuetext", "21 MB of 21 MB");
+  release();
+  await expect(uploadRow(page, "big.bin")).toContainText("Done", {
+    timeout: 90_000,
+  });
+  await expect(uploadRow(page, "big.bin").getByRole("progressbar")).toHaveCount(
+    0,
+  );
   expect(parts.toSorted()).toEqual(["1", "2", "3"]);
 
   const downloaded = await download(page, "big.bin");
@@ -345,6 +363,9 @@ test("the same name asks: Keep both renames, Skip adds nothing", async ({
     '"same.txt" already exists in this folder.',
   );
   await expectNoAxeViolations(page);
+  // A press on the scrim does not answer it.
+  await page.mouse.click(5, 5);
+  await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Keep both" }).click();
   await expect(dialog).toBeHidden();
   await expect(fileCell(page, "same (2).txt")).toBeVisible();
@@ -362,6 +383,147 @@ test("the same name asks: Keep both renames, Skip adds nothing", async ({
     /^same\.txt/u,
   ]);
   expect((await download(page, "same.txt")).toString()).toBe("one");
+});
+
+test("the same-name dialog is answered with the keyboard only", async ({
+  page,
+}) => {
+  await openNewFolder(page, `Same keys ${String(Date.now())}`);
+  const upload = folderActions(page).getByRole("button", {
+    name: "Upload files",
+  });
+  /** Opens the file chooser from the focused Upload files with Enter. */
+  const pickWithEnter = async (contents: string): Promise<void> => {
+    await expect(upload).toBeFocused();
+    const chooser = page.waitForEvent("filechooser");
+    await page.keyboard.press("Enter");
+    await (
+      await chooser
+    ).setFiles(
+      ["a.txt", "b.txt"].map((name) => ({
+        name,
+        mimeType: "text/plain",
+        buffer: Buffer.from(`${name} ${contents}`),
+      })),
+    );
+  };
+  await tabTo(page, upload);
+  await pickWithEnter("one");
+  await expect(uploadRow(page, "a.txt")).toContainText("Done");
+  await expect(uploadRow(page, "b.txt")).toContainText("Done");
+
+  await pickWithEnter("two");
+  const dialog = page.getByRole("alertdialog", { name: "Name already taken" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('"a.txt" already exists in this folder.');
+
+  const applyToAll = dialog.getByRole("checkbox", {
+    name: "Do this for the other files too",
+  });
+  await tabTo(page, applyToAll);
+  await page.keyboard.press("Space");
+  await expect(applyToAll).toBeChecked();
+  await tabTo(page, dialog.getByRole("button", { name: "Keep both" }));
+  await page.keyboard.press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(upload).toBeFocused();
+
+  // Keep both, for both files: no second question.
+  await expect(uploadRow(page, "b.txt")).toContainText("Saved as b (2).txt");
+  await expect(fileCell(page, "a (2).txt")).toBeVisible();
+  await expect(fileCell(page, "b (2).txt")).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+
+  // Escape means Skip, for one file at a time.
+  await pickWithEnter("three");
+  await expect(dialog).toContainText('"a.txt" already exists in this folder.');
+  await page.keyboard.press("Escape");
+  await expect(dialog).toContainText('"b.txt" already exists in this folder.');
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(upload).toBeFocused();
+  await expect(uploadRow(page, "a.txt")).toContainText("Skipped");
+  await expect(uploadRow(page, "b.txt")).toContainText("Skipped");
+  await expect(fileCell(page, "a (3).txt")).toHaveCount(0);
+});
+
+test("Clear finished by keyboard only: the pocket goes and focus moves to the h1", async ({
+  page,
+}) => {
+  const name = `Clearing ${String(Date.now())}`;
+  await openNewFolder(page, name);
+  const upload = folderActions(page).getByRole("button", {
+    name: "Upload files",
+  });
+  await tabTo(page, upload);
+  const chooser = page.waitForEvent("filechooser");
+  await page.keyboard.press("Enter");
+  await (
+    await chooser
+  ).setFiles([
+    { name: "one.txt", mimeType: "text/plain", buffer: Buffer.from("one") },
+    { name: "two.txt", mimeType: "text/plain", buffer: Buffer.from("two") },
+  ]);
+  await expect(uploadRow(page, "one.txt")).toContainText("Done");
+  await expect(uploadRow(page, "two.txt")).toContainText("Done");
+
+  const pocket = page.getByRole("region", { name: "Uploads" });
+  await tabTo(page, pocket.getByRole("button", { name: "Clear finished" }));
+  await page.keyboard.press("Enter");
+  await expect(pocket).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name })).toBeFocused();
+  // The files themselves stay in the folder.
+  await expect(fileCell(page, "one.txt")).toBeVisible();
+  await expect(fileCell(page, "two.txt")).toBeVisible();
+});
+
+test("Cancel by keyboard moves focus to the next row's action, then the previous row's, then Clear finished", async ({
+  page,
+}) => {
+  await openNewFolder(page, `Cancelling ${String(Date.now())}`);
+  // Hold the first file mid-upload; the other two wait behind it.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/uploads/*/parts/2", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await uploadFiles(page, [
+    {
+      name: "slow.bin",
+      mimeType: "application/octet-stream",
+      buffer: randomBytes(9 * 1024 * 1024),
+    },
+    { name: "two.txt", mimeType: "text/plain", buffer: Buffer.from("two") },
+    { name: "three.txt", mimeType: "text/plain", buffer: Buffer.from("3") },
+  ]);
+  const pocket = page.getByRole("region", { name: "Uploads" });
+  await expect(uploadRow(page, "slow.bin")).toContainText("Uploading");
+
+  await tabTo(page, pocket.getByRole("button", { name: "Cancel two.txt" }));
+  await page.keyboard.press("Enter");
+  await expect(uploadRow(page, "two.txt")).toContainText("Cancelled");
+  await expect(
+    pocket.getByRole("button", { name: "Cancel three.txt" }),
+  ).toBeFocused();
+
+  // The last row: no row after it, so the previous row's action.
+  await page.keyboard.press("Enter");
+  await expect(uploadRow(page, "three.txt")).toContainText("Cancelled");
+  await expect(
+    pocket.getByRole("button", { name: "Cancel slow.bin" }),
+  ).toBeFocused();
+
+  // The file finishes and its Cancel goes: no row has an action left.
+  release();
+  await expect(uploadRow(page, "slow.bin")).toContainText("Done", {
+    timeout: 60_000,
+  });
+  await expect(
+    pocket.getByRole("button", { name: "Clear finished" }),
+  ).toBeFocused();
 });
 
 test("the upload list passes axe while files upload", async ({ page }) => {
@@ -401,6 +563,77 @@ test("the upload list passes axe while files upload", async ({ page }) => {
   await expect(fileCell(page, "slow.bin")).toBeVisible();
   await expect(fileCell(page, "next.txt")).toHaveCount(0);
   await expectNoAxeViolations(page);
+});
+
+test("at 390 px the Uploads pocket passes axe in light and dark while files upload, and the last file row scrolls above it", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const height = 844;
+  await page.setViewportSize({ width: 390, height });
+  await openNewFolder(page, `Phone ${String(Date.now())}`);
+  // Enough rows that the page scrolls under the pocket.
+  const names = ["1.txt", "2.txt", "3.txt", "4.txt", "5.txt", "6.txt"];
+  await uploadFiles(
+    page,
+    names.map((name) => ({
+      name,
+      mimeType: "text/plain",
+      buffer: Buffer.from(name),
+    })),
+  );
+  for (const name of names) {
+    await expect(uploadRow(page, name)).toContainText("Done");
+  }
+  // A new page has no uploads; then a held upload brings the pocket back.
+  await page.reload();
+  await expect(page.getByRole("rowheader")).toHaveCount(names.length);
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/uploads/*/parts/2", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await uploadFiles(page, [
+    {
+      name: "slow.bin",
+      mimeType: "application/octet-stream",
+      buffer: randomBytes(9 * 1024 * 1024),
+    },
+    { name: "next.txt", mimeType: "text/plain", buffer: Buffer.from("next") },
+  ]);
+  const pocket = page.getByRole("region", { name: "Uploads" });
+  await expect(uploadRow(page, "slow.bin")).toContainText("Uploading");
+  await expect(uploadRow(page, "next.txt")).toContainText("Waiting");
+
+  const schemes: ("light" | "dark")[] = ["light", "dark"];
+  for (const colorScheme of schemes) {
+    await test.step(colorScheme, async () => {
+      await page.emulateMedia({ colorScheme });
+      await expectNoAxeViolations(page);
+    });
+  }
+  expect(await sidewaysOverflow(page)).toBe(0);
+
+  // A bottom sheet: it stands on the bottom edge of the screen.
+  const sheet = await pocket.boundingBox();
+  expect(Math.round((sheet?.y ?? 0) + (sheet?.height ?? 0))).toBe(height);
+  // The last file row scrolls above it.
+  await page.evaluate(
+    "window.scrollTo(0, document.documentElement.scrollHeight)",
+  );
+  const row = await page.getByRole("row").last().boundingBox();
+  const below = await pocket.boundingBox();
+  expect(row).not.toBeNull();
+  expect(below).not.toBeNull();
+  expect((row?.y ?? 0) + (row?.height ?? 0)).toBeLessThanOrEqual(below?.y ?? 0);
+
+  release();
+  await expect(uploadRow(page, "slow.bin")).toContainText("Done", {
+    timeout: 60_000,
+  });
 });
 
 test("New folder by keyboard only: Tab, Enter, type, Enter; Escape gives focus back", async ({
@@ -516,6 +749,8 @@ test("at 320 px a very long file name wraps without sideways scrolling", async (
     { name: longName, mimeType: "video/quicktime", buffer: randomBytes(1024) },
   ]);
   await expect(uploadRow(page, longName)).toContainText("Done");
+  // The Uploads pocket with the long name reflows too.
+  expect(await sidewaysOverflow(page)).toBe(0);
   await page.reload();
   await expect(fileCell(page, longName)).toBeVisible();
   expect(await sidewaysOverflow(page)).toBe(0);
