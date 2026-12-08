@@ -447,11 +447,22 @@ test("the same-name dialog is answered with the keyboard only", async ({
   await expect(fileCell(page, "b (2).txt")).toBeVisible();
   await expect(dialog).toHaveCount(0);
 
-  // Escape means Skip, for one file at a time.
+  // Escape means Skip, for one file at a time. React Aria moves focus into
+  // the dialog just after it opens; Escape before that reaches the page.
+  // This package's TypeScript has no DOM types: name the two members used.
+  const focusInDialog = (): Promise<boolean> =>
+    dialog.evaluate(
+      (element: {
+        ownerDocument: { activeElement: unknown };
+        contains: (other: unknown) => boolean;
+      }) => element.contains(element.ownerDocument.activeElement),
+    );
   await pickWithEnter("three");
   await expect(dialog).toContainText("“a.txt” already exists in this folder.");
+  await expect.poll(focusInDialog).toBe(true);
   await page.keyboard.press("Escape");
   await expect(dialog).toContainText("“b.txt” already exists in this folder.");
+  await expect.poll(focusInDialog).toBe(true);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(upload).toBeFocused();
