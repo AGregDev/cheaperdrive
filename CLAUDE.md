@@ -99,6 +99,15 @@ Narrower commands while iterating:
 - **Tests.** Unit and integration tests for every change, e2e for critical
   flows. Integration tests use local D1/R2 (Miniflare) and the Garage
   emulator. Tests never touch a real bucket.
+- **Web UI.** Components live in `apps/web/src/ui/`, built on
+  `react-aria-components` and styled only with the tokens in
+  `apps/web/src/design/tokens.css`. For React Aria's API, read the installed
+  version's types (`node_modules/react-aria-components/dist/types/src/*.d.ts`)
+  and the existing components: online docs and Context7 describe the newest
+  release, whose APIs differ (for example `Checkbox` and `Link` props).
+  happy-dom does not reproduce React Aria's focus moves (into a menu or dialog
+  when it opens), so unit tests check roles, names and state, and Playwright
+  e2e tests check focus and keyboard flows.
 - **Git.** Conventional Commits, one logical change per commit, one branch per
   phase or slice. Before each commit lefthook runs Prettier and ESLint on the
   staged files and `cargo fmt --check` when Rust files are staged; commitlint
