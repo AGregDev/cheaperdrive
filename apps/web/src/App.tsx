@@ -1,7 +1,20 @@
-import { type JSX, useCallback, useEffect, useState } from "react";
+import {
+  type JSX,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
 import { loadMe } from "./me";
 import { documentTitle, Screen, type ViewState } from "./screens";
-import { SignedInApp } from "./SignedInApp";
+
+// The signed-in app (router, query client, uploads) is most of the bundle, so
+// it loads only once /api/me says the user is signed in.
+const SignedInApp = lazy(async () => {
+  const { SignedInApp: component } = await import("./SignedInApp");
+  return { default: component };
+});
 
 /**
  * The root component: loads the signed-in user, then shows the folder views
@@ -38,7 +51,19 @@ export function App(): JSX.Element {
   }, []);
 
   if (state.kind === "signed-in") {
-    return <SignedInApp me={state.me} focusHeading={attempt > 0} />;
+    return (
+      <Suspense
+        fallback={
+          <Screen
+            state={{ kind: "loading" }}
+            onRetry={retry}
+            focusHeading={attempt > 0}
+          />
+        }
+      >
+        <SignedInApp me={state.me} focusHeading={attempt > 0} />
+      </Suspense>
+    );
   }
   return <Screen state={state} onRetry={retry} focusHeading={attempt > 0} />;
 }

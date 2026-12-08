@@ -7,5 +7,5 @@
     // as Vite's native config loader wants.
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "notices", "vite.config.ts"]
+  "include": ["src", "notices", "build", "vite.config.ts"]
 }
