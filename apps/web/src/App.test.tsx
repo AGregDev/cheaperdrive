@@ -1,11 +1,16 @@
+// @vitest-environment happy-dom
 import type { Me } from "@cheaperdrive/api";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { THEME_STORAGE_KEY } from "./design/theme";
 import { SIGN_OUT_URL } from "./me";
 import {
   ACCESS_GUIDE_URL,
   documentTitle,
+  initials,
   roleLabel,
   Screen,
   screenHeading,
@@ -17,7 +22,7 @@ const me: Me = {
   user: {
     id: "01938a6e-7a00-7000-8000-000000000001",
     email: "bob@example.com",
-    displayName: "Bob",
+    displayName: "Bob Stone",
     role: "member",
   },
   homeFolder: { id: "01938a6e-7a00-7000-8000-000000000002", name: "bob" },
@@ -33,11 +38,18 @@ const allStates: ShellState[] = [
 ];
 
 /** Renders one screen to HTML, with a no-op retry. */
-function render(state: ShellState): string {
+function renderHtml(state: ShellState): string {
   return renderToString(
     <Screen state={state} onRetry={() => undefined} focusHeading={false} />,
   );
 }
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  localStorage.clear();
+  document.documentElement.removeAttribute("data-theme");
+});
 
 describe("App", () => {
   it("starts on the loading screen with a polite status message", () => {
@@ -52,7 +64,7 @@ describe("Screen", () => {
   it.each(allStates)(
     "renders a header, a main and exactly one h1 for $kind",
     (state) => {
-      const html = render(state);
+      const html = renderHtml(state);
       expect(html).toContain("<header");
       expect(html).toContain("<main>");
       expect(html.match(/<h1/g)).toHaveLength(1);
@@ -60,59 +72,241 @@ describe("Screen", () => {
     },
   );
 
-  it("offers a reload when the sign-in is missing", () => {
-    expect(render({ kind: "unauthenticated" })).toContain("Reload the page");
+  it.each(allStates)(
+    "puts the heading and body on a sheet for $kind",
+    (state) => {
+      render(
+        <Screen state={state} onRetry={() => undefined} focusHeading={false} />,
+      );
+      const heading = screen.getByRole("heading", { level: 1 });
+      const sheet = heading.closest(".cd-sheet");
+      expect(sheet).not.toBeNull();
+      expect(screen.getByRole("main").contains(sheet)).toBe(true);
+    },
+  );
+
+  it("offers a reload when the sign-in is missing, as the primary button", () => {
+    render(
+      <Screen
+        state={{ kind: "unauthenticated" }}
+        onRetry={() => undefined}
+        focusHeading={false}
+      />,
+    );
+    const reload = screen.getByRole("button", { name: "Reload the page" });
+    expect(reload.classList.contains("cd-button--primary")).toBe(true);
   });
 
   it("sends a disabled member to the family owner", () => {
-    expect(render({ kind: "disabled" })).toContain(
+    expect(renderHtml({ kind: "disabled" })).toContain(
       "Ask the family owner to turn your account back on.",
     );
   });
 
-  it("offers a sign-out on forbidden", () => {
-    expect(render({ kind: "forbidden" })).toContain(`href="${SIGN_OUT_URL}"`);
+  it("offers a sign-out link on forbidden", () => {
+    render(
+      <Screen
+        state={{ kind: "forbidden" }}
+        onRetry={() => undefined}
+        focusHeading={false}
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: "Sign out" }).getAttribute("href"),
+    ).toBe(SIGN_OUT_URL);
   });
 
-  it("links the owner to the Access setup guide when Access is not set up", () => {
-    expect(render({ kind: "not-configured" })).toContain(
-      `href="${ACCESS_GUIDE_URL}"`,
+  it("links the owner to the Access setup guide inside the sentence", () => {
+    render(
+      <Screen
+        state={{ kind: "not-configured" }}
+        onRetry={() => undefined}
+        focusHeading={false}
+      />,
+    );
+    const link = screen.getByRole("link", {
+      name: "Cloudflare Access setup guide",
+    });
+    expect(link.getAttribute("href")).toBe(ACCESS_GUIDE_URL);
+    expect(link.parentElement?.textContent).toBe(
+      "If you are the owner, follow the Cloudflare Access setup guide. If you are not, let the family owner know.",
     );
   });
 
-  it("offers a retry button on errors", () => {
-    expect(render({ kind: "error", reason: "invalid-body" })).toContain(
-      "Try again",
+  it("offers Try again on errors, as the primary button that retries", async () => {
+    const user = userEvent.setup();
+    const onRetry = vi.fn();
+    render(
+      <Screen
+        state={{ kind: "error", reason: "invalid-body" }}
+        onRetry={onRetry}
+        focusHeading={false}
+      />,
+    );
+    const retry = screen.getByRole("button", { name: "Try again" });
+    expect(retry.classList.contains("cd-button--primary")).toBe(true);
+    await user.click(retry);
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it("moves focus to the heading on request", () => {
+    render(
+      <Screen
+        state={{ kind: "disabled" }}
+        onRetry={() => undefined}
+        focusHeading
+      />,
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 1 }),
     );
   });
 
-  it("never shows the account navigation before sign-in", () => {
+  it("never shows the account menu before sign-in", () => {
     for (const state of allStates) {
-      expect(render(state)).not.toContain('aria-label="Account"');
+      const html = renderHtml(state);
+      expect(html).not.toContain("Account menu for");
+      expect(html).not.toContain("Signed in as");
     }
   });
 });
 
 describe("SiteHeader", () => {
-  it("shows who is signed in, the role and a sign-out link", () => {
-    const html = renderToString(<SiteHeader me={me} />);
-    expect(html).toContain("Signed in as Bob (bob@example.com)");
-    expect(html).toContain("<dt>Role</dt><dd>Member</dd>");
-    expect(html).toContain('aria-label="Account"');
-    expect(html).toContain(`href="${SIGN_OUT_URL}"`);
+  it("shows the wordmark, who is signed in and the role", () => {
+    render(<SiteHeader me={me} />);
+    const header = screen.getByRole("banner");
+    expect(within(header).getByText("cheaperdrive").tagName).toBe("P");
+    expect(header.textContent).toContain(
+      "Signed in as Bob Stone (bob@example.com)",
+    );
+    expect(within(header).getByRole("term").textContent).toBe("Role");
+    expect(within(header).getByRole("definition").textContent).toBe("Member");
   });
 
   it("shows Owner for the owner", () => {
     const owner: Me = { ...me, user: { ...me.user, role: "owner" } };
-    expect(renderToString(<SiteHeader me={owner} />)).toContain(
-      "<dd>Owner</dd>",
+    render(<SiteHeader me={owner} />);
+    expect(screen.getByRole("definition").textContent).toBe("Owner");
+  });
+
+  it("names the account button after the person and hides the initials from it", () => {
+    render(<SiteHeader me={me} />);
+    const button = screen.getByRole("button", {
+      name: "Account menu for Bob Stone",
+    });
+    const shown = button.querySelector('[aria-hidden="true"]');
+    expect(shown?.textContent).toBe("BS");
+    expect(button.getAttribute("aria-haspopup")).toBe("true");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("opens a menu with the theme choice and Sign out", async () => {
+    const user = userEvent.setup();
+    render(<SiteHeader me={me} />);
+    const button = screen.getByRole("button", {
+      name: "Account menu for Bob Stone",
+    });
+    await user.click(button);
+    const menu = await screen.findByRole("menu", {
+      name: "Account menu for Bob Stone",
+    });
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    const theme = within(menu).getByRole("group", { name: "Theme" });
+    expect(
+      within(theme)
+        .getAllByRole("menuitemradio")
+        .map((item) => item.textContent),
+    ).toEqual(["System", "Light", "Dark"]);
+    expect(
+      within(theme)
+        .getByRole("menuitemradio", { name: "System" })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+    expect(within(menu).getByRole("separator")).toBeDefined();
+    const signOut = within(menu).getByRole("menuitem", { name: "Sign out" });
+    // An action, not a link: the router would take a link inside the app.
+    expect(signOut.hasAttribute("href")).toBe(false);
+  });
+
+  it("shows the stored theme as chosen", async () => {
+    localStorage.setItem(THEME_STORAGE_KEY, "light");
+    const user = userEvent.setup();
+    render(<SiteHeader me={me} />);
+    await user.click(
+      screen.getByRole("button", { name: "Account menu for Bob Stone" }),
     );
+    const light = await screen.findByRole("menuitemradio", { name: "Light" });
+    expect(light.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("saves the chosen theme and applies it to the page", async () => {
+    const user = userEvent.setup();
+    render(<SiteHeader me={me} />);
+    const button = screen.getByRole("button", {
+      name: "Account menu for Bob Stone",
+    });
+    await user.click(button);
+    await user.click(
+      await screen.findByRole("menuitemradio", { name: "Dark" }),
+    );
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+
+    await user.click(button);
+    const dark = await screen.findByRole("menuitemradio", { name: "Dark" });
+    expect(dark.getAttribute("aria-checked")).toBe("true");
+    await user.click(screen.getByRole("menuitemradio", { name: "System" }));
+    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
+  });
+
+  it("signs out with a full page load of the Access logout URL", async () => {
+    const assign = vi
+      .spyOn(window.location, "assign")
+      .mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    render(<SiteHeader me={me} />);
+    await user.click(
+      screen.getByRole("button", { name: "Account menu for Bob Stone" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+    expect(assign).toHaveBeenCalledExactlyOnceWith(SIGN_OUT_URL);
   });
 
   it("shows only the product name before sign-in", () => {
-    const html = renderToString(<SiteHeader />);
-    expect(html).toContain("cheaperdrive");
-    expect(html).not.toContain("Signed in as");
+    render(<SiteHeader />);
+    const header = screen.getByRole("banner");
+    expect(header.textContent).toBe("cheaperdrive");
+    expect(within(header).queryByRole("button")).toBeNull();
+  });
+});
+
+describe("initials", () => {
+  it("takes the first letters of the first and last words", () => {
+    expect(initials("Sam Rivera", "sam@example.com")).toBe("SR");
+    expect(initials("Ana María López", "ana@example.com")).toBe("AL");
+  });
+
+  it("uppercases them", () => {
+    expect(initials("sam rivera", "sam@example.com")).toBe("SR");
+    expect(initials("élodie", "elodie@example.com")).toBe("É");
+  });
+
+  it("gives one letter for a one-word name", () => {
+    expect(initials("Bob", "bob@example.com")).toBe("B");
+  });
+
+  it("ignores extra spaces around and between words", () => {
+    expect(initials("  Sam   Rivera  ", "sam@example.com")).toBe("SR");
+  });
+
+  it("keeps a letter with a combining accent whole", () => {
+    expect(initials("Émile Zola", "emile@example.com")).toBe("ÉZ");
+  });
+
+  it("falls back to the email's first letter when the name is blank", () => {
+    expect(initials("", "kim@example.com")).toBe("K");
+    expect(initials("   ", "kim@example.com")).toBe("K");
   });
 });
 

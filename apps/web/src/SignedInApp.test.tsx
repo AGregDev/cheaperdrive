@@ -118,7 +118,11 @@ afterEach(() => {
 });
 
 describe("the signed-in shell", () => {
-  it("shows who is signed in, the role and Sign out in the header", async () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("shows who is signed in and the role in the header", async () => {
     renderApp(fakeApi({ [HOME]: homePage() }));
     const header = await screen.findByRole("banner");
     expect(header.textContent).toContain(
@@ -126,11 +130,43 @@ describe("the signed-in shell", () => {
     );
     expect(within(header).getByRole("term").textContent).toBe("Role");
     expect(within(header).getByRole("definition").textContent).toBe("Owner");
+  });
+
+  it("has an account menu with the theme choice and Sign out", async () => {
+    const user = userEvent.setup();
+    renderApp(fakeApi({ [HOME]: homePage() }));
+    const header = await screen.findByRole("banner");
+    const button = within(header).getByRole("button", {
+      name: "Account menu for Alice",
+    });
+    expect(button.querySelector('[aria-hidden="true"]')?.textContent).toBe("A");
+    await user.click(button);
+    const menu = await screen.findByRole("menu", {
+      name: "Account menu for Alice",
+    });
     expect(
-      within(header)
-        .getByRole("link", { name: "Sign out" })
-        .getAttribute("href"),
-    ).toBe("/cdn-cgi/access/logout");
+      within(menu)
+        .getAllByRole("menuitemradio")
+        .map((item) => item.textContent),
+    ).toEqual(["System", "Light", "Dark"]);
+    expect(
+      within(menu).getByRole("menuitem", { name: "Sign out" }),
+    ).toBeDefined();
+  });
+
+  it("signs out with a full page load, not a route inside the app", async () => {
+    const assign = vi
+      .spyOn(window.location, "assign")
+      .mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    const { history } = renderApp(fakeApi({ [HOME]: homePage() }));
+    await screen.findByRole("heading", { level: 1, name: "alice" });
+    await user.click(
+      screen.getByRole("button", { name: "Account menu for Alice" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/cdn-cgi/access/logout");
+    expect(history.location.pathname).toBe(`/folders/${HOME}`);
   });
 });
 

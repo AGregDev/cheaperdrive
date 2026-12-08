@@ -1,6 +1,34 @@
 import type { Me, UserRole } from "@cheaperdrive/api";
-import { type JSX, type ReactNode, useEffect, useRef } from "react";
+import { LogOut } from "lucide-react";
+import {
+  type JSX,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import type { Selection } from "react-aria-components";
+import {
+  applyThemeChoice,
+  browserStorage,
+  readThemeChoice,
+  saveThemeChoice,
+  ThemeChoice,
+} from "./design/theme";
 import { type MeResult, SIGN_OUT_URL } from "./me";
+import { Button } from "./ui/Button";
+import { Icon } from "./ui/Icon";
+import { Link } from "./ui/Link";
+import {
+  Menu,
+  MenuItem,
+  MenuSection,
+  MenuSeparator,
+  MenuTrigger,
+} from "./ui/Menu";
+import { Sheet } from "./ui/Sheet";
+import "./shell.css";
 
 /** Where the family owner finds the Cloudflare Access setup guide. */
 export const ACCESS_GUIDE_URL =
@@ -48,9 +76,87 @@ export function roleLabel(role: UserRole): string {
   return role === "owner" ? "Owner" : "Member";
 }
 
+/** Splits text into user-perceived characters, so "É" or "👩‍👧" stay whole. */
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** The first user-perceived character of `text`, uppercased; "" if empty. */
+function firstLetter(text: string): string {
+  for (const { segment } of graphemes.segment(text)) {
+    return segment.toUpperCase();
+  }
+  return "";
+}
+
+/**
+ * The initials on the account button.
+ * @param displayName The person's display name.
+ * @param email Their email, used when the name is blank.
+ * @returns The first letters of the name's first and last words, uppercased
+ *   ("Sam Rivera" gives "SR", "Ana María López" gives "AL"); one letter for
+ *   a one-word name; the email's first letter, uppercased, when the name is
+ *   blank.
+ */
+export function initials(displayName: string, email: string): string {
+  const words = displayName.split(/\s+/u).filter((word) => word !== "");
+  const first = words[0];
+  const last = words.length > 1 ? words[words.length - 1] : undefined;
+  if (first === undefined) return firstLetter(email.trim());
+  return firstLetter(first) + (last === undefined ? "" : firstLetter(last));
+}
+
 /** Reloads the page, which sends the browser through Access sign-in again. */
 function reloadPage(): void {
   window.location.reload();
+}
+
+/**
+ * Signs out through Cloudflare Access with a full page load. A link would
+ * not do inside the signed-in app: its React Aria RouterProvider would
+ * route a same-origin `href` on the client.
+ */
+function signOut(): void {
+  window.location.assign(SIGN_OUT_URL);
+}
+
+/** Props of {@link ScreenSheet}. */
+export interface ScreenSheetProps {
+  /** The `<h1>` text. */
+  heading: string;
+  /** The `<h1>`, for moving focus to it. */
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  /** The text and actions under the heading. */
+  children: ReactNode;
+}
+
+/**
+ * A screen that stands in for a folder (loading, a sign-in problem, an
+ * error, not found): its `<h1>` and body on a sheet in the content column.
+ * The heading takes `tabIndex={-1}`, so callers can move focus to it.
+ */
+export function ScreenSheet({
+  heading,
+  headingRef,
+  children,
+}: ScreenSheetProps): JSX.Element {
+  return (
+    <Sheet className="shell-screen">
+      <h1 ref={headingRef} tabIndex={-1} className="shell-screen__title">
+        {heading}
+      </h1>
+      {children}
+    </Sheet>
+  );
+}
+
+/** Props of {@link ScreenActions}. */
+export interface ScreenActionsProps {
+  /** The buttons. */
+  children: ReactNode;
+}
+
+/** The row of buttons at the foot of a {@link ScreenSheet}. */
+export function ScreenActions({ children }: ScreenActionsProps): JSX.Element {
+  return <div className="shell-screen__actions">{children}</div>;
 }
 
 interface PanelProps {
@@ -59,7 +165,7 @@ interface PanelProps {
   children: ReactNode;
 }
 
-/** The `<h1>` and body of one screen. Moves focus to the heading on request. */
+/** One screen's sheet. Moves focus to the heading on request. */
 function Panel({ heading, focusHeading, children }: PanelProps): JSX.Element {
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -68,12 +174,76 @@ function Panel({ heading, focusHeading, children }: PanelProps): JSX.Element {
     }
   }, [focusHeading]);
   return (
-    <>
-      <h1 ref={headingRef} tabIndex={-1}>
-        {heading}
-      </h1>
+    <ScreenSheet heading={heading} headingRef={headingRef}>
       {children}
-    </>
+    </ScreenSheet>
+  );
+}
+
+/**
+ * The one theme choice in a menu selection.
+ * @param keys The selection.
+ * @returns The choice, or null for anything else.
+ */
+function choiceFrom(keys: Selection): ThemeChoice | null {
+  if (keys === "all") return null;
+  const [first] = keys;
+  const parsed = ThemeChoice.safeParse(first);
+  return parsed.success ? parsed.data : null;
+}
+
+/** Props of {@link AccountMenu}. */
+interface AccountMenuProps {
+  /** The signed-in user. */
+  me: Me;
+}
+
+/**
+ * The round account button with the person's initials, and its menu: the
+ * theme (System, Light, Dark), then Sign out. Choosing a theme keeps it in
+ * localStorage and shows it on `<html>` at once.
+ */
+function AccountMenu({ me }: AccountMenuProps): JSX.Element {
+  const { displayName, email } = me.user;
+  const [choice, setChoice] = useState<ThemeChoice>(() =>
+    readThemeChoice(browserStorage()),
+  );
+  const choose = (next: ThemeChoice): void => {
+    setChoice(next);
+    saveThemeChoice(browserStorage(), next);
+    applyThemeChoice(document.documentElement, next);
+  };
+  return (
+    <MenuTrigger>
+      <Button size="small" className="shell-avatar">
+        <span aria-hidden="true">{initials(displayName, email)}</span>
+        <span className="cd-visually-hidden">{`Account menu for ${displayName}`}</span>
+      </Button>
+      {/* MenuTrigger names the menu after the button. */}
+      <Menu>
+        <MenuSection
+          title="Theme"
+          aria-label="Theme"
+          selectionMode="single"
+          disallowEmptySelection
+          selectedKeys={new Set([choice])}
+          onSelectionChange={(keys) => {
+            const next = choiceFrom(keys);
+            if (next !== null) choose(next);
+          }}
+        >
+          <MenuItem id="system">System</MenuItem>
+          <MenuItem id="light">Light</MenuItem>
+          <MenuItem id="dark">Dark</MenuItem>
+        </MenuSection>
+        <MenuSeparator />
+        <MenuSection aria-label="Session">
+          <MenuItem id="sign-out" icon={LogOut} onAction={signOut}>
+            Sign out
+          </MenuItem>
+        </MenuSection>
+      </Menu>
+    </MenuTrigger>
   );
 }
 
@@ -84,25 +254,23 @@ export interface SiteHeaderProps {
 }
 
 /**
- * The page header. When signed in it shows who is signed in, their role and
- * the Sign out link; the setup guides tell owners to check these.
+ * The page header: the wordmark, and when signed in who is signed in, their
+ * role (the setup guides tell owners to check these) and the account menu.
  */
 export function SiteHeader({ me }: SiteHeaderProps): JSX.Element {
   return (
-    <header className="site-header">
-      <p className="site-name">{APP_NAME}</p>
+    <header className="shell-header">
+      <p className="shell-wordmark">{APP_NAME}</p>
       {me !== undefined && (
         <>
-          <div className="account">
-            <p>{`Signed in as ${me.user.displayName} (${me.user.email})`}</p>
-            <dl className="facts">
+          <div className="shell-identity">
+            <p className="shell-identity__who">{`Signed in as ${me.user.displayName} (${me.user.email})`}</p>
+            <dl className="shell-identity__role">
               <dt>Role</dt>
               <dd>{roleLabel(me.user.role)}</dd>
             </dl>
           </div>
-          <nav aria-label="Account">
-            <a href={SIGN_OUT_URL}>Sign out</a>
-          </nav>
+          <AccountMenu me={me} />
         </>
       )}
     </header>
@@ -156,9 +324,11 @@ function ScreenBody({
           <p>
             Reload the page. Cloudflare Access will ask you to sign in again.
           </p>
-          <button type="button" onClick={reloadPage}>
-            Reload the page
-          </button>
+          <ScreenActions>
+            <Button variant="primary" onPress={reloadPage}>
+              Reload the page
+            </Button>
+          </ScreenActions>
         </>
       );
     case "disabled":
@@ -182,7 +352,11 @@ function ScreenBody({
             does not help, ask the family owner.
           </p>
           <p>
-            <a href={SIGN_OUT_URL}>Sign out</a>
+            {/* No RouterProvider outside the signed-in app: a full page load. */}
+            <Link href={SIGN_OUT_URL}>
+              <Icon icon={LogOut} />
+              Sign out
+            </Link>
           </p>
         </>
       );
@@ -196,8 +370,10 @@ function ScreenBody({
           </p>
           <p>
             If you are the owner, follow the{" "}
-            <a href={ACCESS_GUIDE_URL}>Cloudflare Access setup guide</a>. If you
-            are not, let the family owner know.
+            <Link variant="inline" href={ACCESS_GUIDE_URL}>
+              Cloudflare Access setup guide
+            </Link>
+            . If you are not, let the family owner know.
           </p>
         </>
       );
@@ -212,9 +388,11 @@ function ScreenBody({
             Try again in a moment. If it keeps happening, reload the page: you
             may need to sign in again.
           </p>
-          <button type="button" onClick={onRetry}>
-            Try again
-          </button>
+          <ScreenActions>
+            <Button variant="primary" onPress={onRetry}>
+              Try again
+            </Button>
+          </ScreenActions>
         </>
       );
   }

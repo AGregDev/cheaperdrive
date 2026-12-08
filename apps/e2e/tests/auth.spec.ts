@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { E2E_EMAIL, E2E_HOME_FOLDER } from "../e2e-user";
 import { expectNoAxeViolations } from "./axe";
 
@@ -25,6 +25,16 @@ async function fulfillMeWithError(
   );
 }
 
+/** The account menu button in the header; its name ends with the display name. */
+function accountButton(page: Page): Locator {
+  return page
+    .getByRole("banner")
+    .getByRole("button", { name: /^Account menu for / });
+}
+
+/** The theme choice key in localStorage (THEME_STORAGE_KEY in the web app). */
+const THEME_STORAGE_KEY = "cheaperdrive.theme";
+
 test.describe("signed in through the local dev identity", () => {
   test("shows the test user as the owner in the header, in their home folder", async ({
     page,
@@ -40,22 +50,135 @@ test.describe("signed in through the local dev identity", () => {
     await expect(signedInAs).toContainText(`(${E2E_EMAIL})`);
     await expect(header.getByRole("term")).toHaveText(["Role"]);
     await expect(header.getByRole("definition")).toHaveText(["Owner"]);
-    await expect(page.getByRole("link", { name: "Sign out" })).toHaveAttribute(
-      "href",
-      "/cdn-cgi/access/logout",
-    );
     await expect(page).toHaveTitle(`${E2E_HOME_FOLDER} - cheaperdrive`);
+
+    await accountButton(page).click();
+    const menu = page.getByRole("menu");
+    await expect(menu.getByRole("menuitemradio")).toHaveText([
+      "System",
+      "Light",
+      "Dark",
+    ]);
+    await expect(
+      menu.getByRole("menuitem", { name: "Sign out" }),
+    ).toBeVisible();
   });
 
-  test("the signed-in screen has no WCAG 2.2 AA violations", async ({
+  test("Sign out in the account menu loads the Access logout page", async ({
+    page,
+  }) => {
+    // Stands in for Cloudflare Access, which the local Worker does not run.
+    await page.route("**/cdn-cgi/access/logout", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "text/html",
+        body: "<!doctype html><title>Signed out</title><p>Signed out</p>",
+      }),
+    );
+    await page.goto("/");
+    await accountButton(page).click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/cdn-cgi\/access\/logout$/u);
+    // A full page load: the app is gone, not routed to "Folder not found".
+    await expect(page).toHaveTitle("Signed out");
+  });
+
+  test("the account menu works by keyboard alone and switches to the dark theme", async ({
     page,
   }) => {
     await page.goto("/");
-    await expect(page.getByRole("link", { name: "Sign out" })).toBeVisible();
     await expect(
       page.getByRole("heading", { level: 1, name: E2E_HOME_FOLDER }),
     ).toBeVisible();
-    await expectNoAxeViolations(page);
+    const account = accountButton(page);
+    await account.focus();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    await expect(menu.locator(":focus")).toHaveAttribute("role", /^menuitem/u);
+
+    // Down from System, the first item, to Dark.
+    await expect(
+      menu.getByRole("menuitemradio", { name: "System" }),
+    ).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    const dark = menu.getByRole("menuitemradio", { name: "Dark" });
+    await expect(dark).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect(menu).toHaveCount(0);
+    await expect(account).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await expect(dark).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+    // Focus comes back once the popover has left, after its exit animation.
+    await expect(menu).toHaveCount(0);
+    await expect(account).toBeFocused();
+
+    // The choice outlives a reload.
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  });
+
+  for (const theme of ["light", "dark"]) {
+    test(`the signed-in folder page has no WCAG 2.2 AA violations in the ${theme} theme`, async ({
+      page,
+    }) => {
+      await page.addInitScript({
+        content: `localStorage.setItem(${JSON.stringify(THEME_STORAGE_KEY)}, ${JSON.stringify(theme)});`,
+      });
+      await page.goto("/");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(accountButton(page)).toBeVisible();
+      await expect(
+        page.getByRole("heading", { level: 1, name: E2E_HOME_FOLDER }),
+      ).toBeVisible();
+      await expectNoAxeViolations(page);
+    });
+  }
+
+  test("the header wraps a long name and email at 320 px without sideways scrolling", async ({
+    page,
+  }) => {
+    const me = {
+      user: {
+        id: "01938a6e-7a00-7000-8000-000000000001",
+        email: "maximiliana.wolfeschlegelsteinhausen@family-example.com",
+        displayName: "Maximiliana Wolfeschlegelsteinhausen",
+        role: "member",
+      },
+      homeFolder: { id: "01938a6e-7a00-7000-8000-000000000002", name: "max" },
+    };
+    await page.route("**/api/me", (route) =>
+      route.fulfill({ status: 200, json: me }),
+    );
+    await page.route(`**/api/folders/${me.homeFolder.id}`, (route) =>
+      route.fulfill({
+        status: 200,
+        json: {
+          folder: { id: me.homeFolder.id, name: "max", parentId: null },
+          breadcrumbs: [{ id: me.homeFolder.id, name: "max" }],
+          folders: [],
+          files: [],
+          nextCursor: null,
+        },
+      }),
+    );
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "max" }),
+    ).toBeVisible();
+    await expect(page.getByRole("banner")).toContainText(
+      `Signed in as ${me.user.displayName} (${me.user.email})`,
+    );
+    await expect(accountButton(page)).toBeInViewport();
+    const overflow: unknown = await page.evaluate(
+      "document.documentElement.scrollWidth - document.documentElement.clientWidth",
+    );
+    expect(overflow).toBe(0);
   });
 });
 
