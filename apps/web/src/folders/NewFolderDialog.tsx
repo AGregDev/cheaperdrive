@@ -2,6 +2,7 @@
 
 import { nameProblem, nameProblemMessages } from "@cheaperdrive/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { CircleExclamationPoint, FolderPlus } from "lucide-react";
 import {
   type JSX,
   type SyntheticEvent,
@@ -9,22 +10,15 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  Button,
-  Dialog,
-  DialogTrigger,
-  FieldError,
-  Form,
-  Heading,
-  Input,
-  Label,
-  Modal,
-  ModalOverlay,
-  TextField,
-} from "react-aria-components";
+import { Form } from "react-aria-components";
 import { ApiError } from "../api/client";
 import { useAppServices } from "../context";
+import { Button } from "../ui/Button";
+import { Dialog, DialogActions, DialogTrigger } from "../ui/Dialog";
+import { Icon } from "../ui/Icon";
+import { TextField } from "../ui/TextField";
 import { refreshFolder } from "./queries";
+import "./NewFolderDialog.css";
 
 /** Shown when creating the folder failed for a reason the field cannot show. */
 export const CREATE_FOLDER_FAILED_MESSAGE =
@@ -42,16 +36,10 @@ export function NewFolderDialog({
 }: NewFolderDialogProps): JSX.Element {
   return (
     <DialogTrigger>
-      <Button>New folder</Button>
-      <ModalOverlay className="modal-overlay" isDismissable>
-        <Modal className="modal">
-          <Dialog className="dialog">
-            {({ close }) => (
-              <NewFolderForm parentId={parentId} onDone={close} />
-            )}
-          </Dialog>
-        </Modal>
-      </ModalOverlay>
+      <Button icon={FolderPlus}>New folder</Button>
+      <Dialog title="New folder">
+        {({ close }) => <NewFolderForm parentId={parentId} onDone={close} />}
+      </Dialog>
     </DialogTrigger>
   );
 }
@@ -117,33 +105,35 @@ function NewFolderForm({ parentId, onDone }: NewFolderFormProps): JSX.Element {
   };
 
   return (
-    <Form onSubmit={submit} validationBehavior="aria">
-      <Heading slot="title">New folder</Heading>
+    // "aria": the field's error shows without the browser's own bubble.
+    <Form
+      onSubmit={submit}
+      validationBehavior="aria"
+      className="new-folder-form"
+    >
       <TextField
-        className="text-field"
+        label="Folder name"
         name="name"
         value={name}
         onChange={(value) => {
           setName(value);
           setFieldError(null);
         }}
-        isInvalid={fieldError !== null}
-      >
-        <Label>Folder name</Label>
-        <Input ref={inputRef} />
-        <FieldError className="field-error">{fieldError}</FieldError>
-      </TextField>
+        inputRef={inputRef}
+        {...(fieldError === null ? {} : { errorMessage: fieldError })}
+      />
       {formError !== null && (
-        <p className="form-error" role="alert">
-          {formError}
+        <p className="new-folder-form__error" role="alert">
+          <Icon icon={CircleExclamationPoint} size={16} />
+          <span>{formError}</span>
         </p>
       )}
-      <div className="dialog-actions">
-        <Button type="submit" isPending={create.isPending}>
+      <DialogActions>
+        <Button onPress={onDone}>Cancel</Button>
+        <Button type="submit" variant="primary" isPending={create.isPending}>
           Create
         </Button>
-        <Button onPress={onDone}>Cancel</Button>
-      </div>
+      </DialogActions>
     </Form>
   );
 }

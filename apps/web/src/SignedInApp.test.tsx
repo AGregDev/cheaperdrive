@@ -182,10 +182,38 @@ describe("FolderView", () => {
     expect(api.getFolder).toHaveBeenCalledWith(HOME, null, expect.anything());
   });
 
-  it("shows the empty state", async () => {
+  it("puts Upload files, then New folder, in the Folder actions group", async () => {
+    renderApp(fakeApi({ [HOME]: homePage({ files: [fileEntry] }) }));
+    const actions = await screen.findByRole("group", {
+      name: "Folder actions",
+    });
+    expect(
+      within(actions)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Upload files", "New folder"]);
+  });
+
+  it("shows the empty state with its own Upload files action", async () => {
     renderApp(fakeApi({ [HOME]: homePage() }));
-    expect(await screen.findByText("This folder is empty.")).toBeDefined();
+    expect(
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "This folder is empty.",
+      }),
+    ).toBeDefined();
+    expect(
+      screen.getByText(
+        "Use Upload files to add files, or New folder to make a folder. You can also drop files here.",
+      ),
+    ).toBeDefined();
     expect(screen.queryByRole("table")).toBeNull();
+    // The toolbar's button and the empty state's.
+    expect(
+      screen.getAllByRole("button", { name: "Upload files" }),
+    ).toHaveLength(2);
+    // The empty state already says files can be dropped.
+    expect(screen.queryByText(/^Drop files here/u)).toBeNull();
   });
 
   it("lists folders first, then files with a named Download link", async () => {
@@ -204,20 +232,48 @@ describe("FolderView", () => {
       .getAllByRole("columnheader")
       .map((h) => h.textContent);
     expect(headers).toEqual(["Name", "Size", "Modified", "Actions"]);
-    const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows[0]?.textContent).toContain("Photos");
+    const [folderRow, fileRow] = within(table).getAllByRole("row").slice(1);
+    if (folderRow === undefined || fileRow === undefined) {
+      throw new Error("expected two rows");
+    }
+    expect(within(folderRow).getByRole("rowheader").textContent).toBe("Photos");
+    expect(folderRow.textContent).toContain("Folder");
     expect(
       within(table).getByRole("link", { name: "Photos" }).getAttribute("href"),
     ).toBe(`/folders/${CHILD}`);
-    const download = within(table).getByRole("link", {
+    // Folders have no Download link; their tab edge is decoration only.
+    expect(within(folderRow).queryAllByRole("link")).toHaveLength(1);
+    expect(
+      folderRow
+        .querySelector(".cd-file-table__tint")
+        ?.getAttribute("aria-hidden"),
+    ).toBe("true");
+    expect(fileRow.querySelector(".cd-file-table__tint")).toBeNull();
+
+    expect(within(fileRow).getByRole("rowheader").textContent).toBe(
+      "notes.txt",
+    );
+    const download = within(fileRow).getByRole("link", {
       name: "Download notes.txt",
     });
     expect(download.getAttribute("href")).toBe(`/api/files/${FILE}/raw`);
     expect(download.hasAttribute("download")).toBe(true);
-    expect(rows[1]?.textContent).toContain("1.5 kB");
+    expect(fileRow.textContent).toContain("1.5 kB");
   });
 
-  it("shows breadcrumbs with links to the ancestors", async () => {
+  it("shows the drop hint and names the drop zone after the folder", async () => {
+    renderApp(fakeApi({ [HOME]: homePage({ files: [fileEntry] }) }));
+    expect(
+      await screen.findByText("Drop files here to upload them to alice."),
+    ).toBeDefined();
+    expect(
+      document.querySelector(
+        '[aria-label="Drop or paste files to upload them to alice"]',
+      ),
+    ).not.toBeNull();
+  });
+
+  it("shows the folder tabs, with links to the ancestors and the current one marked", async () => {
     renderApp(
       fakeApi({ [HOME]: homePage(), [CHILD]: childPage }),
       `/folders/${CHILD}`,
@@ -229,11 +285,11 @@ describe("FolderView", () => {
     expect(
       within(nav).getByRole("link", { name: "alice" }).getAttribute("href"),
     ).toBe(`/folders/${HOME}`);
-    expect(
-      within(items[1] ?? nav)
-        .getByText("Photos")
-        .getAttribute("aria-current"),
-    ).toBe("page");
+    const current = within(items[1] ?? nav)
+      .getByText("Photos")
+      .closest("[aria-current]");
+    expect(current?.getAttribute("aria-current")).toBe("page");
+    expect(current?.hasAttribute("href")).toBe(false);
   });
 
   it("moves focus to the h1 when opening another folder", async () => {
@@ -257,7 +313,7 @@ describe("FolderView", () => {
     expect(document.title).toBe("Photos - cheaperdrive");
   });
 
-  it("loads the next page with Load more", async () => {
+  it("loads the next page with Load more and focuses its first row", async () => {
     const user = userEvent.setup();
     const api = fakeApi({});
     api.getFolder.mockImplementation((_id, cursor) =>
@@ -272,9 +328,9 @@ describe("FolderView", () => {
     renderApp(api);
     const more = await screen.findByRole("button", { name: "Load more" });
     await user.click(more);
-    expect(
-      await screen.findByRole("link", { name: "Download second.txt" }),
-    ).toBeDefined();
+    const second = await screen.findByRole("link", {
+      name: "Download second.txt",
+    });
     expect(api.getFolder).toHaveBeenLastCalledWith(
       HOME,
       "page-2",
@@ -284,6 +340,48 @@ describe("FolderView", () => {
       screen.getByRole("link", { name: "Download notes.txt" }),
     ).toBeDefined();
     expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(second);
+    });
+  });
+
+  it("shows Opening folder while the folder loads", async () => {
+    const api = fakeApi({});
+    api.getFolder.mockImplementation(
+      () => new Promise<FolderListing>(() => undefined),
+    );
+    renderApp(api);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Opening folder" }),
+    ).toBeDefined();
+    expect(screen.getByText("Loading the folder…").getAttribute("role")).toBe(
+      "status",
+    );
+  });
+
+  it("shows Folder not loaded, and Try again loads the folder", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({ [HOME]: homePage() });
+    api.getFolder.mockRejectedValueOnce(
+      new ApiError(403, { code: "forbidden", serverMessage: "No." }),
+    );
+    renderApp(api);
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Folder not loaded",
+      }),
+    ).toBeDefined();
+    expect(screen.getByRole("main").textContent).toContain(
+      "cheaperdrive could not load this folder.",
+    );
+    await waitFor(() => {
+      expect(document.title).toBe("Folder not loaded - cheaperdrive");
+    });
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "alice" }),
+    ).toBeDefined();
   });
 
   it("shows Folder not found for a 404, with a link home", async () => {
@@ -317,8 +415,13 @@ describe("FolderView", () => {
   it("queues picked files for upload into the current folder", async () => {
     const api = fakeApi({ [HOME]: homePage() });
     renderApp(api);
-    await screen.findByRole("button", { name: "Upload files" });
-    const input = document.querySelector('input[type="file"]');
+    const actions = await screen.findByRole("group", {
+      name: "Folder actions",
+    });
+    expect(
+      within(actions).getByRole("button", { name: "Upload files" }),
+    ).toBeDefined();
+    const input = actions.querySelector('input[type="file"]');
     expect(input?.hasAttribute("multiple")).toBe(true);
     const picked = new File(["hi"], "hi.txt", { type: "text/plain" });
     if (input === null) throw new Error("no file input");
@@ -345,6 +448,20 @@ describe("New folder", () => {
     return { user, dialog, field };
   }
 
+  it("opens a dialog with the name field, then Cancel and Create", async () => {
+    const api = fakeApi({ [HOME]: homePage() });
+    const { dialog, field } = await openDialog(api);
+    expect(
+      within(dialog).getByRole("heading", { name: "New folder" }),
+    ).toBeDefined();
+    expect(field.getAttribute("aria-invalid")).toBeNull();
+    expect(
+      within(dialog)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Cancel", "Create"]);
+  });
+
   it("checks the name rules before sending", async () => {
     const api = fakeApi({ [HOME]: homePage() });
     const { user, dialog, field } = await openDialog(api);
@@ -356,6 +473,7 @@ describe("New folder", () => {
 
     await user.type(field, "a/b");
     expect(dialog.textContent).not.toContain("Enter a name.");
+    expect(field.getAttribute("aria-invalid")).toBeNull();
     await user.keyboard("{Enter}");
     expect(dialog.textContent).toContain("A name cannot contain /.");
     expect(api.createFolder).not.toHaveBeenCalled();
@@ -378,6 +496,7 @@ describe("New folder", () => {
         expect(dialog.textContent).toContain(message);
       });
       expect(field.getAttribute("aria-invalid")).toBe("true");
+      expect(within(dialog).queryByRole("alert")).toBeNull();
     },
   );
 

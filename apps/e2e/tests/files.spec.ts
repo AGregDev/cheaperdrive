@@ -46,33 +46,57 @@ async function homeFolderId(page: Page): Promise<string> {
   return Me.parse(await response.json()).homeFolder.id;
 }
 
-/**
- * Creates a folder in the home folder through the API and opens it, so each
- * test starts in an empty folder of its own.
- */
-async function openNewFolder(page: Page, name: string): Promise<string> {
-  const parentId = await homeFolderId(page);
+/** Creates a folder through the API and returns its id. */
+async function createFolder(
+  page: Page,
+  parentId: string,
+  name: string,
+): Promise<string> {
   const baseURL = test.info().project.use.baseURL ?? "";
   const response = await page.request.post("/api/folders", {
     data: { parentId, name },
     headers: { Origin: baseURL },
   });
   expect(response.status()).toBe(201);
-  const folder = CreatedFolder.parse(await response.json());
-  await page.goto(`/folders/${folder.id}`);
-  await expect(
-    page.getByRole("heading", { level: 1, name: folder.name }),
-  ).toBeVisible();
-  return folder.id;
+  return CreatedFolder.parse(await response.json()).id;
 }
 
-/** Picks files with the Upload files button and the browser's file chooser. */
+/**
+ * Creates a folder through the API, in the home folder unless a parent is
+ * given, and opens it, so each test starts in an empty folder of its own.
+ */
+async function openNewFolder(
+  page: Page,
+  name: string,
+  parentId?: string,
+): Promise<string> {
+  const id = await createFolder(
+    page,
+    parentId ?? (await homeFolderId(page)),
+    name,
+  );
+  await page.goto(`/folders/${id}`);
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  return id;
+}
+
+/** The folder's actions beside its name: Upload files and New folder. */
+function folderActions(page: Page): Locator {
+  return page.getByRole("group", { name: "Folder actions" });
+}
+
+/**
+ * Picks files with the Upload files button beside the folder's name (an
+ * empty folder shows another one) and the browser's file chooser.
+ */
 async function uploadFiles(
   page: Page,
   files: { name: string; mimeType: string; buffer: Buffer }[],
 ): Promise<void> {
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Upload files" }).click();
+  await folderActions(page)
+    .getByRole("button", { name: "Upload files" })
+    .click();
   await (await chooser).setFiles(files);
 }
 
@@ -111,6 +135,42 @@ async function fileId(page: Page, name: string): Promise<string> {
   return id ?? "";
 }
 
+/**
+ * Presses Tab until `target` has focus, as a keyboard user would.
+ * @param page The page.
+ * @param target Where focus should arrive.
+ * @param maxPresses Fails after this many presses.
+ */
+async function tabTo(
+  page: Page,
+  target: Locator,
+  maxPresses = 20,
+): Promise<void> {
+  for (let presses = 0; presses < maxPresses; presses++) {
+    await page.keyboard.press("Tab");
+    // This package's TypeScript has no DOM types: name the one property used.
+    const focused = await target.evaluate(
+      (element: { ownerDocument: { activeElement: unknown } }) =>
+        element.ownerDocument.activeElement === element,
+    );
+    if (focused) return;
+  }
+  throw new Error(
+    `Tab did not reach the target in ${String(maxPresses)} presses`,
+  );
+}
+
+/** How far the page scrolls sideways, in px; 0 when it does not. */
+async function sidewaysOverflow(page: Page): Promise<number> {
+  return z
+    .number()
+    .parse(
+      await page.evaluate(
+        "document.documentElement.scrollWidth - document.documentElement.clientWidth",
+      ),
+    );
+}
+
 /** SHA-256 in hex. */
 function sha256(bytes: Buffer): string {
   return createHash("sha256").update(bytes).digest("hex");
@@ -126,9 +186,11 @@ test("/ lands in the home folder, which passes axe", async ({ page }) => {
   await expect(
     page.getByRole("navigation", { name: "Breadcrumbs" }),
   ).toContainText(E2E_HOME_FOLDER);
-  await expect(page.getByRole("button", { name: "New folder" })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Upload files" }),
+    folderActions(page).getByRole("button", { name: "Upload files" }),
+  ).toBeVisible();
+  await expect(
+    folderActions(page).getByRole("button", { name: "New folder" }),
   ).toBeVisible();
   await expectNoAxeViolations(page);
 });
@@ -196,7 +258,10 @@ test("creates a folder with the keyboard only, opens it and shows the breadcrumb
   await expect(
     crumbs.getByRole("link", { name: E2E_HOME_FOLDER }),
   ).toBeVisible();
-  await expect(crumbs.getByText(name)).toHaveAttribute("aria-current", "page");
+  // The current folder's tab is marked, and is not a link to itself.
+  const current = crumbs.locator('[aria-current="page"]');
+  await expect(current).toHaveText(name);
+  await expect(current).not.toHaveAttribute("href");
   await expect(page.getByText("This folder is empty.")).toBeVisible();
 
   // Back up through the breadcrumbs, by keyboard.
@@ -336,4 +401,130 @@ test("the upload list passes axe while files upload", async ({ page }) => {
   await expect(fileCell(page, "slow.bin")).toBeVisible();
   await expect(fileCell(page, "next.txt")).toHaveCount(0);
   await expectNoAxeViolations(page);
+});
+
+test("New folder by keyboard only: Tab, Enter, type, Enter; Escape gives focus back", async ({
+  page,
+}) => {
+  await openNewFolder(page, `Tabbing ${String(Date.now())}`);
+  const newFolder = folderActions(page).getByRole("button", {
+    name: "New folder",
+  });
+  await tabTo(page, newFolder);
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "New folder" });
+  await expect(dialog).toBeVisible();
+  const field = dialog.getByRole("textbox", { name: "Folder name" });
+  await expect(field).toBeFocused();
+
+  await page.keyboard.type("Beach week 2026");
+  await page.keyboard.press("Enter");
+  await expect(dialog).toHaveCount(0);
+  const row = page.getByRole("row").filter({
+    has: page.getByRole("link", { name: "Beach week 2026", exact: true }),
+  });
+  await expect(row).toBeVisible();
+  await expect(row).toContainText("Folder");
+  await expect(newFolder).toBeFocused();
+
+  // Escape: the dialog leaves the page (after its exit animation), then
+  // focus is back on New folder.
+  await page.keyboard.press("Enter");
+  await expect(field).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(newFolder).toBeFocused();
+});
+
+test("a folder tab opened with the keyboard moves focus to that folder's h1", async ({
+  page,
+}) => {
+  const parentName = `Tabs ${String(Date.now())}`;
+  const parentId = await openNewFolder(page, parentName);
+  await openNewFolder(page, "Scans", parentId);
+
+  const crumbs = page.getByRole("navigation", { name: "Breadcrumbs" });
+  await expect(crumbs.getByRole("listitem")).toHaveText([
+    E2E_HOME_FOLDER,
+    parentName,
+    "Scans",
+  ]);
+  const parentTab = crumbs.getByRole("link", { name: parentName, exact: true });
+  await tabTo(page, parentTab);
+  await page.keyboard.press("Enter");
+
+  const heading = page.getByRole("heading", { level: 1, name: parentName });
+  await expect(heading).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(`/folders/${parentId}$`, "u"));
+  await expect(page).toHaveTitle(`${parentName} - cheaperdrive`);
+  await expect(
+    page.getByRole("link", { name: "Scans", exact: true }),
+  ).toBeVisible();
+});
+
+test("a folder with sub-folders and files passes axe on phones and desktops, light and dark", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const id = await openNewFolder(page, `Family photos ${String(Date.now())}`);
+  await createFolder(page, id, "Grandma’s 80th");
+  await createFolder(page, id, "Scans");
+  await uploadFiles(page, [
+    {
+      name: "Seating plan.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4 seating"),
+    },
+    { name: "IMG_4021.jpg", mimeType: "image/jpeg", buffer: randomBytes(2048) },
+  ]);
+  await expect(uploadRow(page, "Seating plan.pdf")).toContainText("Done");
+  await expect(uploadRow(page, "IMG_4021.jpg")).toContainText("Done");
+  // Only the folder view: the upload list is checked by its own tests.
+  await page.reload();
+  await expect(page.getByRole("rowheader")).toHaveText([
+    "Grandma’s 80th",
+    "Scans",
+    "IMG_4021.jpg",
+    "Seating plan.pdf",
+  ]);
+
+  const schemes: ("light" | "dark")[] = ["light", "dark"];
+  for (const width of [390, 1280]) {
+    for (const colorScheme of schemes) {
+      await test.step(`${String(width)} px, ${colorScheme}`, async () => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.emulateMedia({ colorScheme });
+        await expect(
+          page.getByRole("link", { name: "Download IMG_4021.jpg" }),
+        ).toBeVisible();
+        await expectNoAxeViolations(page);
+      });
+    }
+  }
+});
+
+test("at 320 px a very long file name wraps without sideways scrolling", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openNewFolder(
+    page,
+    `Grandma’s 80th birthday party at the lake house ${String(Date.now())}`,
+  );
+  const longName = `Family_reunion_slideshow_final_version_Dads_edit_with_the_extra_photos_${"x".repeat(120)}.mov`;
+  await uploadFiles(page, [
+    { name: longName, mimeType: "video/quicktime", buffer: randomBytes(1024) },
+  ]);
+  await expect(uploadRow(page, longName)).toContainText("Done");
+  await page.reload();
+  await expect(fileCell(page, longName)).toBeVisible();
+  expect(await sidewaysOverflow(page)).toBe(0);
+  // The row's Download link stays on screen beside the wrapped name.
+  const download = page.getByRole("link", {
+    name: `Download ${longName}`,
+    exact: true,
+  });
+  await download.scrollIntoViewIfNeeded();
+  await expect(download).toBeInViewport({ ratio: 1 });
+  expect(await sidewaysOverflow(page)).toBe(0);
 });
