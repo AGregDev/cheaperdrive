@@ -1,18 +1,21 @@
 /*
- * Minimal styles until the design system arrives (Phase 7). System colours
- * keep text contrast at WCAG AA in light and dark mode. Spacing is on a
- * 4 px grid (0.25rem steps).
+ * Minimal styles until the screens are restyled (Phase 7). Every colour and
+ * the font come from the tokens in design/tokens.css, which also switch the
+ * light and dark theme. Spacing is on a 4 px grid (0.25rem steps).
  */
 :root {
-  color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.5;
 }
 
 body {
   margin: 0;
-  background: Canvas;
-  color: CanvasText;
+  background: var(--color-ground);
+  color: var(--color-ink);
+}
+
+a {
+  color: var(--color-link);
 }
 
 /* The header lines up with the 60rem content column below it. */
@@ -22,7 +25,7 @@ body {
   gap: 0.5rem 1.5rem;
   align-items: center;
   padding: 0.75rem max(1rem, calc((100% - 60rem) / 2));
-  border-bottom: 1px solid GrayText;
+  border-bottom: 1px solid var(--color-rule);
 }
 
 .site-name {
@@ -78,7 +81,7 @@ a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 h1:focus-visible {
-  outline: 3px solid Highlight;
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -167,12 +170,12 @@ main > p > a {
 }
 
 .drop-zone[data-drop-target] {
-  outline: 2px dashed CanvasText;
+  outline: 2px dashed var(--color-ink);
   outline-offset: 0.5rem;
 }
 
 .drop-zone[data-focus-visible] {
-  outline: 3px solid Highlight;
+  outline: 3px solid var(--color-focus);
   outline-offset: 0.5rem;
 }
 
@@ -190,7 +193,7 @@ main > p > a {
   padding: 0.5rem 0.75rem;
   text-align: start;
   vertical-align: top;
-  border-bottom: 1px solid GrayText;
+  border-bottom: 1px solid var(--color-rule);
 }
 
 /* The first and last columns line up with the heading and the toolbar. */
@@ -243,20 +246,20 @@ main > p > a {
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: rgb(0 0 0 / 50%);
+  background: var(--color-scrim);
 }
 
 .modal {
   width: 100%;
   max-width: 28rem;
   padding: 1.5rem;
-  background: Canvas;
-  color: CanvasText;
-  border: 1px solid CanvasText;
+  background: var(--color-sheet);
+  color: var(--color-ink);
+  border: 1px solid var(--color-rim);
 }
 
 .dialog:focus-visible {
-  outline: 3px solid Highlight;
+  outline: 3px solid var(--color-focus);
 }
 
 .dialog h2 {
@@ -284,7 +287,7 @@ main > p > a {
   min-height: 2.75rem;
   padding: 0.25rem 0.5rem;
   font: inherit;
-  border: 1px solid CanvasText;
+  border: 1px solid var(--color-edge);
 }
 
 .text-field input[aria-invalid="true"] {
@@ -315,11 +318,11 @@ main > p > a {
   justify-content: center;
   width: 1.25rem;
   height: 1.25rem;
-  border: 2px solid CanvasText;
+  border: 2px solid var(--color-edge);
 }
 
 .checkbox[data-focus-visible] .checkbox-box {
-  outline: 3px solid Highlight;
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -348,7 +351,7 @@ main > p > a {
   gap: 0.25rem 1rem;
   align-items: center;
   padding: 0.5rem 0;
-  border-bottom: 1px solid GrayText;
+  border-bottom: 1px solid var(--color-rule);
 }
 
 .upload-name {
@@ -382,13 +385,13 @@ main > p > a {
 .progress-track {
   display: block;
   height: 0.5rem;
-  border: 1px solid CanvasText;
+  border: 1px solid var(--color-edge);
 }
 
 .progress-fill {
   display: block;
   height: 100%;
-  background: CanvasText;
+  background: var(--color-ink);
 }
 
 /* Narrow screens: name and status on the left, buttons on the right, the
