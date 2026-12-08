@@ -1,0 +1,172 @@
+/*
+ * The app shell: the page, the header, the content column and the screens
+ * that stand in for a folder (loading, sign-in problems, errors, not
+ * found). Tokens only (design/tokens.css); the header and column follow the
+ * component gallery (ui/gallery.css). Phones first; 600 px and up below.
+ */
+body {
+  margin: 0;
+  background: var(--color-ground);
+  color: var(--color-ink);
+  caret-color: var(--color-accent);
+}
+
+::selection {
+  background: var(--color-selection);
+  color: var(--color-ink);
+}
+
+/* Header. Phones: the wordmark and the account button on one row, who is
+   signed in on a quiet line under them. Before sign-in: the wordmark only. */
+.shell-header {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2xs) var(--space-md);
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: var(--space-sm) var(--space-xs) var(--space-md);
+}
+
+/* As tall as the account button, so the header keeps its height when the
+   button appears after sign-in. */
+.shell-wordmark {
+  grid-row: 1;
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  min-height: var(--size-target);
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.shell-identity {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-sm);
+  min-width: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.shell-identity__who {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.shell-identity__role {
+  display: flex;
+  gap: var(--space-2xs);
+  margin: 0;
+}
+
+.shell-identity__role dd {
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
+/* The round account button with the initials (a small, 44 px button). */
+.shell-header .shell-avatar {
+  grid-row: 1;
+  grid-column: 2;
+  width: var(--size-target);
+  min-width: var(--size-target);
+  padding: 0;
+  border-radius: var(--radius-pill);
+  font-weight: 700;
+}
+
+/* The content column: the page's one <main>, here (Screen in screens.tsx)
+   and after sign-in (RootLayout in router.tsx). */
+main {
+  box-sizing: border-box;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 var(--space-xs) calc(var(--space-2xl) * 2);
+}
+
+/* A screen: heading and body on a sheet, as wide as a comfortable line. */
+.shell-screen {
+  box-sizing: border-box;
+  max-width: 44rem;
+  margin-top: var(--space-xs);
+  padding: var(--space-lg) var(--space-md);
+}
+
+.shell-screen__title {
+  margin: 0 0 var(--space-md);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.shell-screen p {
+  max-width: 65ch;
+  margin: 0 0 var(--space-sm);
+  color: var(--color-ink-2);
+}
+
+.shell-screen p:last-child {
+  margin-bottom: 0;
+}
+
+/* Phones: the button spans the sheet, within reach of a thumb. */
+.shell-screen__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-lg);
+}
+
+.shell-screen__actions > * {
+  flex: 1 1 auto;
+}
+
+@media (min-width: 600px) {
+  .shell-header,
+  main {
+    padding-inline: var(--space-lg);
+  }
+
+  /* Who is signed in moves up beside the wordmark, next to the button. */
+  .shell-header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .shell-identity {
+    grid-row: 1;
+    grid-column: 2;
+    justify-content: flex-end;
+    text-align: end;
+  }
+
+  .shell-header .shell-avatar {
+    grid-column: 3;
+  }
+
+  .shell-screen {
+    padding: var(--space-xl) var(--space-lg);
+  }
+
+  .shell-screen__title {
+    font-size: var(--text-3xl);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+
+  .shell-screen__actions > * {
+    flex: none;
+  }
+}

@@ -1,9 +1,12 @@
 // "Folder not found": unknown paths and folders the API answers 404 for.
 
+import { House } from "lucide-react";
 import { type JSX, type RefObject, useRef } from "react";
-import { Link } from "react-aria-components";
 import { useAppServices } from "../context";
 import { useRouteFocus } from "../routeFocus";
+import { ScreenSheet } from "../screens";
+import { Icon } from "../ui/Icon";
+import { Link } from "../ui/Link";
 import { folderPath } from "./paths";
 
 /** The heading of the not-found view. */
@@ -19,15 +22,15 @@ export interface NotFoundViewProps {
 export function NotFoundView({ headingRef }: NotFoundViewProps): JSX.Element {
   const { me } = useAppServices();
   return (
-    <>
-      <h1 ref={headingRef} tabIndex={-1}>
-        {NOT_FOUND_HEADING}
-      </h1>
+    <ScreenSheet heading={NOT_FOUND_HEADING} headingRef={headingRef}>
       <p>This folder does not exist, or you cannot open it.</p>
       <p>
-        <Link href={folderPath(me.homeFolder.id)}>Go to your home folder</Link>
+        <Link href={folderPath(me.homeFolder.id)}>
+          <Icon icon={House} />
+          Go to your home folder
+        </Link>
       </p>
-    </>
+    </ScreenSheet>
   );
 }
 
