@@ -25,6 +25,7 @@ instead and follow the guides in [docs/setup](docs/setup/README.md).
 | `crates/cli/`             | `cheaperdrive` CLI binary: one-way backup and export                                                                      |
 | `packages/api/`           | `@cheaperdrive/api`: zod schemas for the HTTP API, shared by the Worker (OpenAPI) and the web app                         |
 | `docs/architecture.md`    | Components and flows, as Mermaid diagrams                                                                                 |
+| `DESIGN.md`               | The web app's design system as built: tokens, components and named rules (sidecar `.impeccable/design.json`)              |
 | `docs/setup/`             | Owner guides (Access setup, updating a copy) and `use.md` for every family member; `README.md` gives the order and checks |
 | `AGENTS.md`, `llms.txt`   | For AI assistants helping a family owner; keep them in step with `docs/setup/` and the README                             |
 | `docs/decisions/`         | ADRs (`NNNN-title.md`) and `log.md`, the one-line log of small decisions                                                  |
