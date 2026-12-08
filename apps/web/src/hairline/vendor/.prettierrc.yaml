@@ -1,0 +1,8 @@
+# The vendored Hairline kernel stays as published, plus its one export line,
+# so a diff against the upstream file shows only that line. Prettier formats
+# it only if it carries a @format pragma, which it does not. Every other file
+# here takes Prettier's defaults, as the repository's own config sets.
+overrides:
+  - files: kernel.js
+    options:
+      requirePragma: true

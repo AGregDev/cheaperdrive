@@ -763,3 +763,44 @@ test("at 320 px a very long file name wraps without sideways scrolling", async (
   await expect(download).toBeInViewport({ ratio: 1 });
   expect(await sidewaysOverflow(page)).toBe(0);
 });
+
+test("an empty folder shows the line figure, logs no error and passes axe in light and dark", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => {
+    errors.push(error.message);
+  });
+  await openNewFolder(page, `Empty ${String(Date.now())}`);
+
+  // Decorative: hidden from screen readers. Its code loads in a chunk of its
+  // own after the first paint, then draws the boards as paths.
+  const figure = page.locator('[data-hairline="pocket"]');
+  await expect(figure).toHaveAttribute("aria-hidden", "true");
+  await expect(figure.locator("svg")).toBeVisible();
+  await expect
+    .poll(() => figure.locator('svg path:not([d=""])').count())
+    .toBeGreaterThan(10);
+  // The pointer over a pocket opens it: one board takes the bright stroke.
+  const box = await figure.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.move(
+    (box?.x ?? 0) + ((box?.width ?? 0) * 212) / 400,
+    (box?.y ?? 0) + ((box?.height ?? 0) * 155) / 320,
+  );
+  await expect(figure.locator("path.hi")).toHaveCount(1);
+
+  const schemes: ("light" | "dark")[] = ["light", "dark"];
+  for (const colorScheme of schemes) {
+    await test.step(colorScheme, async () => {
+      await page.emulateMedia({ colorScheme });
+      await expectNoAxeViolations(page);
+    });
+  }
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await sidewaysOverflow(page)).toBe(0);
+  expect(errors).toEqual([]);
+});

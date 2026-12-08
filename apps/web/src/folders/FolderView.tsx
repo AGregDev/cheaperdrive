@@ -14,6 +14,7 @@ import {
 import { isDirectoryDropItem, isFileDropItem } from "react-aria-components";
 import { rawFileUrl } from "../api/client";
 import { useAppServices } from "../context";
+import { EmptyFolderFigure } from "../hairline/EmptyFolderFigure";
 import { useRouteFocus } from "../routeFocus";
 import { ScreenActions, ScreenSheet } from "../screens";
 import { Button } from "../ui/Button";
@@ -272,6 +273,7 @@ function FolderContents({
               <EmptyState
                 heading={EMPTY_FOLDER_MESSAGE}
                 action={<UploadButton variant="secondary" onSelect={upload} />}
+                figure={<EmptyFolderFigure />}
               >
                 Use Upload files to add files, or New folder to make a folder.
                 You can also drop files here.

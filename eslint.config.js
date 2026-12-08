@@ -15,6 +15,8 @@ export default defineConfig(
     "**/target/",
     // Written by `just wasm` (wasm-bindgen); CI checks it is unchanged.
     "apps/web/src/hash/generated/",
+    // The Hairline kernel, vendored as published (MIT); kernel.d.ts types it.
+    "apps/web/src/hairline/vendor/kernel.js",
   ]),
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
