@@ -1,0 +1,123 @@
+/* Design tokens of the signed-in app ("Expanding file"): colour, type, space, radius, elevation, motion, layers. */
+
+/*
+ * Theme: every colour is light-dark(light, dark). `color-scheme` picks the
+ * side: System follows the device; data-theme="light" or "dark" on <html>
+ * (set by public/theme-init.js and src/design/theme.ts) forces one.
+ * src/design/tokens.test.ts checks the contrast pairs in both themes.
+ */
+:root {
+  color-scheme: light dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root {
+  /* Surfaces: the paper ground, the folder's sheet, the uploads pocket,
+     idle tabs, controls and the row under the pointer. */
+  --color-ground: light-dark(#faf7ef, #101a15);
+  --color-sheet: light-dark(#fefdf8, #17231d);
+  --color-pocket: light-dark(#eaf1e4, #1e2d26);
+  --color-tab-idle: light-dark(#edeadc, #0b120e);
+  --color-control: light-dark(#fffefb, #22332b);
+  --color-row-hover: light-dark(#f3f6ec, #1c2b24);
+
+  /* Ink: body text, secondary text, quiet text. */
+  --color-ink: light-dark(#12261c, #e8f0ea);
+  --color-ink-2: light-dark(#2c3c35, #c4d1c9);
+  --color-muted: light-dark(#4e6057, #9db0a5);
+
+  /* Lines: hairline rules, surface rims, control edges and their 2 px foot. */
+  --color-rule: light-dark(#d5dacb, #2a3c33);
+  --color-rim: light-dark(#bebfad, #36493f);
+  --color-edge: light-dark(#6e8071, #6d8578);
+  --color-edge-foot: light-dark(#a1b09e, #0b120e);
+
+  /* Accent: the one green for the primary action, focus and selection. */
+  --color-accent: light-dark(#0f7a4a, #3fbf84);
+  --color-accent-deep: light-dark(#0a5c37, #2c9b6a);
+  --color-accent-ink: light-dark(#f8fdfa, #06150d);
+  --color-accent-soft: light-dark(#b6edce, #24523d);
+  --color-link: light-dark(#0a6a40, #63d6a0);
+  --color-focus: light-dark(#0a5c37, #63d6a0);
+  --color-danger: light-dark(#a91518, #ff9488);
+  --color-selection: light-dark(#a9e8c6, #2d6b4f);
+
+  /* Folder tab tints: on tabs only, never as a signal. */
+  --color-tint-rose: light-dark(#f4a1a0, #a05f60);
+  --color-tint-apricot: light-dark(#f3b680, #9e6f43);
+  --color-tint-butter: light-dark(#e9d98a, #918445);
+  --color-tint-mint: light-dark(#88d8ae, #468766);
+  --color-tint-sky: light-dark(#87cce8, #3e7e96);
+  --color-tint-lilac: light-dark(#beb1e9, #75689c);
+
+  /* Light effects: the inner glint of moulded controls, soft shade, and the
+     scrim behind a dialog. */
+  --color-glint: light-dark(#ffffffd9, #ffffff17);
+  --color-shade: light-dark(#1f332a1f, #00050280);
+  --color-scrim: light-dark(#12261c80, #000502a6);
+
+  /* Type: one family, variable weight. */
+  --font-sans: "Schibsted Grotesk Variable", system-ui, sans-serif;
+
+  /* Text sizes: ratio 1.2 from 1rem. */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.2rem;
+  --text-xl: 1.44rem;
+  --text-2xl: 1.728rem;
+  --text-3xl: 2.074rem;
+
+  /* Space: 4 px grid. */
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+
+  /* Radius. */
+  --radius-sm: 4px;
+  --radius-control: 10px;
+  --radius-sheet: 14px;
+  --radius-pill: 999px;
+
+  /* Elevation, small only: moulded controls (inner glint, edge, 2 px foot)
+     and the lift of a sheet. */
+  --shadow-control:
+    inset 0 1px 0 var(--color-glint), 0 0 0 1px var(--color-edge),
+    0 2px 0 var(--color-edge-foot);
+  --shadow-sheet: 0 2px 4px var(--color-shade);
+
+  /* Motion. */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+
+  /* Layers. */
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-modal: 400;
+  --z-toast: 500;
+}
+
+/* Reduced motion: every transition and animation takes no time. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-micro: 0ms;
+    --dur-short: 0ms;
+    --dur-long: 0ms;
+  }
+}
