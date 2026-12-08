@@ -1,0 +1,22 @@
+/* The New folder dialog's form (NewFolderDialog.tsx). Tokens only. */
+.new-folder-form {
+  display: grid;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+/* A failure the field cannot show: an icon and the message, in the danger
+   colour, so it never rests on colour alone. */
+.new-folder-form__error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin: 0;
+  color: var(--color-danger);
+  font-weight: 500;
+}
+
+.new-folder-form__error .cd-icon {
+  flex: none;
+  margin-top: var(--space-2xs);
+}

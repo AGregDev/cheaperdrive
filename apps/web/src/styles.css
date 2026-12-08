@@ -66,123 +66,11 @@ h1:focus-visible {
 }
 
 /* Standalone links get at least a 24 by 24 px target (WCAG 2.5.8). */
-.breadcrumbs a,
-.listing a,
-.empty-state a,
 main > p > a {
   display: inline-flex;
   align-items: center;
   min-width: 1.5rem;
   min-height: 1.5rem;
-}
-
-.breadcrumbs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-
-.breadcrumbs li:not(:last-child)::after {
-  /* The separator is decoration: the empty alt text keeps it silent. */
-  content: "/" / "";
-  margin-inline-start: 0.25rem;
-}
-
-.breadcrumbs [aria-current="page"] {
-  font-weight: 600;
-}
-
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.drop-message {
-  margin: 1rem 0 0;
-}
-
-.drop-message:empty {
-  display: none;
-}
-
-/* The drop zone: a dashed outline while files are dragged over it, and a
-   focus ring for its hidden paste button. Outlines take no space, so the
-   table lines up with the heading. */
-.drop-zone {
-  min-height: 6rem;
-  margin-top: 1.5rem;
-}
-
-.drop-zone[data-drop-target] {
-  outline: 2px dashed var(--color-ink);
-  outline-offset: 0.5rem;
-}
-
-.drop-zone[data-focus-visible] {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 0.5rem;
-}
-
-.empty-state p {
-  margin: 0 0 0.5rem;
-}
-
-.listing {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.listing th,
-.listing td {
-  padding: 0.5rem 0.75rem;
-  text-align: start;
-  vertical-align: top;
-  border-bottom: 1px solid var(--color-rule);
-}
-
-/* The first and last columns line up with the heading and the toolbar. */
-.listing th:first-child,
-.listing td:first-child {
-  padding-inline-start: 0;
-}
-
-.listing th:last-child,
-.listing td:last-child {
-  padding-inline-end: 0;
-}
-
-.listing thead th {
-  font-weight: 600;
-}
-
-.listing tbody th {
-  font-weight: 400;
-}
-
-.listing .numeric {
-  text-align: end;
-  white-space: nowrap;
-}
-
-.listing .numeric,
-.listing time {
-  font-variant-numeric: tabular-nums;
-}
-
-.listing .row-actions {
-  text-align: end;
-}
-
-.listing .file-name {
-  overflow-wrap: anywhere;
-}
-
-.load-more {
-  margin-top: 1rem;
 }
 
 /* Dialogs. */
@@ -223,33 +111,6 @@ main > p > a {
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 1.5rem;
-}
-
-.text-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.text-field input {
-  min-height: 2.75rem;
-  padding: 0.25rem 0.5rem;
-  font: inherit;
-  border: 1px solid var(--color-edge);
-}
-
-.text-field input[aria-invalid="true"] {
-  border-width: 3px;
-}
-
-/* Errors are text first; the weight is only an extra cue. */
-.field-error,
-.form-error {
-  font-weight: 600;
-}
-
-.form-error {
-  margin: 0.75rem 0 0;
 }
 
 .checkbox {

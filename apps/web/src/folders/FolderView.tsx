@@ -1,28 +1,30 @@
-// The folder view: breadcrumbs, the toolbar, and the listing as a table.
+// The folder view: the path as folder tabs standing on the folder's sheet,
+// and on the sheet the folder's name, its actions and its contents.
 
 import type { FileEntry, FolderEntry, FolderListing } from "@cheaperdrive/api";
-import { type JSX, type RefObject, useRef, useState } from "react";
-import {
-  Breadcrumb,
-  Breadcrumbs,
-  Button,
-  DropZone,
-  type DropZoneProps,
-  FileTrigger,
-  isDirectoryDropItem,
-  isFileDropItem,
-  Link,
-  Toolbar,
-} from "react-aria-components";
+import { Download } from "lucide-react";
+import { type JSX, type RefObject, useEffect, useRef, useState } from "react";
+import { isDirectoryDropItem, isFileDropItem } from "react-aria-components";
 import { rawFileUrl } from "../api/client";
 import { useAppServices } from "../context";
-import { formatDateTime, formatSize } from "../format";
 import { useRouteFocus } from "../routeFocus";
+import { ScreenActions, ScreenSheet } from "../screens";
+import { Button } from "../ui/Button";
+import { DropZone, type DropZoneProps } from "../ui/DropZone";
+import { EmptyState } from "../ui/EmptyState";
+import { FileTable, type FileTableRow } from "../ui/FileTable";
+import { type FolderCrumb, FolderTabs } from "../ui/FolderTabs";
+import { Icon } from "../ui/Icon";
+import { Link } from "../ui/Link";
+import { Sheet } from "../ui/Sheet";
+import { tintFor } from "../ui/tint";
+import { UploadButton } from "../ui/UploadButton";
 import { dropStatusText, readDroppedFiles } from "./drop";
 import { NewFolderDialog } from "./NewFolderDialog";
 import { NOT_FOUND_HEADING, NotFoundView } from "./NotFoundView";
 import { folderPath } from "./paths";
 import { isFolderNotFound, useFolderListing } from "./queries";
+import "./FolderView.css";
 
 /** The empty-state sentence. */
 export const EMPTY_FOLDER_MESSAGE = "This folder is empty.";
@@ -59,32 +61,30 @@ export function FolderView({ folderId }: FolderViewProps): JSX.Element {
   }
   if (listing.isError) {
     return (
-      <>
-        <h1 ref={headingRef} tabIndex={-1}>
-          {NOT_LOADED_HEADING}
-        </h1>
+      <ScreenSheet heading={NOT_LOADED_HEADING} headingRef={headingRef}>
         <p>
           cheaperdrive could not load this folder. Your connection may have
           dropped, or the service had a problem.
         </p>
-        <Button
-          onPress={() => {
-            void listing.refetch();
-          }}
-        >
-          Try again
-        </Button>
-      </>
+        <ScreenActions>
+          <Button
+            variant="primary"
+            isPending={listing.isFetching}
+            onPress={() => {
+              void listing.refetch();
+            }}
+          >
+            Try again
+          </Button>
+        </ScreenActions>
+      </ScreenSheet>
     );
   }
   if (firstPage === undefined) {
     return (
-      <>
-        <h1 ref={headingRef} tabIndex={-1}>
-          Opening folder
-        </h1>
+      <ScreenSheet heading="Opening folder" headingRef={headingRef}>
         <p role="status">Loading the folder…</p>
-      </>
+      </ScreenSheet>
     );
   }
 
@@ -114,7 +114,36 @@ interface FolderContentsProps {
   headingRef: RefObject<HTMLHeadingElement | null>;
 }
 
-/** The loaded folder: breadcrumbs, heading, toolbar and listing. */
+/**
+ * The listing's rows: folders first, each with its tab tint, then files.
+ * @param folders The sub-folders, in the API's order.
+ * @param files The files, in the API's order.
+ * @returns The rows for {@link FileTable}.
+ */
+function listingRows(
+  folders: readonly FolderEntry[],
+  files: readonly FileEntry[],
+): FileTableRow[] {
+  return [
+    ...folders.map((entry): FileTableRow => ({
+      id: entry.id,
+      kind: "folder",
+      name: entry.name,
+      href: folderPath(entry.id),
+      modifiedAt: entry.updatedAt,
+      tint: tintFor(entry.id),
+    })),
+    ...files.map((entry): FileTableRow => ({
+      id: entry.id,
+      kind: "file",
+      name: entry.name,
+      size: entry.size,
+      modifiedAt: entry.updatedAt,
+    })),
+  ];
+}
+
+/** The loaded folder: tabs, then the sheet with heading, actions and listing. */
 function FolderContents({
   listing,
   folders,
@@ -126,8 +155,13 @@ function FolderContents({
 }: FolderContentsProps): JSX.Element {
   const { uploads } = useAppServices();
   const [dropMessage, setDropMessage] = useState("");
-  const tbodyRef = useRef<HTMLTableSectionElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const folder = listing.folder;
+  const path = listing.breadcrumbs.map((crumb): FolderCrumb => ({
+    id: crumb.id,
+    name: crumb.name,
+    href: folderPath(crumb.id),
+  }));
 
   const upload = (selected: File[]): void => {
     uploads.add(selected, folder.id);
@@ -143,129 +177,114 @@ function FolderContents({
     upload(dropped);
   };
 
-  const onLoadMore = async (): Promise<void> => {
-    const before = tbodyRef.current?.querySelectorAll("tr").length ?? 0;
-    await loadMore();
-    // Keep the place: focus the first new row's link, since the button may
-    // be gone now.
-    const row = tbodyRef.current?.querySelectorAll("tr").item(before);
+  // Load more keeps the place: once the next page's rows are on the page,
+  // focus moves to the first new row's link, since the button may be gone.
+  // `loadMore` settles before React renders the rows, so an effect does it.
+  const focusRowAt = useRef<number | null>(null);
+  const rowCount = folders.length + files.length;
+  useEffect(() => {
+    const index = focusRowAt.current;
+    if (index === null || isLoadingMore) return;
+    focusRowAt.current = null;
+    const row = listRef.current?.querySelectorAll("tbody tr").item(index);
     row?.querySelector("a")?.focus();
+  }, [isLoadingMore, rowCount]);
+
+  const onLoadMore = (): void => {
+    // The table has one row per entry.
+    focusRowAt.current = rowCount;
+    void loadMore();
   };
 
-  const isEmpty = folders.length === 0 && files.length === 0 && !hasMore;
+  const isEmpty = rowCount === 0 && !hasMore;
 
   return (
     <>
-      <nav aria-label="Breadcrumbs">
-        <Breadcrumbs className="breadcrumbs">
-          {listing.breadcrumbs.map((crumb) => (
-            <Breadcrumb key={crumb.id}>
-              <Link href={folderPath(crumb.id)}>{crumb.name}</Link>
-            </Breadcrumb>
-          ))}
-        </Breadcrumbs>
-      </nav>
-      <h1 ref={headingRef} tabIndex={-1}>
-        {folder.name}
-      </h1>
-      <Toolbar aria-label="Folder actions" className="toolbar">
-        <NewFolderDialog parentId={folder.id} />
-        <FileTrigger
-          allowsMultiple
-          onSelect={(list) => {
-            if (list !== null) upload(Array.from(list));
+      <FolderTabs path={path} />
+      <Sheet className="folder-view">
+        <div className="folder-view__head">
+          <h1 ref={headingRef} tabIndex={-1} className="folder-view__title">
+            {folder.name}
+          </h1>
+          <div
+            role="group"
+            aria-label="Folder actions"
+            className="folder-view__toolbar"
+          >
+            <UploadButton onSelect={upload} />
+            <NewFolderDialog parentId={folder.id} />
+          </div>
+        </div>
+        {!isEmpty && (
+          <p className="folder-view__hint">
+            {`Drop files here to upload them to ${folder.name}.`}
+          </p>
+        )}
+        <p role="status" className="folder-view__status">
+          {dropMessage}
+        </p>
+        <DropZone
+          label={`Drop or paste files to upload them to ${folder.name}`}
+          dropHint={`Drop to upload to ${folder.name}`}
+          onDrop={(event) => {
+            void onDrop(event);
           }}
         >
-          <Button>Upload files</Button>
-        </FileTrigger>
-      </Toolbar>
-      <p role="status" className="drop-message">
-        {dropMessage}
-      </p>
-      <DropZone
-        className="drop-zone"
-        aria-label={`Drop or paste files to upload them to ${folder.name}`}
-        onDrop={(event) => {
-          void onDrop(event);
-        }}
-      >
-        {isEmpty ? (
-          <div className="empty-state">
-            <p>{EMPTY_FOLDER_MESSAGE}</p>
-            <p>
+          {isEmpty ? (
+            // Secondary: the green Upload files beside the name stays the
+            // view's one primary action.
+            <EmptyState
+              heading={EMPTY_FOLDER_MESSAGE}
+              action={<UploadButton variant="secondary" onSelect={upload} />}
+            >
               Use Upload files to add files, or New folder to make a folder. You
               can also drop files here.
-            </p>
+            </EmptyState>
+          ) : (
+            <div ref={listRef}>
+              <FileTable
+                caption={`Contents of ${folder.name}`}
+                rows={listingRows(folders, files)}
+                renderActions={(row) =>
+                  row.kind === "file" ? (
+                    <DownloadLink fileId={row.id} name={row.name} />
+                  ) : null
+                }
+              />
+            </div>
+          )}
+        </DropZone>
+        {hasMore && (
+          <div className="folder-view__more">
+            <Button isPending={isLoadingMore} onPress={onLoadMore}>
+              Load more
+            </Button>
           </div>
-        ) : (
-          <table className="listing">
-            {/* The h1 above names the folder; the caption is for screen
-                readers, which announce it as the table's name. */}
-            <caption className="visually-hidden">{`Contents of ${folder.name}`}</caption>
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col" className="numeric">
-                  Size
-                </th>
-                <th scope="col">Modified</th>
-                <th scope="col">
-                  <span className="visually-hidden">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody ref={tbodyRef}>
-              {folders.map((entry) => (
-                <tr key={entry.id}>
-                  <th scope="row">
-                    <Link href={folderPath(entry.id)}>{entry.name}</Link>
-                  </th>
-                  <td className="numeric">Folder</td>
-                  <td>
-                    <DateCell ms={entry.updatedAt} />
-                  </td>
-                  <td />
-                </tr>
-              ))}
-              {files.map((entry) => (
-                <tr key={entry.id}>
-                  <th scope="row">
-                    <span className="file-name">{entry.name}</span>
-                  </th>
-                  <td className="numeric">{formatSize(entry.size)}</td>
-                  <td>
-                    <DateCell ms={entry.updatedAt} />
-                  </td>
-                  <td className="row-actions">
-                    <a href={rawFileUrl(entry.id)} download>
-                      Download
-                      <span className="visually-hidden"> {entry.name}</span>
-                    </a>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         )}
-      </DropZone>
-      {hasMore && (
-        <Button
-          className="load-more"
-          isPending={isLoadingMore}
-          onPress={() => {
-            void onLoadMore();
-          }}
-        >
-          Load more
-        </Button>
-      )}
+      </Sheet>
     </>
   );
 }
 
-/** A `<time>` element for a Unix time in milliseconds. */
-function DateCell({ ms }: { ms: number }): JSX.Element {
+/** Props of {@link DownloadLink}. */
+interface DownloadLinkProps {
+  /** The file to download. */
+  fileId: string;
+  /** Its name, which completes the link's accessible name. */
+  name: string;
+}
+
+/**
+ * A file's Download link, named "Download {name}". Phones show only the
+ * icon; the word "Download" stays in the name.
+ */
+function DownloadLink({ fileId, name }: DownloadLinkProps): JSX.Element {
   return (
-    <time dateTime={new Date(ms).toISOString()}>{formatDateTime(ms)}</time>
+    // `download` also keeps React Aria's router from handling the link.
+    <Link href={rawFileUrl(fileId)} download className="folder-view__download">
+      <Icon icon={Download} />
+      <span className="folder-view__download-text">Download</span>
+      <span className="cd-visually-hidden"> {name}</span>
+    </Link>
   );
 }

@@ -1,0 +1,135 @@
+/*
+ * The folder view (FolderView.tsx): the folder tabs stand on the sheet;
+ * inside it the folder's name and actions, the drop hint and the listing.
+ * The composition follows the component gallery's "Folder view"
+ * (ui/gallery.css). Tokens only (design/tokens.css). Phones first; 600 px
+ * and up below.
+ */
+.folder-view {
+  padding-bottom: var(--space-md);
+}
+
+/* The name, and the actions beside it; on phones the actions go under it. */
+.folder-view__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-lg) var(--space-md) 0;
+}
+
+.folder-view__title {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+/* Phones: the buttons share the row, within reach of a thumb; on the
+   narrowest screens each takes a row of its own. */
+.folder-view__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  width: 100%;
+}
+
+.folder-view__toolbar > * {
+  flex: 1 1 auto;
+}
+
+.folder-view__hint {
+  max-width: 70ch;
+  margin: var(--space-md) var(--space-md) var(--space-sm);
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+/* The drop status takes no room until it has something to say. */
+.folder-view__status {
+  margin: 0;
+}
+
+.folder-view__status:not(:empty) {
+  max-width: 70ch;
+  margin: var(--space-md) var(--space-md) var(--space-sm);
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
+/* Phones: the Download link shows only its icon, on a 44 px target. */
+.folder-view__download {
+  min-width: var(--size-target);
+  min-height: var(--size-target);
+  justify-content: center;
+}
+
+.folder-view__download-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Phones: Load more spans the sheet. */
+.folder-view__more {
+  display: flex;
+  padding: var(--space-md) var(--space-md) 0;
+}
+
+.folder-view__more > * {
+  flex: 1 1 auto;
+}
+
+@media (min-width: 600px) {
+  .folder-view {
+    padding-bottom: var(--space-lg);
+  }
+
+  .folder-view__head {
+    padding: var(--space-xl) var(--space-lg) 0;
+  }
+
+  .folder-view__toolbar {
+    width: auto;
+  }
+
+  .folder-view__toolbar > * {
+    flex: none;
+  }
+
+  .folder-view__hint,
+  .folder-view__status:not(:empty) {
+    margin: var(--space-md) var(--space-lg);
+  }
+
+  .folder-view__download {
+    justify-content: flex-start;
+    padding: 0 var(--space-sm);
+    margin-inline-start: calc(-1 * var(--space-sm));
+  }
+
+  .folder-view__download-text {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .folder-view__more {
+    justify-content: center;
+    padding: var(--space-lg) var(--space-lg) 0;
+  }
+
+  .folder-view__more > * {
+    flex: none;
+  }
+}

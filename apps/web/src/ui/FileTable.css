@@ -32,9 +32,13 @@
 }
 
 /* No tabular figures: Schibsted Grotesk's also widen the full stop and the
-   comma, which reads as "1 . 4 GB". */
-.cd-file-table__date {
-  white-space: nowrap;
+   comma, which reads as "1 . 4 GB". The date stays on one line only where
+   the table has its columns; on phones it wraps, so it never runs under the
+   row's actions at 320 px. */
+@media (min-width: 600px) {
+  .cd-file-table__date {
+    white-space: nowrap;
+  }
 }
 
 .cd-file-table__row:is(:hover, [data-preview-state="hover"]) > * {
