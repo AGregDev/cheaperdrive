@@ -24,7 +24,7 @@
   --color-ground: light-dark(#faf7ef, #101a15);
   --color-sheet: light-dark(#fefdf8, #17231d);
   --color-pocket: light-dark(#eaf1e4, #1e2d26);
-  --color-tab-idle: light-dark(#edeadc, #0b120e);
+  --color-tab-idle: light-dark(#edeadc, #131e18);
   --color-control: light-dark(#fffefb, #22332b);
   --color-row-hover: light-dark(#f3f6ec, #1c2b24);
   /* A drop zone while files are dragged over it. */

@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -76,7 +77,7 @@ export function roleLabel(role: UserRole): string {
   return role === "owner" ? "Owner" : "Member";
 }
 
-/** Splits text into user-perceived characters, so "É" or "👩‍👧" stay whole. */
+/** Splits text into user-perceived characters, so "É" or a family emoji stay whole. */
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 /** The first user-perceived character of `text`, uppercased; "" if empty. */
@@ -199,12 +200,14 @@ interface AccountMenuProps {
 }
 
 /**
- * The round account button with the person's initials, and its menu: the
- * theme (System, Light, Dark), then Sign out. Choosing a theme keeps it in
- * localStorage and shows it on `<html>` at once.
+ * The round account button with the person's initials, and its menu: who is
+ * signed in (name, email, role, as plain text), the theme (System, Light,
+ * Dark), then Sign out. Choosing a theme keeps it in localStorage and shows
+ * it on `<html>` at once.
  */
 function AccountMenu({ me }: AccountMenuProps): JSX.Element {
-  const { displayName, email } = me.user;
+  const { displayName, email, role } = me.user;
+  const emailId = useId();
   const [choice, setChoice] = useState<ThemeChoice>(() =>
     readThemeChoice(browserStorage()),
   );
@@ -215,12 +218,24 @@ function AccountMenu({ me }: AccountMenuProps): JSX.Element {
   };
   return (
     <MenuTrigger>
-      <Button size="small" className="shell-avatar">
+      <Button size="small" className="shell-avatar" aria-describedby={emailId}>
         <span aria-hidden="true">{initials(displayName, email)}</span>
         <span className="cd-visually-hidden">{`Account menu for ${displayName}`}</span>
       </Button>
+      {/* The email completes the button's name, as its description. */}
+      <span id={emailId} className="cd-visually-hidden">
+        {email}
+      </span>
       {/* MenuTrigger names the menu after the button. */}
-      <Menu>
+      <Menu
+        header={
+          <>
+            <p className="shell-account__name">{displayName}</p>
+            <p className="shell-account__email">{email}</p>
+            <p className="shell-account__role">{roleLabel(role)}</p>
+          </>
+        }
+      >
         <MenuSection
           title="Theme"
           aria-label="Theme"
@@ -254,8 +269,9 @@ export interface SiteHeaderProps {
 }
 
 /**
- * The page header: the wordmark, and when signed in who is signed in, their
- * role (the setup guides tell owners to check these) and the account menu.
+ * The page header: the wordmark, and when signed in the name and role (the
+ * setup guides tell owners to check these) beside the account button. The
+ * email is in the account menu.
  */
 export function SiteHeader({ me }: SiteHeaderProps): JSX.Element {
   return (
@@ -264,11 +280,14 @@ export function SiteHeader({ me }: SiteHeaderProps): JSX.Element {
       {me !== undefined && (
         <>
           <div className="shell-identity">
-            <p className="shell-identity__who">{`Signed in as ${me.user.displayName} (${me.user.email})`}</p>
-            <dl className="shell-identity__role">
-              <dt>Role</dt>
-              <dd>{roleLabel(me.user.role)}</dd>
-            </dl>
+            <p className="shell-identity__name">
+              <span className="cd-visually-hidden">Signed in as </span>
+              {me.user.displayName}
+            </p>
+            <p className="shell-identity__role">
+              <span className="cd-visually-hidden">Role: </span>
+              {roleLabel(me.user.role)}
+            </p>
           </div>
           <AccountMenu me={me} />
         </>

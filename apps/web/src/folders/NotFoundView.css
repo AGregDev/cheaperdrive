@@ -1,0 +1,24 @@
+/* Hallmark · scope: app · one part of the cheaperdrive app; its stamp, critique and waivers are in src/styles.css */
+/*
+ * The not-found view (NotFoundView.tsx): a folder with no contents. Its
+ * heading and sentence use the folder view's head and hint (FolderView.css);
+ * this file adds only the way home and the sheet's bottom padding. Tokens
+ * only (design/tokens.css). Phones first; 600 px and up below.
+ */
+.not-found-view {
+  padding-bottom: var(--space-md);
+}
+
+.not-found-view__actions {
+  margin: 0 var(--space-md);
+}
+
+@media (min-width: 600px) {
+  .not-found-view {
+    padding-bottom: var(--space-lg);
+  }
+
+  .not-found-view__actions {
+    margin: 0 var(--space-lg);
+  }
+}

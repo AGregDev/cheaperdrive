@@ -6,7 +6,7 @@ This guide is for everyone in the family. It covers what this version can do: fo
 
 1. Open your family's cheaperdrive address.
 2. Cloudflare Access asks for your email. Enter it, then type the code that Access emails you.
-3. cheaperdrive opens your home folder. Its name is the page heading. The top of the page shows `Signed in as <your name> (<your email>)` and your **Role**. The round button with your initials, top right, opens a menu: **Theme** chooses System, Light or Dark for this device, and **Sign out** signs you out.
+3. cheaperdrive opens your home folder. Its name is the page heading. Top right, your name sits over your role (**Owner** or **Member**), beside a round button with your initials. That button opens a menu: at its top your name, email and role, then **Theme**, which chooses System, Light or Dark for this device, and **Sign out**, which signs you out.
 
 Your home folder is private inside the app: other family members cannot open it. The owner runs the Cloudflare account, the database and the storage bucket, so the owner can read every file outside the app. cheaperdrive is not end-to-end encrypted.
 
@@ -41,7 +41,7 @@ Good to know:
 
 ### When a name is taken
 
-If the folder already has a file or folder with the same name, cheaperdrive asks before doing anything. The dialog **Name already taken** says `"<name>" already exists in this folder.`
+If the folder already has a file or folder with the same name, cheaperdrive asks before doing anything. The dialog **Name already taken** says `“<name>” already exists in this folder.`
 
 - **Keep both** uploads the new file with a number added, such as `photo (2).jpg`. The list then says `Saved as photo (2).jpg`.
 - **Skip** does not upload that file.

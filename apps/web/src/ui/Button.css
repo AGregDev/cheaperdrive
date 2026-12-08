@@ -157,3 +157,13 @@
     transform: rotate(1turn);
   }
 }
+
+/* Reduced motion: the tokens already make every duration 0 ms; say so here
+   too, so the press and the spinner never move. */
+@media (prefers-reduced-motion: reduce) {
+  .cd-button,
+  .cd-button__spinner-icon {
+    transition: none;
+    animation: none;
+  }
+}
