@@ -6,6 +6,7 @@ import type { Plugin } from "vite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bundlerPackageRoot,
+  isStylesheet,
   MissingLicenseError,
   NOTICES_FILE_NAME,
   type PackageNotice,
@@ -104,6 +105,79 @@ describe("packageRootsInBundle", () => {
     expect(() =>
       packageRootsInBundle({ "index.js": chunk("\0mystery") }, () => ""),
     ).toThrow(UnknownVirtualModuleError);
+  });
+
+  it("counts stylesheet modules, which render no JavaScript", () => {
+    const roots = packageRootsInBundle(
+      {
+        "index.js": {
+          type: "chunk",
+          modules: {
+            "/r/node_modules/@fontsource-variable/font/wght.css": {
+              renderedLength: 0,
+            },
+            "/r/node_modules/theme/dist/theme.scss?inline": {
+              renderedLength: 0,
+            },
+            "/r/node_modules/shaken/index.js": { renderedLength: 0 },
+            "/r/src/styles.css": { renderedLength: 0 },
+          },
+        },
+      },
+      () => "unused",
+    );
+    expect([...roots].sort()).toEqual([
+      "/r/node_modules/@fontsource-variable/font",
+      "/r/node_modules/theme",
+    ]);
+  });
+
+  it("counts assets from a package by their source paths, relative to the root", () => {
+    const root = path.resolve(tmpdir(), "repo", "apps", "web");
+    const store = path
+      .resolve(
+        root,
+        "../../node_modules/.pnpm/@fontsource-variable+font@5/node_modules/@fontsource-variable/font",
+      )
+      .replaceAll("\\", "/");
+    const roots = packageRootsInBundle(
+      {
+        // Vite gives source paths relative to its root...
+        "assets/font-latin-abc.woff2": {
+          type: "asset",
+          originalFileNames: [
+            "../../node_modules/.pnpm/@fontsource-variable+font@5/node_modules/@fontsource-variable/font/files/latin.woff2",
+          ],
+        },
+        // ...and the same package seen through its stylesheet is one entry.
+        "index.js": chunk(`${store}/wght.css`),
+        // The app's own files and generated assets name no package.
+        "assets/logo.svg": {
+          type: "asset",
+          originalFileNames: ["src/logo.svg"],
+        },
+        "assets/index.css": {
+          type: "asset",
+          originalFileNames: ["index.html"],
+        },
+        "THIRD-PARTY-NOTICES.txt": { type: "asset", originalFileNames: [] },
+      },
+      () => "unused",
+      root,
+    );
+    expect([...roots]).toEqual([store]);
+  });
+});
+
+describe("isStylesheet", () => {
+  it("knows stylesheet extensions, query strings ignored", () => {
+    expect(isStylesheet("/r/node_modules/a/index.css")).toBe(true);
+    expect(isStylesheet("/r/node_modules/a/index.SCSS")).toBe(true);
+    expect(isStylesheet("/r/src/styles.css?inline")).toBe(true);
+    expect(isStylesheet("/r/node_modules/a/index.js")).toBe(false);
+    expect(isStylesheet("/r/node_modules/a/css.js")).toBe(false);
+    expect(isStylesheet("/r/node_modules/a/process")).toBe(false);
+    expect(isStylesheet("/r/node_modules/a/xcss")).toBe(false);
   });
 });
 
@@ -290,6 +364,35 @@ describe("thirdPartyNotices", () => {
     expect(source).toContain("@cheaperdrive/lookalike 1.0.0");
     expect(source).toContain("lookalike license");
     expect(source).not.toContain("packages/api");
+  });
+
+  it("lists a package whose stylesheet and font files are bundled, from the Vite root", () => {
+    const header = path.join(dir, "header.txt");
+    writeFileSync(header, "WASM crates");
+    const font = installed(
+      "@fontsource-variable/font",
+      "SIL OPEN FONT LICENSE Version 1.1",
+    );
+    const { main } = thirdPartyNotices({ headerFile: header });
+    const configResolved = main.configResolved;
+    if (typeof configResolved !== "function") {
+      throw new Error("no configResolved");
+    }
+    const appRoot = path.join(dir, "apps", "web");
+    Reflect.apply(configResolved, {}, [{ root: appRoot }]);
+    const context = generate(main, {
+      "i.js": chunk(`${dir.replaceAll("\\", "/")}/apps/web/src/main.tsx`),
+      "assets/latin-abc.woff2": {
+        type: "asset",
+        originalFileNames: [
+          path.relative(appRoot, path.join(font, "files", "latin.woff2")),
+        ],
+      },
+    });
+    const emitted: unknown = context.emitFile.mock.calls[0]?.[0];
+    const source = String(Reflect.get(Object(emitted), "source"));
+    expect(source).toContain("@fontsource-variable/font 1.0.0");
+    expect(source).toContain("SIL OPEN FONT LICENSE Version 1.1");
   });
 
   it("fails the build when a bundled package has no license text", () => {
