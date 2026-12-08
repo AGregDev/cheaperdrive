@@ -33,3 +33,9 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Design tool working files (decision mockups, captures, rotation logs)
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/config.local.json
+.hallmark/
