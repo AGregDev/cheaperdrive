@@ -175,7 +175,7 @@ test.describe("signed in through the local dev identity", () => {
     const me = {
       user: {
         id: "01938a6e-7a00-7000-8000-000000000001",
-        email: "maximiliana.wolfeschlegelsteinhausen@family-example.com",
+        email: "maximiliana.wolfeschlegelsteinhausen@example.com",
         displayName: "Maximiliana Wolfeschlegelsteinhausen",
         role: "member",
       },

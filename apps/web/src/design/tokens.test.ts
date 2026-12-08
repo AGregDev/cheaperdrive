@@ -57,7 +57,7 @@ const PAIRS: readonly (readonly [string, readonly string[], number])[] = [
     ],
     TEXT,
   ],
-  ["ink-2", ["sheet", "tab-idle"], TEXT],
+  ["ink-2", ["sheet", "tab-idle", "pocket", "row-hover", "control"], TEXT],
   [
     "muted",
     ["ground", "sheet", "pocket", "control", "row-hover", "drop"],
@@ -65,11 +65,19 @@ const PAIRS: readonly (readonly [string, readonly string[], number])[] = [
   ],
   ["accent-ink", ["accent", "accent-deep"], TEXT],
   ["link", ["sheet", "pocket", "row-hover", "drop"], TEXT],
-  ["danger", ["sheet", "pocket", "control"], TEXT],
+  ["danger", ["sheet", "pocket", "control", "row-hover"], TEXT],
   ["danger-ink", ["danger"], TEXT],
-  ["edge", ["ground", "sheet", "pocket", "control", "drop"], NON_TEXT],
-  ["focus", ["ground", "sheet", "pocket", "drop"], NON_TEXT],
-  ["accent", ["sheet", "pocket", "drop"], NON_TEXT],
+  [
+    "edge",
+    ["ground", "sheet", "pocket", "control", "drop", "row-hover", "tab-idle"],
+    NON_TEXT,
+  ],
+  [
+    "focus",
+    ["ground", "sheet", "pocket", "drop", "row-hover", "tab-idle"],
+    NON_TEXT,
+  ],
+  ["accent", ["ground", "sheet", "pocket", "drop"], NON_TEXT],
 ];
 
 const THEMES: readonly (keyof ThemedColour)[] = ["light", "dark"];
