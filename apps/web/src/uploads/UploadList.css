@@ -114,6 +114,15 @@
   }
 }
 
+/* Short phone-width screens: the pocket is in the page flow (Sheet.css), so
+   the page scrolls and the list needs no box of its own. */
+@media (width < 600px) and (height < 480px) {
+  .upload-queue-scroll {
+    max-height: none;
+    overflow-y: visible;
+  }
+}
+
 @media (min-width: 600px) {
   /* The app mounts the pocket after the page's sheet (router.tsx), not
      inside it as the gallery does. On its own it draws the sheet's rim. */

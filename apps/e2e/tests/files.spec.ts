@@ -35,7 +35,10 @@ let cspViolations: string[] = [];
 test.beforeEach(async ({ page }) => {
   cspViolations = await watchCspViolations(page);
 });
-test.afterEach(() => {
+test.afterEach(async ({ page }) => {
+  // The hash worker's script may still be in flight through the watcher's
+  // route (csp.ts) as the test ends; stop the route without waiting for it.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
   expect(cspViolations).toEqual([]);
 });
 
@@ -644,6 +647,51 @@ test("at 390 px the Uploads pocket passes axe in light and dark while files uplo
   await expect(uploadRow(page, "slow.bin")).toContainText("Done", {
     timeout: 60_000,
   });
+});
+
+test("at 320x256 (a phone at 400% zoom) the Uploads pocket is not sticky and covers nothing", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 320, height: 256 });
+  const name = `Short ${String(Date.now())}`;
+  await openNewFolder(page, name);
+  const names = ["1.txt", "2.txt", "3.txt", "4.txt", "5.txt", "6.txt"];
+  await uploadFiles(
+    page,
+    names.map((fileName) => ({
+      name: fileName,
+      mimeType: "text/plain",
+      buffer: Buffer.from(fileName),
+    })),
+  );
+  for (const fileName of names) {
+    await expect(uploadRow(page, fileName)).toContainText("Done");
+  }
+  const pocket = page.getByRole("region", { name: "Uploads" });
+  // In the page flow, and its list has no box (nor tab stop) of its own.
+  await expect(pocket).toHaveCSS("position", "static");
+  await expect(page.getByRole("region", { name: "Upload list" })).toHaveCount(
+    0,
+  );
+  expect(await sidewaysOverflow(page)).toBe(0);
+
+  // The page scrolls to the folder heading and the first file row, and the
+  // pocket is not over either of them.
+  const heading = page.getByRole("heading", { level: 1, name });
+  const firstRow = page.getByRole("row").filter({ hasText: "1.txt" });
+  for (const target of [heading, firstRow]) {
+    await target.scrollIntoViewIfNeeded();
+    await expect(target).toBeInViewport();
+    const box = await target.boundingBox();
+    const pocketBox = await pocket.boundingBox();
+    expect(box).not.toBeNull();
+    expect(pocketBox).not.toBeNull();
+    const bottom = (box?.y ?? 0) + (box?.height ?? 0);
+    const top = pocketBox?.y ?? 0;
+    // Either above the pocket, or the pocket is out of the viewport below.
+    expect(bottom <= top || top >= 256).toBe(true);
+  }
 });
 
 test("New folder by keyboard only: Tab, Enter, type, Enter; Escape gives focus back", async ({
