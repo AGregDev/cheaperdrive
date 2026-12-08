@@ -1,0 +1,735 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T20:15:29.767Z",
+  "title": "Design System: cheaperdrive",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Paper Ground",
+        "canonical": "#faf7ef",
+        "dark": "#101a15",
+        "tonalRamp": [
+          "#0d0b06",
+          "#24211c",
+          "#3d3a34",
+          "#58554e",
+          "#838079",
+          "#b1aea6",
+          "#d0cec6",
+          "#f1eee6"
+        ]
+      },
+      "sheet": {
+        "role": "neutral",
+        "displayName": "Folder Sheet",
+        "canonical": "#fefdf8",
+        "dark": "#17231d",
+        "tonalRamp": [
+          "#0c0b08",
+          "#22221e",
+          "#3b3b37",
+          "#565551",
+          "#81807c",
+          "#afaea9",
+          "#cfcec9",
+          "#efeeea"
+        ]
+      },
+      "pocket": {
+        "role": "neutral",
+        "displayName": "Uploads Pocket",
+        "canonical": "#eaf1e4",
+        "dark": "#1e2d26",
+        "tonalRamp": [
+          "#090d05",
+          "#1f241a",
+          "#373d32",
+          "#52584d",
+          "#7c8377",
+          "#aab1a4",
+          "#cad0c4",
+          "#eaf1e4"
+        ]
+      },
+      "tab-idle": {
+        "role": "neutral",
+        "displayName": "Idle Tab",
+        "canonical": "#edeadc",
+        "dark": "#131e18",
+        "tonalRamp": [
+          "#0d0b04",
+          "#242217",
+          "#3d3b30",
+          "#58554a",
+          "#838074",
+          "#b1aea1",
+          "#d1cec0",
+          "#f2efe1"
+        ]
+      },
+      "control": {
+        "role": "neutral",
+        "displayName": "Control White",
+        "canonical": "#fffefb",
+        "dark": "#22332b",
+        "tonalRamp": [
+          "#0c0b09",
+          "#22221f",
+          "#3b3a38",
+          "#565553",
+          "#81807d",
+          "#afaeab",
+          "#cfcecb",
+          "#efeeeb"
+        ]
+      },
+      "row-hover": {
+        "role": "neutral",
+        "displayName": "Row Hover",
+        "canonical": "#f3f6ec",
+        "dark": "#1c2b24",
+        "tonalRamp": [
+          "#0a0c06",
+          "#21231b",
+          "#393c34",
+          "#54564e",
+          "#7f8279",
+          "#adafa6",
+          "#cccfc5",
+          "#edf0e6"
+        ]
+      },
+      "drop": {
+        "role": "neutral",
+        "displayName": "Drop Green",
+        "canonical": "#e4f4e7",
+        "dark": "#1a3328",
+        "tonalRamp": [
+          "#040e06",
+          "#19251c",
+          "#323e34",
+          "#4c594f",
+          "#768579",
+          "#a3b3a6",
+          "#c3d3c6",
+          "#e3f3e6"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Green-Black Ink",
+        "canonical": "#12261c",
+        "dark": "#e8f0ea",
+        "tonalRamp": [
+          "#000f07",
+          "#12271c",
+          "#2b4035",
+          "#465b4f",
+          "#70877a",
+          "#9db5a7",
+          "#bcd5c7",
+          "#dcf6e7"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Ink 2",
+        "canonical": "#2c3c35",
+        "dark": "#c4d1c9",
+        "tonalRamp": [
+          "#020e09",
+          "#16251f",
+          "#2f3f38",
+          "#495a52",
+          "#73857d",
+          "#a0b3aa",
+          "#c0d3ca",
+          "#e0f4eb"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#4e6057",
+        "dark": "#9db0a5",
+        "tonalRamp": [
+          "#020f08",
+          "#15261e",
+          "#2e3f37",
+          "#485a51",
+          "#73857c",
+          "#a0b3a9",
+          "#bfd3c9",
+          "#dff4ea"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#d5dacb",
+        "dark": "#2a3c33",
+        "tonalRamp": [
+          "#0a0d04",
+          "#202318",
+          "#393c30",
+          "#53574b",
+          "#7e8275",
+          "#abb0a2",
+          "#cbd0c1",
+          "#ecf1e2"
+        ]
+      },
+      "rim": {
+        "role": "neutral",
+        "displayName": "Rim",
+        "canonical": "#bebfad",
+        "dark": "#36493f",
+        "tonalRamp": [
+          "#0c0c02",
+          "#222315",
+          "#3b3c2d",
+          "#565747",
+          "#818271",
+          "#afb09e",
+          "#cecfbd",
+          "#eff0dd"
+        ]
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "Edge",
+        "canonical": "#6e8071",
+        "dark": "#6d8578",
+        "tonalRamp": [
+          "#030f05",
+          "#17261a",
+          "#2f3f32",
+          "#495a4c",
+          "#748677",
+          "#a1b4a4",
+          "#c0d4c3",
+          "#e1f5e4"
+        ]
+      },
+      "edge-foot": {
+        "role": "neutral",
+        "displayName": "Edge Foot",
+        "canonical": "#a1b09e",
+        "dark": "#0b120e",
+        "tonalRamp": [
+          "#050e03",
+          "#1a2517",
+          "#323f30",
+          "#4c5a4a",
+          "#778574",
+          "#a4b3a1",
+          "#c4d3c0",
+          "#e4f4e1"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Pharmacy Green",
+        "canonical": "#0f7a4a",
+        "dark": "#3fbf84",
+        "tonalRamp": [
+          "#001600",
+          "#003005",
+          "#004b1f",
+          "#006839",
+          "#369563",
+          "#68c490",
+          "#89e5af",
+          "#aaffcf"
+        ]
+      },
+      "accent-deep": {
+        "role": "primary",
+        "displayName": "Deep Pharmacy Green",
+        "canonical": "#0a5c37",
+        "dark": "#2c9b6a",
+        "tonalRamp": [
+          "#001500",
+          "#002e0c",
+          "#004825",
+          "#18653f",
+          "#4a9169",
+          "#79c096",
+          "#98e1b5",
+          "#b9ffd5"
+        ]
+      },
+      "accent-ink": {
+        "role": "primary",
+        "displayName": "Accent Ink",
+        "canonical": "#f8fdfa",
+        "dark": "#06150d",
+        "tonalRamp": [
+          "#090c0a",
+          "#1f2320",
+          "#383c39",
+          "#525654",
+          "#7d817f",
+          "#abafac",
+          "#cacfcc",
+          "#ebf0ed"
+        ]
+      },
+      "accent-soft": {
+        "role": "primary",
+        "displayName": "Mint Wash",
+        "canonical": "#b6edce",
+        "dark": "#24523d",
+        "tonalRamp": [
+          "#001302",
+          "#002b15",
+          "#0e452d",
+          "#2e6148",
+          "#5a8d72",
+          "#87bc9f",
+          "#a6ddbe",
+          "#c6fede"
+        ]
+      },
+      "link": {
+        "role": "primary",
+        "displayName": "Link Green",
+        "canonical": "#0a6a40",
+        "dark": "#63d6a0",
+        "tonalRamp": [
+          "#001500",
+          "#002f09",
+          "#004a22",
+          "#01663d",
+          "#419366",
+          "#71c293",
+          "#91e3b2",
+          "#b1ffd2"
+        ]
+      },
+      "focus": {
+        "role": "primary",
+        "displayName": "Focus Green",
+        "canonical": "#0a5c37",
+        "dark": "#63d6a0",
+        "tonalRamp": [
+          "#001500",
+          "#002e0c",
+          "#004825",
+          "#18653f",
+          "#4a9169",
+          "#79c096",
+          "#98e1b5",
+          "#b9ffd5"
+        ]
+      },
+      "danger": {
+        "role": "secondary",
+        "displayName": "Danger Red",
+        "canonical": "#a91518",
+        "dark": "#ff9488",
+        "tonalRamp": [
+          "#310000",
+          "#550000",
+          "#7b0000",
+          "#a20610",
+          "#d74840",
+          "#ff7e72",
+          "#ffa497",
+          "#ffcabd"
+        ]
+      },
+      "danger-ink": {
+        "role": "secondary",
+        "displayName": "Danger Ink",
+        "canonical": "#fffaf8",
+        "dark": "#2b0705",
+        "tonalRamp": [
+          "#0d0a09",
+          "#24211f",
+          "#3d3a38",
+          "#585453",
+          "#837f7d",
+          "#b1adab",
+          "#d1cccb",
+          "#f2edeb"
+        ]
+      },
+      "selection": {
+        "role": "primary",
+        "displayName": "Selection Green",
+        "canonical": "#a9e8c6",
+        "dark": "#2d6b4f",
+        "tonalRamp": [
+          "#001402",
+          "#002c14",
+          "#00472c",
+          "#256346",
+          "#538f70",
+          "#80be9d",
+          "#a0debd",
+          "#c0ffdd"
+        ]
+      },
+      "tint-rose": {
+        "role": "tertiary",
+        "displayName": "Tab tint rose",
+        "canonical": "#f4a1a0",
+        "dark": "#a05f60",
+        "tonalRamp": [
+          "#280000",
+          "#46010c",
+          "#641f24",
+          "#843c3e",
+          "#b46767",
+          "#e69494",
+          "#ffb4b3",
+          "#ffd4d3"
+        ]
+      },
+      "tint-apricot": {
+        "role": "tertiary",
+        "displayName": "Tab tint apricot",
+        "canonical": "#f3b680",
+        "dark": "#9e6f43",
+        "tonalRamp": [
+          "#240000",
+          "#400f00",
+          "#5d2b00",
+          "#7b4708",
+          "#aa723d",
+          "#dba06a",
+          "#fdbf89",
+          "#ffe0a9"
+        ]
+      },
+      "tint-butter": {
+        "role": "tertiary",
+        "displayName": "Tab tint butter",
+        "canonical": "#e9d98a",
+        "dark": "#918445",
+        "tonalRamp": [
+          "#170700",
+          "#2f1f00",
+          "#493900",
+          "#645500",
+          "#908131",
+          "#bfaf61",
+          "#dfcf80",
+          "#fff0a0"
+        ]
+      },
+      "tint-mint": {
+        "role": "tertiary",
+        "displayName": "Tab tint mint",
+        "canonical": "#88d8ae",
+        "dark": "#468766",
+        "tonalRamp": [
+          "#001500",
+          "#002e0f",
+          "#004928",
+          "#066642",
+          "#42926c",
+          "#72c299",
+          "#92e2b8",
+          "#b2ffd8"
+        ]
+      },
+      "tint-sky": {
+        "role": "tertiary",
+        "displayName": "Tab tint sky",
+        "canonical": "#87cce8",
+        "dark": "#3e7e96",
+        "tonalRamp": [
+          "#000e24",
+          "#00283e",
+          "#00425a",
+          "#115e77",
+          "#468aa4",
+          "#74b9d4",
+          "#94d9f6",
+          "#b4fbff"
+        ]
+      },
+      "tint-lilac": {
+        "role": "tertiary",
+        "displayName": "Tab tint lilac",
+        "canonical": "#beb1e9",
+        "dark": "#75689c",
+        "tonalRamp": [
+          "#100128",
+          "#251743",
+          "#3e315f",
+          "#594c7d",
+          "#8477ab",
+          "#b1a4dc",
+          "#d1c4fd",
+          "#f2e5ff"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The open folder's name (h1) and screen titles from 600 px."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "A screen's title on phones."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Dialog titles and the empty-state heading."
+      },
+      "title-sm": {
+        "displayName": "Title small",
+        "purpose": "The Uploads heading and the wordmark."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Reading text, file names (500), table cells."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, tab names, table headers, field labels."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "The role line under the person's name."
+      }
+    },
+    "shadows": [
+      {
+        "name": "control",
+        "value": "inset 0 1px 0 var(--color-glint), 0 0 0 1px var(--color-edge), 0 2px 0 var(--color-edge-foot)",
+        "purpose": "Moulded buttons and checkbox boxes: glint, edge, 2 px foot."
+      },
+      {
+        "name": "control-primary",
+        "value": "inset 0 1px 0 var(--color-glint), 0 0 0 1px var(--color-accent-deep), 0 2px 0 var(--color-accent-deep)",
+        "purpose": "Primary button and selected checkbox."
+      },
+      {
+        "name": "control-pressed",
+        "value": "inset 0 1px 0 var(--color-glint), 0 0 0 1px var(--color-edge)",
+        "purpose": "Pressed: the foot is gone and the control sits 2 px lower."
+      },
+      {
+        "name": "sheet",
+        "value": "0 2px 4px var(--color-shade)",
+        "purpose": "Sheet, dialog, menu, toast, drop hint."
+      },
+      {
+        "name": "pocket-phone",
+        "value": "inset 0 1px 0 var(--color-glint), 0 -2px 4px var(--color-shade)",
+        "purpose": "The bottom-sheet pocket on phones."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Entries, the press and tab lift."
+      },
+      {
+        "name": "ease-in-out",
+        "value": "cubic-bezier(0.65, 0, 0.35, 1)",
+        "purpose": "Exits and the indeterminate progress slide."
+      },
+      {
+        "name": "dur-micro",
+        "value": "120ms",
+        "purpose": "Press, hover lift, menu and hint entry."
+      },
+      {
+        "name": "dur-short",
+        "value": "220ms",
+        "purpose": "Dialog and toast entry."
+      },
+      {
+        "name": "dur-long",
+        "value": "420ms",
+        "purpose": "Spinner and progress (multiples)."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone-max",
+        "value": "599.98px"
+      },
+      {
+        "name": "wide",
+        "value": "600px"
+      }
+    ],
+    "spacing": {
+      "3xs": "2px",
+      "2xs": "4px",
+      "xs": "8px",
+      "sm": "12px",
+      "md": "16px",
+      "lg": "24px",
+      "xl": "40px",
+      "2xl": "64px"
+    },
+    "sizes": {
+      "icon-sm": "16px",
+      "icon-md": "20px",
+      "icon-lg": "24px",
+      "target": "44px",
+      "row": "48px",
+      "box": "24px",
+      "tab-cap": "6px"
+    },
+    "layers": {
+      "raised": 10,
+      "dropdown": 100,
+      "sticky": 200,
+      "modal": 400,
+      "toast": 500
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one filled action on a screen, moulded with a deep-green foot; sinks 2 px on press.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Upload files</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 24px;border:0;border-radius:10px;font:500 1rem/1.2 \"Schibsted Grotesk Variable\",system-ui,sans-serif;cursor:pointer;transition:transform 120ms cubic-bezier(0.16,1,0.3,1);}.ds-btn:active{transform:translateY(2px);}.ds-btn:focus-visible{outline:2px solid var(--color-focus, #0a5c37);outline-offset:2px;}.ds-btn-primary{background:#0f7a4a;color:#f8fdfa;box-shadow:inset 0 1px 0 #ffffffd9,0 0 0 1px #0a5c37,0 2px 0 #0a5c37;}.ds-btn-primary:hover{background:#0a5c37;}.ds-btn-primary:active{box-shadow:inset 0 1px 0 #ffffffd9,0 0 0 1px #0a5c37;}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "The default control: white, edged, with a 2 px foot.",
+      "html": "<button class=\"ds-btn ds-btn-secondary\">New folder</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 24px;border:0;border-radius:10px;font:500 1rem/1.2 \"Schibsted Grotesk Variable\",system-ui,sans-serif;cursor:pointer;transition:transform 120ms cubic-bezier(0.16,1,0.3,1);}.ds-btn:active{transform:translateY(2px);}.ds-btn:focus-visible{outline:2px solid var(--color-focus, #0a5c37);outline-offset:2px;}.ds-btn-secondary{background:#fffefb;color:#12261c;box-shadow:inset 0 1px 0 #ffffffd9,0 0 0 1px #6e8071,0 2px 0 #a1b09e;}.ds-btn-secondary:hover{background:#f3f6ec;}.ds-btn-secondary:active{box-shadow:inset 0 1px 0 #ffffffd9,0 0 0 1px #6e8071;}"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "A red outline that fills red under the pointer or focus. For deletes.",
+      "html": "<button class=\"ds-btn ds-btn-danger\">Delete</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 24px;border:0;border-radius:10px;font:500 1rem/1.2 \"Schibsted Grotesk Variable\",system-ui,sans-serif;cursor:pointer;transition:transform 120ms cubic-bezier(0.16,1,0.3,1);}.ds-btn:active{transform:translateY(2px);}.ds-btn:focus-visible{outline:2px solid var(--color-focus, #0a5c37);outline-offset:2px;}.ds-btn-danger{background:#fffefb;color:#a91518;box-shadow:inset 0 0 0 1px #a91518,0 2px 0 #a1b09e;}.ds-btn-danger:hover,.ds-btn-danger:focus-visible{background:#a91518;color:#fffaf8;}.ds-btn-danger:active{box-shadow:inset 0 0 0 1px #a91518;}"
+    },
+    {
+      "name": "Folder Tabs",
+      "kind": "nav",
+      "refersTo": "folder-tab-current",
+      "description": "Breadcrumbs as file tabs on the sheet's top edge; the current tab is joined to the sheet and carries its tint as a 6 px cap.",
+      "html": "<nav class=\"ds-tabs\" aria-label=\"Breadcrumbs\"><a class=\"ds-tab ds-tab-back\" href=\"#\"><span>Home</span></a><span class=\"ds-tab ds-tab-current\"><span>Holiday</span></span></nav><div class=\"ds-tabs-sheet\"></div>",
+      "css": ".ds-tabs{display:flex;align-items:flex-end;margin:0 0 -1px 24px;position:relative;z-index:10;font:500 1rem \"Schibsted Grotesk Variable\",system-ui,sans-serif;}.ds-tab{position:relative;display:flex;align-items:center;box-sizing:border-box;border:1px solid #bebfad;border-bottom:0;border-radius:10px 10px 0 0;text-decoration:none;white-space:nowrap;}.ds-tab::before{content:\"\";position:absolute;inset:-1px -1px auto;border-radius:10px 10px 0 0;}.ds-tab-back{min-height:44px;padding:0 24px 0 16px;background:#edeadc;color:#2c3c35;box-shadow:inset 0 -3px 3px -3px #1f332a1f;}.ds-tab-back::before{height:3px;background:#f4a1a0;}.ds-tab-back:hover{transform:translateY(-2px);}.ds-tab-back:focus-visible{outline:2px solid #0a5c37;outline-offset:2px;}.ds-tab-current{min-height:48px;margin-inline-start:-8px;padding:6px 24px 1px;background:#fefdf8;color:#12261c;font-weight:700;z-index:1;}.ds-tab-current::before{height:6px;background:#87cce8;box-shadow:inset 0 1px 0 #ffffffd9;}.ds-tabs-sheet{height:24px;border:1px solid #bebfad;border-radius:14px;background:#fefdf8;box-shadow:0 2px 4px #1f332a1f;}"
+    },
+    {
+      "name": "Folder Row",
+      "kind": "custom",
+      "description": "A file-table row: icon and name, size, date; a folder row carries a 12 by 32 px tab of its tint on the left edge. Hover tint only where hover exists.",
+      "html": "<div class=\"ds-row\"><span class=\"ds-row-tint\"></span><span class=\"ds-row-name\">Beach photos</span><span class=\"ds-row-meta\">Folder</span><span class=\"ds-row-meta\">Dec 9, 2026</span></div>",
+      "css": ".ds-row{position:relative;display:grid;grid-template-columns:1fr 7rem 9rem;align-items:center;column-gap:16px;height:64px;padding:0 16px 0 56px;border-top:1px solid #d5dacb;background:#fefdf8;color:#12261c;font:1rem/1.5 \"Schibsted Grotesk Variable\",system-ui,sans-serif;}.ds-row-name{font-weight:500;}.ds-row-meta{color:#4e6057;}.ds-row-tint{position:absolute;inset-inline-start:0;top:50%;width:12px;height:32px;transform:translateY(-50%);border-radius:0 4px 4px 0;background:#e9d98a;box-shadow:inset 0 1px 0 #ffffffd9,inset -2px 0 2px -1px #1f332a1f;}@media (hover:hover){.ds-row:hover{background:#f3f6ec;}}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "text-field",
+      "description": "A 44 px field with a 1 px edge and a green caret; focus is a 2 px ring; errors get a red edge, an icon and a message.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Folder name</span><input class=\"ds-field-input\" value=\"Holiday\"></label>",
+      "css": ".ds-field{display:grid;gap:4px;font:1rem/1.5 \"Schibsted Grotesk Variable\",system-ui,sans-serif;color:#12261c;}.ds-field-label{font-weight:500;}.ds-field-input{box-sizing:border-box;width:100%;min-height:44px;padding:0 12px;border:1px solid #6e8071;border-radius:10px;background:#fffefb;color:#12261c;font:inherit;caret-color:#0f7a4a;}.ds-field-input:hover{border-color:#2c3c35;}.ds-field-input:focus-visible{outline:2px solid #0a5c37;outline-offset:2px;}"
+    },
+    {
+      "name": "Checkbox",
+      "kind": "custom",
+      "refersTo": "checkbox-selected",
+      "description": "A 24 px moulded box; selected takes the green primary shape.",
+      "html": "<span class=\"ds-check\"><span class=\"ds-box\">&#10003;</span>Keep both</span>",
+      "css": ".ds-check{display:inline-flex;align-items:center;gap:12px;min-height:44px;color:#12261c;font:1rem \"Schibsted Grotesk Variable\",system-ui,sans-serif;}.ds-box{display:grid;place-items:center;width:24px;height:24px;border-radius:4px;background:#0f7a4a;color:#f8fdfa;font-size:14px;box-shadow:inset 0 1px 0 #ffffffd9,0 0 0 1px #0a5c37,0 2px 0 #0a5c37;}"
+    },
+    {
+      "name": "Uploads Pocket",
+      "kind": "card",
+      "refersTo": "pocket",
+      "description": "The Uploads panel at the sheet's foot: green-tinted surface, status in words, pocket-coloured progress track with a green fill.",
+      "html": "<div class=\"ds-pocket\"><h2 class=\"ds-pocket-title\">Uploads</h2><div class=\"ds-up\"><span class=\"ds-up-name\">itinerary-final-v2.pdf</span><span class=\"ds-up-status\">Uploading</span><span class=\"ds-track\"><span class=\"ds-fill\"></span></span></div></div>",
+      "css": ".ds-pocket{padding:24px 24px 40px;background:#eaf1e4;color:#12261c;border:1px solid #bebfad;border-radius:14px;box-shadow:inset 0 1px 0 #ffffffd9,0 2px 4px #1f332a1f;font:1rem/1.5 \"Schibsted Grotesk Variable\",system-ui,sans-serif;}.ds-pocket-title{margin:0 0 12px;font-size:1.2rem;font-weight:700;line-height:1.2;letter-spacing:-0.01em;}.ds-up{display:grid;grid-template-columns:1fr auto;gap:8px 16px;padding:12px 0;border-top:1px solid #d5dacb;}.ds-up-name{font-weight:500;}.ds-up-status{color:#2c3c35;}.ds-track{grid-column:1/-1;display:block;height:8px;overflow:hidden;background:#eaf1e4;border:1px solid #6e8071;border-radius:999px;}.ds-fill{display:block;width:45%;height:100%;background:#0f7a4a;border-radius:999px;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Expanding File",
+    "overview": "The signed-in app is a household expanding file. Each folder is a pocket with its own tab. The breadcrumbs are tabs standing on the top edge of a lighter sheet, and the current folder's tab is joined to that sheet. A family member sees which folder they are in and how they got there before reading anything.\n\nThe ground is a warm, flat paper. Ink is green-black. One pharmacy green carries the primary action, focus and selection, and nothing else. Controls are moulded: a soft inner glint, a 2 px foot, and they sink 2 px on press. Everything is flat colour; there are no gradients, grain or glows. The system has light and dark themes with the same roles, switched through `light-dark()`.\n\nThe system refuses the category default of a white page, a blue accent and a left sidebar of destinations. Uploads is not a destination: it is a pocket at the sheet's foot (a bottom sheet with a handle on phones).",
+    "keyCharacteristics": [
+      "Warm paper ground, lighter sheet, greener pocket: three surfaces, no more.",
+      "One green for action, focus and selection.",
+      "Six pale tab tints on tabs only, never as a signal.",
+      "Moulded controls with a 2 px foot that sinks on press.",
+      "One family, Schibsted Grotesk, no tabular figures.",
+      "Phones first; the table and the pocket's place change at 600 px."
+    ],
+    "rules": [
+      {
+        "name": "The One Green Rule",
+        "body": "Pharmacy green is the only chromatic signal: the primary action, focus, selection and progress. Nothing else on a screen is green-filled.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tab Tint Rule",
+        "body": "The six tints appear on tabs only and never mean anything (not status, not type, not warning). A folder keeps its tint everywhere.",
+        "section": "colors"
+      },
+      {
+        "name": "The Flat Ground Rule",
+        "body": "Grounds are flat colour. No gradients, grain or window light.",
+        "section": "colors"
+      },
+      {
+        "name": "The No Tabular Figures Rule",
+        "body": "Never set `tabular-nums`. Schibsted Grotesk's tabular figures widen the full stop and the comma (\"1 . 4 GB\").",
+        "section": "typography"
+      },
+      {
+        "name": "The No Full Stop Rule",
+        "body": "Headings carry no full stop.",
+        "section": "typography"
+      },
+      {
+        "name": "The Folder First Rule",
+        "body": "Folders list before files, each folder row carrying its tinted tab on the row's left edge (12 by 32 px).",
+        "section": "layout"
+      },
+      {
+        "name": "The Thumb Reach Rule",
+        "body": "On phones the primary actions go full width and sit under the folder name.",
+        "section": "layout"
+      },
+      {
+        "name": "The Sink On Press Rule",
+        "body": "Moulded controls move 2 px down and lose their foot when pressed; disabled controls are flat, with no foot, and do not move.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Hover Only Where Hover Exists Rule",
+        "body": "A row's hover tint applies only under `@media (hover: hover)`, because on touch screens `:hover` sticks to the last row tapped.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep the one primary button per screen in Pharmacy Green (#0f7a4a).",
+      "**Do** use only the tokens in `design/tokens.css`; every colour is a `light-dark()` pair.",
+      "**Do** show the folder path as tabs on the sheet's top edge, current tab joined to the sheet.",
+      "**Do** write status in plain words and keep an icon only as a second cue.",
+      "**Do** keep targets at 44 px or more and rows at 48 px.",
+      "**Do** use a 2 px focus ring in the focus green with a 2 px offset.",
+      "**Do** keep the Uploads status column in line with the table's Size column.",
+      "**Do** set every size by class or token. The strict CSP allows no inline `style` attributes."
+    ],
+    "donts": [
+      "**Don't** use a white page, a blue accent or a left sidebar of destinations.",
+      "**Don't** use a tab tint as a signal (status, type, severity).",
+      "**Don't** use `tabular-nums` or a full stop at the end of a heading.",
+      "**Don't** add gradients, grain, glows or large blurred shadows.",
+      "**Don't** apply row hover outside `@media (hover: hover)`.",
+      "**Don't** add a second family, or let a second colour fill a button."
+    ]
+  }
+}
