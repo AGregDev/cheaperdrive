@@ -1,0 +1,60 @@
+/* ProgressBar: a pocket-coloured track with an edge, and the accent fill. */
+.cd-progress {
+  display: grid;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+.cd-progress__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.cd-progress__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cd-progress__value {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--color-muted);
+}
+
+.cd-progress__track {
+  position: relative;
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  background: var(--color-pocket);
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-pill);
+}
+
+.cd-progress__fill {
+  display: block;
+  height: 100%;
+  background: var(--color-accent);
+  border-radius: var(--radius-pill);
+}
+
+/* Indeterminate: a third of the track sliding across; standing at the start
+   when motion is reduced (the durations are 0). */
+.cd-progress__fill--indeterminate {
+  width: 35%;
+  animation: cd-progress-slide calc(var(--dur-long) * 3) var(--ease-in-out)
+    infinite;
+}
+
+@keyframes cd-progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(300%);
+  }
+}

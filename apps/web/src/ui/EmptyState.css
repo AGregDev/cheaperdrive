@@ -1,0 +1,34 @@
+/* EmptyState: centred, the sentence at a readable measure. */
+.cd-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xl) var(--space-md);
+  text-align: center;
+  color: var(--color-ink);
+}
+
+.cd-empty__figure {
+  margin-bottom: var(--space-sm);
+  color: var(--color-ink-2);
+}
+
+.cd-empty__heading {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.cd-empty__text {
+  margin: 0;
+  max-width: 45ch;
+  color: var(--color-muted);
+  text-wrap: pretty;
+}
+
+.cd-empty__action {
+  margin-top: var(--space-md);
+}

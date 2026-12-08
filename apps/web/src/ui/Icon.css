@@ -1,0 +1,21 @@
+/* Icon: a lucide SVG at a token size; the stroke follows the text colour. */
+.cd-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+}
+
+.cd-icon--sm {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.cd-icon--md {
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+}
+
+.cd-icon--lg {
+  width: var(--size-icon-lg);
+  height: var(--size-icon-lg);
+}

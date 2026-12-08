@@ -1,0 +1,167 @@
+/*
+ * FileTable: a real table from 600 px; below that the same DOM shows as a
+ * list of two-line rows (icon and name, then size and date). Table elements
+ * keep their roles in current browsers when their display changes; the
+ * caption and headers stay in the accessibility tree.
+ * .cd-file-table__row[data-preview-state="hover"] is for the gallery only.
+ */
+.cd-file-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--color-ink);
+}
+
+.cd-file-table__name {
+  position: relative;
+  font-weight: 500;
+  text-align: start;
+}
+
+.cd-file-table__icon {
+  color: var(--color-ink-2);
+}
+
+.cd-file-table__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cd-file-table__size,
+.cd-file-table__date {
+  color: var(--color-muted);
+}
+
+/* No tabular figures: Schibsted Grotesk's also widen the full stop and the
+   comma, which reads as "1 . 4 GB". */
+.cd-file-table__date {
+  white-space: nowrap;
+}
+
+.cd-file-table__row:is(:hover, [data-preview-state="hover"]) > * {
+  background: var(--color-row-hover);
+}
+
+/* A folder's tab: a small tab of its tint on the row's left edge. */
+.cd-file-table__tint {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  width: 12px;
+  height: 32px;
+  transform: translateY(-50%);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--cd-tint);
+  box-shadow:
+    inset 0 1px 0 var(--color-glint),
+    inset -2px 0 2px -1px var(--color-shade);
+}
+
+/* Phones: list rows. */
+@media (max-width: 599.98px) {
+  .cd-file-table__head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .cd-file-table,
+  .cd-file-table tbody {
+    display: block;
+  }
+
+  .cd-file-table__row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name name actions"
+      "size date actions";
+    align-items: center;
+    column-gap: var(--space-sm);
+    min-height: var(--size-row);
+    padding: var(--space-xs) var(--space-2xs) var(--space-xs) 0;
+    border-top: 1px solid var(--color-rule);
+  }
+
+  .cd-file-table__row:is(:hover, [data-preview-state="hover"]) {
+    background: var(--color-row-hover);
+  }
+
+  .cd-file-table__row > * {
+    display: block;
+    padding: 0;
+  }
+
+  .cd-file-table__name {
+    grid-area: name;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-sm);
+    min-width: 0;
+    padding-inline-start: var(--space-lg);
+  }
+
+  .cd-file-table__icon {
+    margin-top: var(--space-3xs);
+  }
+
+  .cd-file-table__size {
+    grid-area: size;
+    padding-inline-start: calc(
+      var(--space-lg) + var(--size-icon-md) + var(--space-sm)
+    );
+  }
+
+  .cd-file-table__date {
+    grid-area: date;
+    min-width: 0;
+  }
+
+  .cd-file-table__actions {
+    grid-area: actions;
+  }
+}
+
+/* Wider screens: a table. */
+@media (min-width: 600px) {
+  .cd-file-table th,
+  .cd-file-table td {
+    padding: var(--space-sm) var(--space-md);
+    border-top: 1px solid var(--color-rule);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  .cd-file-table thead th {
+    color: var(--color-muted);
+    font-weight: 500;
+  }
+
+  .cd-file-table__row {
+    height: calc(var(--size-row) + var(--space-md));
+  }
+
+  .cd-file-table__col-name,
+  .cd-file-table__name {
+    padding-inline-start: calc(var(--space-xl) + var(--space-xs));
+  }
+
+  .cd-file-table__icon {
+    margin-inline-end: var(--space-sm);
+    vertical-align: -4px;
+  }
+
+  .cd-file-table__col-size {
+    width: 7rem;
+  }
+
+  .cd-file-table__col-date {
+    width: 13rem;
+  }
+
+  .cd-file-table__col-actions {
+    width: 9rem;
+  }
+}

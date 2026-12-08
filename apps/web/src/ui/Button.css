@@ -1,0 +1,159 @@
+/*
+ * Button: moulded controls (inner glint, edge, 2 px foot) that sink 2 px
+ * when pressed. React Aria sets the data-* state attributes.
+ * data-preview-state="hover|pressed|focus" shows a state without the
+ * pointer, for the component gallery only.
+ */
+.cd-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-row);
+  min-width: var(--size-target);
+  padding: 0 var(--space-lg);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-control);
+  color: var(--color-ink);
+  font: 500 var(--text-md) / 1.2 var(--font-sans);
+  text-align: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-control);
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+
+.cd-button--small {
+  min-height: var(--size-target);
+  padding: 0 var(--space-md);
+}
+
+.cd-button--icon-only {
+  width: var(--size-row);
+  padding: 0;
+}
+
+.cd-button--icon-only.cd-button--small {
+  width: var(--size-target);
+}
+
+.cd-button__content {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+/* Hover */
+.cd-button:is([data-hovered], [data-preview-state="hover"]) {
+  background: var(--color-row-hover);
+}
+
+/* Pressed: the button sinks onto its foot. */
+.cd-button:is([data-pressed], [data-preview-state="pressed"]) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 var(--color-glint),
+    0 0 0 1px var(--color-edge);
+}
+
+/* Focus: the ring appears at once (no transition on outline). */
+.cd-button:is([data-focus-visible], [data-preview-state="focus"]) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Primary: the one filled style. */
+.cd-button--primary {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  box-shadow:
+    inset 0 1px 0 var(--color-glint),
+    0 0 0 1px var(--color-accent-deep),
+    0 2px 0 var(--color-accent-deep);
+}
+
+.cd-button--primary:is([data-hovered], [data-preview-state="hover"]) {
+  background: var(--color-accent-deep);
+}
+
+.cd-button--primary:is([data-pressed], [data-preview-state="pressed"]) {
+  box-shadow:
+    inset 0 1px 0 var(--color-glint),
+    0 0 0 1px var(--color-accent-deep);
+}
+
+/* Quiet: no rim until the pointer or focus is on it. */
+.cd-button--quiet {
+  background: none;
+  box-shadow: none;
+}
+
+.cd-button--quiet:is([data-pressed], [data-preview-state="pressed"]) {
+  background: var(--color-row-hover);
+  box-shadow: none;
+}
+
+/* Danger: an outline in the danger colour, filled under the pointer or focus. */
+.cd-button--danger {
+  background: var(--color-control);
+  color: var(--color-danger);
+  box-shadow:
+    inset 0 0 0 1px var(--color-danger),
+    0 2px 0 var(--color-edge-foot);
+}
+
+.cd-button--danger:is(
+  [data-hovered],
+  [data-focus-visible],
+  [data-preview-state="hover"],
+  [data-preview-state="focus"]
+) {
+  background: var(--color-danger);
+  color: var(--color-danger-ink);
+}
+
+.cd-button--danger:is([data-pressed], [data-preview-state="pressed"]) {
+  background: var(--color-danger);
+  color: var(--color-danger-ink);
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+
+/* Disabled: flat, no foot, does not move. */
+.cd-button[data-disabled] {
+  background: var(--color-row-hover);
+  color: var(--color-muted);
+  box-shadow: 0 0 0 1px var(--color-rule);
+  cursor: not-allowed;
+  transform: none;
+}
+
+.cd-button--quiet[data-disabled] {
+  background: none;
+  box-shadow: none;
+}
+
+/* Pending: the label stays (invisible) to keep the width; a spinner sits on top. */
+.cd-button[data-pending] {
+  cursor: progress;
+}
+
+.cd-button[data-pending] .cd-button__content {
+  opacity: 0;
+}
+
+.cd-button__spinner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.cd-button__spinner-icon {
+  animation: cd-button-spin calc(var(--dur-long) * 2) linear infinite;
+}
+
+@keyframes cd-button-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}

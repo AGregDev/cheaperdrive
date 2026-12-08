@@ -38,7 +38,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 ## Notes from the decision mockup
 
 - The decision mockup is `.impeccable/mocks/directions/expanding-file.html` (not committed); its capture `.impeccable/mocks/decision/expanding-file.png` is the critique reference at the finish review.
-- Schibsted Grotesk's tabular figures widen commas and colons: use tabular figures for sizes and percentages only, not for dates.
+- Schibsted Grotesk's tabular figures also widen the full stop, the comma and the colon ("1 . 4 GB"): no tabular figures anywhere.
 - Dose's gradients, grain and window light are left out: flat grounds only.
 
 ## Unresolved

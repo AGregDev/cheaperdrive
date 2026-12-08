@@ -1,0 +1,24 @@
+/* --cd-tint: the folder's tab tint, for the tab cap and the row tab. */
+.cd-tint--rose {
+  --cd-tint: var(--color-tint-rose);
+}
+
+.cd-tint--apricot {
+  --cd-tint: var(--color-tint-apricot);
+}
+
+.cd-tint--butter {
+  --cd-tint: var(--color-tint-butter);
+}
+
+.cd-tint--mint {
+  --cd-tint: var(--color-tint-mint);
+}
+
+.cd-tint--sky {
+  --cd-tint: var(--color-tint-sky);
+}
+
+.cd-tint--lilac {
+  --cd-tint: var(--color-tint-lilac);
+}

@@ -1,0 +1,42 @@
+/* Link. data-preview-state="hover|focus" is for the component gallery only. */
+.cd-link {
+  color: var(--color-link);
+  text-decoration: none;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+/* At least a 24 px target (WCAG 2.5.8); an icon may lead the text. */
+.cd-link--standalone {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--size-box);
+}
+
+.cd-link--inline {
+  text-decoration: underline;
+}
+
+.cd-link--quiet {
+  color: inherit;
+  font-weight: 500;
+}
+
+.cd-link:is([data-hovered], [data-preview-state="hover"]) {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+.cd-link:is([data-focus-visible], [data-preview-state="focus"]) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* The current breadcrumb and disabled links are not links any more. */
+.cd-link[data-disabled] {
+  cursor: default;
+  text-decoration: none;
+}
