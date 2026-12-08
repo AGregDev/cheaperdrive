@@ -45,15 +45,19 @@ test.describe("signed in through the local dev identity", () => {
     ).toBeVisible();
     // The display name is the Worker's choice; the email is fixed.
     const header = page.getByRole("banner");
-    const signedInAs = header.getByText(/^Signed in as /);
-    await expect(signedInAs).toBeVisible();
-    await expect(signedInAs).toContainText(`(${E2E_EMAIL})`);
-    await expect(header.getByRole("term")).toHaveText(["Role"]);
-    await expect(header.getByRole("definition")).toHaveText(["Owner"]);
+    const identity = header.locator(".shell-identity");
+    await expect(identity).toBeVisible();
+    await expect(identity).toContainText(/^Signed in as /);
+    await expect(header.getByText(/^Role: Owner$/)).toBeVisible();
+    // The email is not in the header line; the account menu shows it.
+    await expect(identity).not.toContainText(E2E_EMAIL);
     await expect(page).toHaveTitle(`${E2E_HOME_FOLDER} - cheaperdrive`);
 
     await accountButton(page).click();
     const menu = page.getByRole("menu");
+    const popover = page.locator(".cd-menu-popover");
+    await expect(popover.getByText(E2E_EMAIL, { exact: true })).toBeVisible();
+    await expect(popover.getByText("Owner", { exact: true })).toBeVisible();
     await expect(menu.getByRole("menuitemradio")).toHaveText([
       "System",
       "Light",
@@ -62,6 +66,32 @@ test.describe("signed in through the local dev identity", () => {
     await expect(
       menu.getByRole("menuitem", { name: "Sign out" }),
     ).toBeVisible();
+  });
+
+  test("the account menu's identity header is not a stop for the arrow keys", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { level: 1, name: E2E_HOME_FOLDER }),
+    ).toBeVisible();
+    await accountButton(page).focus();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("menu");
+    const items = menu.getByRole("menuitemradio");
+    await expect(items.nth(0)).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(items.nth(1)).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(items.nth(2)).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(
+      menu.getByRole("menuitem", { name: "Sign out" }),
+    ).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    await expect(items.nth(0)).toBeFocused();
   });
 
   test("Sign out in the account menu loads the Access logout page", async ({
@@ -172,13 +202,52 @@ test.describe("signed in through the local dev identity", () => {
       page.getByRole("heading", { level: 1, name: "max" }),
     ).toBeVisible();
     await expect(page.getByRole("banner")).toContainText(
-      `Signed in as ${me.user.displayName} (${me.user.email})`,
+      `Signed in as ${me.user.displayName}`,
     );
     await expect(accountButton(page)).toBeInViewport();
     const overflow: unknown = await page.evaluate(
       "document.documentElement.scrollWidth - document.documentElement.clientWidth",
     );
     expect(overflow).toBe(0);
+  });
+
+  test("the header is one row at 390 px: the identity block is level with the account button", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { level: 1, name: E2E_HOME_FOLDER }),
+    ).toBeVisible();
+    const header = page.getByRole("banner");
+    const identity = header.locator(".shell-identity");
+    await expect(identity).toBeVisible();
+    await expect(header.getByText(/^Role: Owner$/)).toBeVisible();
+    const wordmark = await header.getByText("cheaperdrive").boundingBox();
+    const who = await identity.boundingBox();
+    const button = await accountButton(page).boundingBox();
+    expect(wordmark).not.toBeNull();
+    expect(who).not.toBeNull();
+    expect(button).not.toBeNull();
+    if (wordmark === null || who === null || button === null) return;
+    // One row: the block lies within the button's height band, and its
+    // centre is level with the button's centre (a few pixels' slack).
+    expect(who.y).toBeGreaterThanOrEqual(button.y - 4);
+    expect(who.y + who.height).toBeLessThanOrEqual(
+      button.y + button.height + 4,
+    );
+    const whoMid = who.y + who.height / 2;
+    const buttonMid = button.y + button.height / 2;
+    expect(Math.abs(whoMid - buttonMid)).toBeLessThanOrEqual(2);
+    // Left to right: wordmark, identity block, button, directly adjacent.
+    expect(wordmark.x + wordmark.width).toBeLessThanOrEqual(who.x);
+    expect(who.x + who.width).toBeLessThanOrEqual(button.x);
+    expect(button.x - (who.x + who.width)).toBeLessThanOrEqual(16);
+    const header0 = await header.boundingBox();
+    expect(header0).not.toBeNull();
+    if (header0 === null) return;
+    // The header is one row high: wordmark/button 44 px plus its padding.
+    expect(header0.height).toBeLessThan(button.height + 48);
   });
 });
 
@@ -302,7 +371,7 @@ test.describe("error screens", () => {
     const heading = page.getByRole("heading", { level: 1, name: "kim" });
     await expect(heading).toBeFocused();
     const header = page.getByRole("banner");
-    await expect(header).toContainText("Signed in as Kim (kim@example.com)");
-    await expect(header.getByRole("definition")).toHaveText(["Member"]);
+    await expect(header).toContainText("Signed in as Kim");
+    await expect(header.getByText(/^Role: Member$/)).toBeVisible();
   });
 });

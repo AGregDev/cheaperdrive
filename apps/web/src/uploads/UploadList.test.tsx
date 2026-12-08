@@ -175,6 +175,8 @@ describe("UploadList", () => {
     });
     expect(bar.getAttribute("aria-valuetext")).toBe("1 kB of 1 kB");
     expect(rows[1]?.textContent).toContain("Waiting");
+    // Only Done and Failed carry a status icon.
+    expect(region.querySelector(".upload-queue__status-icon")).toBeNull();
     // No progress bar before the file starts.
     expect(within(rows[1] ?? region).queryByRole("progressbar")).toBeNull();
     expect(
@@ -182,6 +184,32 @@ describe("UploadList", () => {
     ).toBeDefined();
     // One action per row.
     expect(within(rows[0] ?? region).getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("adds a keyboard-focusable Upload list region only while the list overflows", async () => {
+    const { uploads } = setup();
+    uploads.add([new File(["a"], "a.txt")], FOLDER);
+    await screen.findByRole("region", { name: "Uploads" });
+    // Nothing overflows (the DOM has no layout): no tab stop.
+    expect(screen.queryByRole("region", { name: "Upload list" })).toBeNull();
+
+    const overflow = vi
+      .spyOn(HTMLElement.prototype, "scrollHeight", "get")
+      .mockReturnValue(500);
+    try {
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+      const list = await screen.findByRole("region", { name: "Upload list" });
+      expect(list.getAttribute("tabindex")).toBe("0");
+      expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    } finally {
+      overflow.mockRestore();
+    }
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(screen.queryByRole("region", { name: "Upload list" })).toBeNull();
   });
 
   it("Cancel marks the file cancelled", async () => {
@@ -216,6 +244,14 @@ describe("UploadList", () => {
     expect(
       screen.getAllByText("a.txt failed: This file is too large."),
     ).toHaveLength(1);
+    // A decorative danger icon stands before the status text, which stays.
+    const icon = screen
+      .getByRole("listitem")
+      .querySelector(".upload-queue__status-icon--failed");
+    expect(icon?.getAttribute("aria-hidden")).toBe("true");
+    expect(icon?.nextElementSibling?.textContent).toBe(
+      "Failed: This file is too large.",
+    );
   });
 
   it("Cancel on a failed row ends it", async () => {
@@ -258,6 +294,10 @@ describe("UploadList", () => {
     });
     const row = screen.getByRole("listitem");
     expect(row.textContent).toContain("Saved as a (2).txt");
+    // A decorative check stands before "Done".
+    const check = row.querySelector(".upload-queue__status-icon--done");
+    expect(check?.getAttribute("aria-hidden")).toBe("true");
+    expect(check?.nextElementSibling?.textContent).toBe("Done");
     expect(within(row).queryByRole("progressbar")).toBeNull();
     expect(within(row).queryByRole("button")).toBeNull();
   });
@@ -571,7 +611,7 @@ describe("ConflictDialog", () => {
   it("asks about the name with Keep both and Skip", async () => {
     const { dialog } = await conflict(["a.txt"]);
     expect(dialog.textContent).toContain(
-      '"a.txt" already exists in this folder.',
+      "“a.txt” already exists in this folder.",
     );
     // The dialog says what each button does.
     expect(dialog.textContent).toContain(CONFLICT_CHOICES_MESSAGE);

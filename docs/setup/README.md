@@ -6,7 +6,7 @@ These guides are for the family owner: the person who deploys cheaperdrive to th
 | --- | -------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | 1   | [Deploy](../../README.md#deploy) (in the README)         | `<address>/api/health` shows `{"status":"ok"}`                                   |
 | 2   | [Set up Cloudflare Access](access.md), steps 1 and 2     | `<address>` asks for sign-in, `<address>/s/test` does not                        |
-| 3   | [Set up Cloudflare Access](access.md), steps 3 and 4     | You are signed in and **Role** says **Owner**                                    |
+| 3   | [Set up Cloudflare Access](access.md), steps 3 and 4     | You are signed in and the line under your name says **Owner**                    |
 | 4   | [Set up Cloudflare Access](access.md), step 4, last item | Your family can sign in, each with their own home folder                         |
 | 5   | [Update your copy](update.md), whenever there is news    | `<address>/s/test` shows `{"error":{"code":"not_found","message":"Not found."}}` |
 
@@ -28,7 +28,7 @@ Open these in a private browser window, so you are not signed in already.
 | `<address>/s/test` shows a plain `404 Not Found`                    | Your copy is an old version, from before sign-in was added              | [Update your copy](update.md)                                                                                      |
 | After sign-in, cheaperdrive says "Access is not set up"             | `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is missing, a placeholder or wrong | [Access guide](access.md), step 3                                                                                  |
 | The same, right after an update                                     | The update deleted values saved as **Text** instead of **Secret**       | [Access guide](access.md), step 3: add both again as **Secret**                                                    |
-| After sign-in, **Role** says **Member** on your own account         | Someone else signed in first and became the owner                       | [Access guide](access.md#if-the-wrong-person-became-the-owner)                                                     |
+| After sign-in, your own account says **Member** under your name     | Someone else signed in first and became the owner                       | [Access guide](access.md#if-the-wrong-person-became-the-owner)                                                     |
 | After sign-in, "Your account is turned off"                         | The owner turned this account off                                       | Ask the owner                                                                                                      |
 | After sign-in, "Folder not found"                                   | The link points to a folder that does not exist or is not yours         | Select **Go to your home folder**                                                                                  |
 | An upload says "Failed: …" or "Not enough space…"                   | See [Use cheaperdrive](use.md#if-something-looks-wrong)                 | Usually **Retry**                                                                                                  |

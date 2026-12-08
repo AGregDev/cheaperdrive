@@ -41,8 +41,16 @@
   }
 }
 
-.cd-file-table__row:is(:hover, [data-preview-state="hover"]) > * {
+/* Only where the pointer can hover: on touch screens :hover sticks to the
+   last row tapped. */
+.cd-file-table__row[data-preview-state="hover"] > * {
   background: var(--color-row-hover);
+}
+
+@media (hover: hover) {
+  .cd-file-table__row:hover > * {
+    background: var(--color-row-hover);
+  }
 }
 
 /* A folder's tab: a small tab of its tint on the row's left edge. */
@@ -89,8 +97,14 @@
     border-top: 1px solid var(--color-rule);
   }
 
-  .cd-file-table__row:is(:hover, [data-preview-state="hover"]) {
+  .cd-file-table__row[data-preview-state="hover"] {
     background: var(--color-row-hover);
+  }
+
+  @media (hover: hover) {
+    .cd-file-table__row:hover {
+      background: var(--color-row-hover);
+    }
   }
 
   .cd-file-table__row > * {

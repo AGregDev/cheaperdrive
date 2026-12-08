@@ -54,6 +54,16 @@
   box-shadow: inset 0 0 0 1px var(--color-danger);
 }
 
+/* Focused while invalid: the ring takes the danger colour too, so the field
+   does not show a green ring around a red edge. */
+.cd-text-field__input[data-invalid]:is(
+    [data-focus-visible],
+    :focus-visible,
+    [data-preview-state="focus"]
+  ) {
+  outline-color: var(--color-danger);
+}
+
 .cd-text-field__input[data-disabled] {
   background: var(--color-row-hover);
   border-color: var(--color-rule);

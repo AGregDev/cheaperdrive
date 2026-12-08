@@ -1,6 +1,8 @@
+/* Hallmark · scope: app · one part of the cheaperdrive app; its stamp, critique and waivers are in src/styles.css */
 /*
  * The rows of the Uploads pocket (UploadList.tsx): the file's icon and name,
- * its status in words with the progress bar under it, and its actions. The
+ * its status in words (a check or an exclamation mark for Done and Failed)
+ * with the progress bar under it, and its actions. The
  * composition follows the component gallery's Uploads pocket
  * (ui/gallery.css). Tokens only (design/tokens.css). Phones first; 600 px
  * and up below.
@@ -11,24 +13,24 @@
   list-style: none;
 }
 
-/* Phones: the name and the actions on the first line, the status, progress
-   and "Saved as" across the row under them. */
+/* Phones: one line per file, the name on the left and its status on the
+   right. The progress bar and "Saved as" go across the row under them, and
+   a row with buttons (Retry, Cancel) puts them on a line of their own. The
+   state wrapper dissolves, so its parts are grid items of the row. */
 .upload-queue__item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "name action"
-    "state state";
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
+  align-items: start;
   gap: var(--space-xs) var(--space-md);
   padding: var(--space-sm) 0;
   border-top: 1px solid var(--color-rule);
 }
 
 .upload-queue__name {
-  grid-area: name;
+  grid-column: 1;
+  grid-row: 1;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-sm);
   min-width: 0;
   font-weight: 500;
@@ -41,10 +43,11 @@
 }
 
 .upload-queue__state {
-  grid-area: state;
-  display: grid;
-  gap: var(--space-2xs);
-  min-width: 0;
+  display: contents;
+}
+
+.upload-queue__state > :not(.upload-queue__status) {
+  grid-column: 1 / -1;
 }
 
 .upload-queue__status,
@@ -54,21 +57,60 @@
   overflow-wrap: anywhere;
 }
 
+.upload-queue__status {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+  min-width: 0;
+  text-align: end;
+}
+
+.upload-queue__status-icon {
+  flex: none;
+  /* Centres the icon on the first line of text. */
+  margin-block-start: var(--space-3xs);
+}
+
+.upload-queue__status-icon--done {
+  color: var(--color-accent);
+}
+
+.upload-queue__status-icon--failed {
+  color: var(--color-danger);
+}
+
 .upload-queue__actions {
-  grid-area: action;
+  grid-column: 1 / -1;
   justify-self: end;
   display: flex;
   gap: var(--space-xs);
 }
 
-/* Phones: a row with two actions (a failed file) gives the name the whole
-   first line and puts the buttons under the status. */
+/* Phones: the list scrolls inside its own height, so the heading and Clear
+   finished stay in view and the pocket never covers more than about half
+   the screen. The pocket itself then does not scroll. The side padding
+   leaves room for the focus ring of the buttons at the row's edge. */
 @media (width < 600px) {
-  .upload-queue__item:has(.upload-queue__actions > :nth-child(2)) {
-    grid-template-areas:
-      "name name"
-      "state state"
-      "action action";
+  .cd-pocket:has(.upload-queue) {
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  .upload-queue-scroll {
+    max-height: 40dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-inline: calc(-1 * var(--space-2xs));
+    padding-inline: var(--space-2xs);
+  }
+
+  /* While it overflows it is a focusable region (UploadList.tsx). */
+  .upload-queue-scroll:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
   }
 }
 
@@ -94,27 +136,63 @@
 
   /* One line per file. The rows share the list's columns (subgrid), so
      every row's status starts at the same x whatever its actions. */
+  /* The columns line up with the file table above: the status column
+     starts where the Size column's text does. The table's Size, Modified
+     and actions columns are 7, 13 and 9rem wide plus --space-md padding on
+     each side, so the Size text starts 29rem + 5 * --space-md from the
+     table's right edge. The pocket's content ends --space-lg inside that
+     edge, then comes the 9rem actions column. Each row's gap (subgrid)
+     takes half of --space-md from both sides of an inner column edge, so a
+     column's content starts half a gap into its track. That makes the
+     status column 20rem + 5.5 * --space-md - --space-lg wide, and puts the
+     actions at the same x as the table's Download links. On narrow screens
+     the status column gives way first: the name column keeps at least
+     6rem. */
   .upload-queue {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto;
+    grid-template-columns:
+      minmax(6rem, 1fr)
+      minmax(0, calc(20rem + 5.5 * var(--space-md) - var(--space-lg)))
+      9rem;
   }
 
   .upload-queue__item {
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
-    grid-template-areas: none;
+    align-items: center;
     padding: var(--space-md) 0;
   }
 
   .upload-queue__name {
     grid-area: 1 / 1;
+    align-items: center;
   }
 
+  /* The state wrapper is a column again: status, progress, "Saved as". */
   .upload-queue__state {
     grid-area: 1 / 2;
+    display: grid;
+    gap: var(--space-2xs);
+    min-width: 0;
+  }
+
+  .upload-queue__state > :not(.upload-queue__status) {
+    grid-column: auto;
+  }
+
+  .upload-queue__status {
+    grid-area: auto;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: start;
+  }
+
+  .upload-queue__status-icon {
+    margin-block-start: 0;
   }
 
   .upload-queue__actions {
     grid-area: 1 / 3;
+    justify-self: end;
   }
 }

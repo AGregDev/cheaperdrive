@@ -35,7 +35,7 @@ import { isFolderNotFound, useFolderListing } from "./queries";
 import "./FolderView.css";
 
 /** The empty-state sentence. */
-export const EMPTY_FOLDER_MESSAGE = "This folder is empty.";
+export const EMPTY_FOLDER_MESSAGE = "This folder is empty";
 
 // The drop messages live in drop.ts with the code that reads a drop.
 export { DROPPED_FOLDERS_MESSAGE, UNREADABLE_DROP_MESSAGE } from "./drop";
@@ -275,8 +275,7 @@ function FolderContents({
                 action={<UploadButton variant="secondary" onSelect={upload} />}
                 figure={<EmptyFolderFigure />}
               >
-                Use Upload files to add files, or New folder to make a folder.
-                You can also drop files here.
+                Add photos and documents, or drop them here.
               </EmptyState>
             </div>
           ) : (

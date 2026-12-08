@@ -1,7 +1,12 @@
+/* Hallmark · scope: app · shape: app screen · genre: editorial · theme: dose (dealt 2/3, seed family-file-manager-web-5575·5bbb34da·2026-12-08·r0) · direction: Expanding file · posture: restrained · modes: light+dark · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V5 · weakest: E, the phone Uploads sheet hid the file list; its rows went to one line and its list scrolls inside 40dvh */
+/* Hallmark · waive 26b · no :active or :disabled selectors · React Aria sets data-pressed and data-disabled, and the ui components style those */
+
 /*
- * Minimal styles until the screens are restyled (Phase 7). Every colour and
- * the font come from the tokens in design/tokens.css, which also switch the
- * light and dark theme. Spacing is on a 4 px grid (0.25rem steps).
+ * Base styles under the components: the font, links, headings and plain
+ * controls. Every colour and the font come from the tokens in
+ * design/tokens.css, which also switch the light and dark theme. Spacing is
+ * on a 4 px grid (0.25rem steps).
  */
 :root {
   font-family: var(--font-sans);
@@ -17,12 +22,14 @@ h1 {
   font-size: 1.75rem;
   font-weight: 600;
   line-height: 1.25;
+  text-wrap: balance;
 }
 
 h2 {
   font-size: 1.25rem;
   font-weight: 600;
   line-height: 1.25;
+  text-wrap: balance;
 }
 
 /* Native and plain React Aria controls. The ui components (src/ui) set their
@@ -48,7 +55,7 @@ input:where(
     :not(.cd-text-field__input, .cd-checkbox-field input)
   ):focus-visible,
 h1:focus-visible {
-  outline: 3px solid var(--color-focus);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 

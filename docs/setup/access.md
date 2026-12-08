@@ -90,7 +90,7 @@ Docs: [Find the AUD tag](https://developers.cloudflare.com/cloudflare-one/access
 ## Step 4: Sign in as the owner, then add your family
 
 1. Open `<address>`. Access asks you to sign in. Enter your own email, then the code Access emails you.
-2. cheaperdrive shows "Signed in as ..." with your email. Check that **Role** says **Owner**.
+2. cheaperdrive shows your name top right, beside the round button with your initials. Check that the line under your name says **Owner**. The button's menu also shows the email you signed in with.
 3. If it says **Member**, someone else signed in first. Stop here and follow [If the wrong person became the owner](#if-the-wrong-person-became-the-owner).
 4. Only now, add your family. Open the `cheaperdrive` application from step 1, edit the `Family` policy, and add each family member's email to the **Emails** rule. <!-- verify label in live check -->
 

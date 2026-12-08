@@ -1,3 +1,7 @@
+/* Hallmark · scope: app · one part of the cheaperdrive app; its stamp, critique and waivers are in src/styles.css */
+/* Hallmark · dismissed F4 · the nine recipes are the states (hover, pressed, focus, pending) of the one primary variant, and each screen shows one primary button */
+/* Hallmark · dismissed 70 · the component gallery is a development page with sample states; it is not part of the built app */
+/* Hallmark · dismissed F23 · gallery.html is a development page that is never deployed */
 /* Shared helpers for the ui components. */
 
 /* Text for screen readers only. */

@@ -172,21 +172,25 @@ describe("Screen", () => {
 });
 
 describe("SiteHeader", () => {
-  it("shows the wordmark, who is signed in and the role", () => {
+  it("shows the wordmark, then the name above the role", () => {
     render(<SiteHeader me={me} />);
     const header = screen.getByRole("banner");
     expect(within(header).getByText("cheaperdrive").tagName).toBe("P");
-    expect(header.textContent).toContain(
-      "Signed in as Bob Stone (bob@example.com)",
-    );
-    expect(within(header).getByRole("term").textContent).toBe("Role");
-    expect(within(header).getByRole("definition").textContent).toBe("Member");
+    const name = within(header).getByText("Bob Stone");
+    expect(name.textContent).toBe("Signed in as Bob Stone");
+    const role = within(header).getByText("Member");
+    expect(role.textContent).toBe("Role: Member");
+    // Name above role, in one block.
+    expect(name.parentElement).toBe(role.parentElement);
+    expect(name.nextElementSibling).toBe(role);
+    // No "(email)" after the name any more.
+    expect(header.textContent).not.toContain("(");
   });
 
   it("shows Owner for the owner", () => {
     const owner: Me = { ...me, user: { ...me.user, role: "owner" } };
     render(<SiteHeader me={owner} />);
-    expect(screen.getByRole("definition").textContent).toBe("Owner");
+    expect(screen.getByText("Owner").textContent).toBe("Role: Owner");
   });
 
   it("names the account button after the person and hides the initials from it", () => {
@@ -198,6 +202,41 @@ describe("SiteHeader", () => {
     expect(shown?.textContent).toBe("BS");
     expect(button.getAttribute("aria-haspopup")).toBe("true");
     expect(button.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("describes the account button with the email", () => {
+    render(<SiteHeader me={me} />);
+    expect(
+      screen.getByRole("button", {
+        name: "Account menu for Bob Stone",
+        description: "bob@example.com",
+      }),
+    ).toBeDefined();
+  });
+
+  it("shows the name, email and role as plain text above the menu items", async () => {
+    const user = userEvent.setup();
+    render(<SiteHeader me={me} />);
+    await user.click(
+      screen.getByRole("button", { name: "Account menu for Bob Stone" }),
+    );
+    const menu = await screen.findByRole("menu");
+    const popover = menu.closest(".cd-menu-popover");
+    expect(popover).not.toBeNull();
+    const header = popover?.querySelector(".cd-menu-popover__header");
+    expect(header?.textContent).toBe("Bob Stonebob@example.comMember");
+    // Plain text before the menu, not one of its items or groups.
+    expect(
+      header?.compareDocumentPosition(menu) ===
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(true);
+    expect(menu.contains(header ?? null)).toBe(false);
+    expect(header?.querySelector("button, a, [tabindex]")).toBeNull();
+    expect(
+      within(menu)
+        .getAllByRole("menuitemradio")
+        .concat(within(menu).getAllByRole("menuitem")),
+    ).toHaveLength(4);
   });
 
   it("opens a menu with the theme choice and Sign out", async () => {

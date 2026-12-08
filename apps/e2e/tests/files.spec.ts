@@ -202,6 +202,16 @@ test("an unknown folder shows Folder not found with a link home", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "Folder not found" }),
   ).toBeVisible();
+  // It is a folder: the home folder's tab, then the current Not found tab.
+  const tabs = page.getByRole("navigation", { name: "Breadcrumbs" });
+  await expect(tabs.getByRole("link", { name: E2E_HOME_FOLDER })).toBeVisible();
+  await expect(tabs.locator('[aria-current="page"]')).toHaveText("Not found");
+  // Phones: the tabs never push the page sideways.
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    await expect(tabs).toBeVisible();
+    expect(await sidewaysOverflow(page)).toBe(0);
+  }
   await page.getByRole("link", { name: "Go to your home folder" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: E2E_HOME_FOLDER }),
@@ -262,7 +272,7 @@ test("creates a folder with the keyboard only, opens it and shows the breadcrumb
   const current = crumbs.locator('[aria-current="page"]');
   await expect(current).toHaveText(name);
   await expect(current).not.toHaveAttribute("href");
-  await expect(page.getByText("This folder is empty.")).toBeVisible();
+  await expect(page.getByText("This folder is empty")).toBeVisible();
 
   // Back up through the breadcrumbs, by keyboard.
   await crumbs.getByRole("link", { name: E2E_HOME_FOLDER }).focus();
@@ -360,7 +370,7 @@ test("the same name asks: Keep both renames, Skip adds nothing", async ({
   const dialog = page.getByRole("alertdialog", { name: "Name already taken" });
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText(
-    '"same.txt" already exists in this folder.',
+    "“same.txt” already exists in this folder.",
   );
   await expectNoAxeViolations(page);
   // A press on the scrim does not answer it.
@@ -415,7 +425,7 @@ test("the same-name dialog is answered with the keyboard only", async ({
   await pickWithEnter("two");
   const dialog = page.getByRole("alertdialog", { name: "Name already taken" });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText('"a.txt" already exists in this folder.');
+  await expect(dialog).toContainText("“a.txt” already exists in this folder.");
 
   const applyToAll = dialog.getByRole("checkbox", {
     name: "Do this for the other files too",
@@ -436,9 +446,9 @@ test("the same-name dialog is answered with the keyboard only", async ({
 
   // Escape means Skip, for one file at a time.
   await pickWithEnter("three");
-  await expect(dialog).toContainText('"a.txt" already exists in this folder.');
+  await expect(dialog).toContainText("“a.txt” already exists in this folder.");
   await page.keyboard.press("Escape");
-  await expect(dialog).toContainText('"b.txt" already exists in this folder.');
+  await expect(dialog).toContainText("“b.txt” already exists in this folder.");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(upload).toBeFocused();

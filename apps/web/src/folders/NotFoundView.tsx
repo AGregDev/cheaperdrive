@@ -1,16 +1,24 @@
-// "Folder not found": unknown paths and folders the API answers 404 for.
+// "Folder not found": unknown paths and folders the API answers 404 for. It
+// is drawn as a folder: tabs (the home folder, then "Not found") standing on
+// a sheet that holds the heading, the sentence and the way home.
 
 import { House } from "lucide-react";
 import { type JSX, type RefObject, useRef } from "react";
 import { useAppServices } from "../context";
 import { useRouteFocus } from "../routeFocus";
-import { ScreenSheet } from "../screens";
+import { FolderTabs } from "../ui/FolderTabs";
 import { Icon } from "../ui/Icon";
 import { Link } from "../ui/Link";
+import { Sheet } from "../ui/Sheet";
 import { folderPath } from "./paths";
+import "./FolderView.css";
+import "./NotFoundView.css";
 
 /** The heading of the not-found view. */
 export const NOT_FOUND_HEADING = "Folder not found";
+
+/** The name of the not-found view's current tab. */
+export const NOT_FOUND_TAB = "Not found";
 
 /** Props of {@link NotFoundView}. */
 export interface NotFoundViewProps {
@@ -21,16 +29,33 @@ export interface NotFoundViewProps {
 /** Says the folder does not exist or is not visible, with a way home. */
 export function NotFoundView({ headingRef }: NotFoundViewProps): JSX.Element {
   const { me } = useAppServices();
+  const homePath = folderPath(me.homeFolder.id);
   return (
-    <ScreenSheet heading={NOT_FOUND_HEADING} headingRef={headingRef}>
-      <p>This folder does not exist, or you cannot open it.</p>
-      <p>
-        <Link href={folderPath(me.homeFolder.id)}>
-          <Icon icon={House} />
-          Go to your home folder
-        </Link>
-      </p>
-    </ScreenSheet>
+    <>
+      <FolderTabs
+        path={[
+          { id: me.homeFolder.id, name: me.homeFolder.name, href: homePath },
+          // The current tab is not a link: its href is never used.
+          { id: "not-found", name: NOT_FOUND_TAB, href: "" },
+        ]}
+      />
+      <Sheet className="not-found-view">
+        <div className="folder-view__head">
+          <h1 ref={headingRef} tabIndex={-1} className="folder-view__title">
+            {NOT_FOUND_HEADING}
+          </h1>
+        </div>
+        <p className="folder-view__hint">
+          This folder does not exist, or you cannot open it.
+        </p>
+        <p className="not-found-view__actions">
+          <Link href={homePath}>
+            <Icon icon={House} />
+            Go to your home folder
+          </Link>
+        </p>
+      </Sheet>
+    </>
   );
 }
 

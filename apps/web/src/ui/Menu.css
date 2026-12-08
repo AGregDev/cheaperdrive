@@ -14,6 +14,13 @@
   animation: cd-menu-in var(--dur-micro) var(--ease-out);
 }
 
+/* Plain text above the items (Menu's header), set off by a rule. */
+.cd-menu-popover__header {
+  padding: var(--space-sm) var(--space-md) var(--space-xs);
+  border-bottom: 1px solid var(--color-rule);
+  overflow-wrap: anywhere;
+}
+
 .cd-menu {
   display: grid;
   padding: var(--space-2xs);

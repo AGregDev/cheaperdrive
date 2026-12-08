@@ -1,7 +1,15 @@
 // The Uploads pocket, the live region for finished and failed files, and the
 // same-name dialog.
 
-import { type JSX, useEffect, useId, useRef, useState } from "react";
+import { Check, CircleExclamationPoint } from "lucide-react";
+import {
+  type JSX,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { useAppServices } from "../context";
 import { formatSize } from "../format";
 import { Button } from "../ui/Button";
@@ -258,17 +266,58 @@ export function UploadList(): JSX.Element | null {
           }
         : {})}
     >
-      <ul className="upload-queue">
-        {items.map((item) => (
-          <UploadRow
-            key={item.id}
-            item={item}
-            prefix={prefix}
-            tracking={tracking}
-          />
-        ))}
-      </ul>
+      <ScrollingList>
+        <ul className="upload-queue">
+          {items.map((item) => (
+            <UploadRow
+              key={item.id}
+              item={item}
+              prefix={prefix}
+              tracking={tracking}
+            />
+          ))}
+        </ul>
+      </ScrollingList>
     </Pocket>
+  );
+}
+
+/**
+ * The box the list scrolls in on phones (UploadList.css gives it a maximum
+ * height there). While its content overflows, it is a keyboard-focusable
+ * region named "Upload list", so a keyboard user can scroll it even when no
+ * row holds a button. Where nothing overflows (always on 600 px and up) it
+ * is a plain box and adds no tab stop.
+ */
+function ScrollingList({ children }: { children: ReactNode }): JSX.Element {
+  const box = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+
+  // After each render (rows come and go) and each window resize (the
+  // breakpoint, the screen's height), measure whether the content overflows.
+  useEffect(() => {
+    const measure = (): void => {
+      const element = box.current;
+      if (element === null) return;
+      setScrolls(element.scrollHeight > element.clientHeight);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+    };
+  });
+
+  return (
+    <div
+      ref={box}
+      className="upload-queue-scroll"
+      {...(scrolls
+        ? { role: "region", "aria-label": "Upload list", tabIndex: 0 }
+        : {})}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -282,8 +331,10 @@ interface UploadRowProps {
 }
 
 /**
- * One file: icon and name, its status in words, the progress bar while it
- * uploads or finishes, the name it was saved as, and its actions.
+ * One file, on one line: icon and name, its status in words (with a check
+ * for Done and an exclamation mark for Failed), then its actions. The
+ * progress bar while it uploads or finishes, and the name it was saved as,
+ * go under the line on phones.
  */
 function UploadRow({ item, prefix, tracking }: UploadRowProps): JSX.Element {
   const { uploads } = useAppServices();
@@ -296,7 +347,23 @@ function UploadRow({ item, prefix, tracking }: UploadRowProps): JSX.Element {
         <span>{item.name}</span>
       </span>
       <div className="upload-queue__state">
-        <p className="upload-queue__status">{uploadStatusText(item)}</p>
+        <p className="upload-queue__status">
+          {item.status === "done" && (
+            <Icon
+              icon={Check}
+              size={16}
+              className="upload-queue__status-icon upload-queue__status-icon--done"
+            />
+          )}
+          {item.status === "failed" && (
+            <Icon
+              icon={CircleExclamationPoint}
+              size={16}
+              className="upload-queue__status-icon upload-queue__status-icon--failed"
+            />
+          )}
+          <span>{uploadStatusText(item)}</span>
+        </p>
         {inProgress && (
           <ProgressBar
             label={item.name}
@@ -381,7 +448,7 @@ export function useWarnBeforeUnload(): void {
 
 /** The text of the same-name dialog. */
 export function conflictMessage(name: string): string {
-  return `"${name}" already exists in this folder.`;
+  return `“${name}” already exists in this folder.`;
 }
 
 /** What the two buttons of the same-name dialog do. */

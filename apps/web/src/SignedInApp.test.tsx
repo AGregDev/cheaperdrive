@@ -125,11 +125,9 @@ describe("the signed-in shell", () => {
   it("shows who is signed in and the role in the header", async () => {
     renderApp(fakeApi({ [HOME]: homePage() }));
     const header = await screen.findByRole("banner");
-    expect(header.textContent).toContain(
-      "Signed in as Alice (alice@example.com)",
-    );
-    expect(within(header).getByRole("term").textContent).toBe("Role");
-    expect(within(header).getByRole("definition").textContent).toBe("Owner");
+    expect(header.textContent).toContain("Signed in as Alice");
+    expect(within(header).getByText("Owner").textContent).toBe("Role: Owner");
+    expect(header.textContent).not.toContain("(");
   });
 
   it("has an account menu with the theme choice and Sign out", async () => {
@@ -199,13 +197,11 @@ describe("FolderView", () => {
     expect(
       await screen.findByRole("heading", {
         level: 2,
-        name: "This folder is empty.",
+        name: "This folder is empty",
       }),
     ).toBeDefined();
     expect(
-      screen.getByText(
-        "Use Upload files to add files, or New folder to make a folder. You can also drop files here.",
-      ),
+      screen.getByText("Add photos and documents, or drop them here."),
     ).toBeDefined();
     expect(screen.queryByRole("table")).toBeNull();
     // The toolbar's button and the empty state's.

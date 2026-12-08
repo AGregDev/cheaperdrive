@@ -40,6 +40,11 @@ export function MenuList<T extends object>(
 export interface MenuProps<T extends object> extends MenuListProps<T> {
   /** Where the popover opens next to its trigger. Default `bottom end`. */
   placement?: PopoverProps["placement"];
+  /**
+   * Plain text above the items, such as who is signed in. It is not an
+   * item: the keyboard never reaches it, so put no button or link in it.
+   */
+  header?: ReactNode;
 }
 
 /**
@@ -49,10 +54,14 @@ export interface MenuProps<T extends object> extends MenuListProps<T> {
  */
 export function Menu<T extends object>({
   placement = "bottom end",
+  header,
   ...props
 }: MenuProps<T>): JSX.Element {
   return (
     <Popover className="cd-menu-popover" placement={placement} offset={6}>
+      {header !== undefined && (
+        <div className="cd-menu-popover__header">{header}</div>
+      )}
       <MenuList {...props} />
     </Popover>
   );
