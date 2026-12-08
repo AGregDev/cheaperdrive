@@ -216,6 +216,35 @@ describe("FolderView", () => {
     expect(screen.queryByText(/^Drop files here/u)).toBeNull();
   });
 
+  it("moves focus from the empty state to the toolbar's Upload files when the first file arrives", async () => {
+    const api = fakeApi({ [HOME]: homePage() });
+    const { queryClient } = renderApp(api);
+    const actions = await screen.findByRole("group", {
+      name: "Folder actions",
+    });
+    const toolbarUpload = within(actions).getByRole("button", {
+      name: "Upload files",
+    });
+    const emptyUpload = screen
+      .getAllByRole("button", { name: "Upload files" })
+      .find((button) => button !== toolbarUpload);
+    if (emptyUpload === undefined) throw new Error("no empty-state button");
+    act(() => {
+      emptyUpload.focus();
+    });
+    expect(document.activeElement).toBe(emptyUpload);
+
+    // The upload is stored and the listing refreshed: the table replaces
+    // the empty state, and its button with it.
+    api.getFolder.mockResolvedValue(homePage({ files: [fileEntry] }));
+    await act(() => queryClient.invalidateQueries());
+    await screen.findByRole("table", { name: "Contents of alice" });
+    expect(emptyUpload.isConnected).toBe(false);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(toolbarUpload);
+    });
+  });
+
   it("lists folders first, then files with a named Download link", async () => {
     renderApp(
       fakeApi({

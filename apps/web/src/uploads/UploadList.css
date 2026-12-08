@@ -1,0 +1,120 @@
+/*
+ * The rows of the Uploads pocket (UploadList.tsx): the file's icon and name,
+ * its status in words with the progress bar under it, and its actions. The
+ * composition follows the component gallery's Uploads pocket
+ * (ui/gallery.css). Tokens only (design/tokens.css). Phones first; 600 px
+ * and up below.
+ */
+.upload-queue {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Phones: the name and the actions on the first line, the status, progress
+   and "Saved as" across the row under them. */
+.upload-queue__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name action"
+    "state state";
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+  padding: var(--space-sm) 0;
+  border-top: 1px solid var(--color-rule);
+}
+
+.upload-queue__name {
+  grid-area: name;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.upload-queue__name .cd-icon {
+  flex: none;
+  color: var(--color-ink-2);
+}
+
+.upload-queue__state {
+  grid-area: state;
+  display: grid;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+.upload-queue__status,
+.upload-queue__saved-as {
+  margin: 0;
+  color: var(--color-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.upload-queue__actions {
+  grid-area: action;
+  justify-self: end;
+  display: flex;
+  gap: var(--space-xs);
+}
+
+/* Phones: a row with two actions (a failed file) gives the name the whole
+   first line and puts the buttons under the status. */
+@media (width < 600px) {
+  .upload-queue__item:has(.upload-queue__actions > :nth-child(2)) {
+    grid-template-areas:
+      "name name"
+      "state state"
+      "action action";
+  }
+}
+
+@media (min-width: 600px) {
+  /* The app mounts the pocket after the page's sheet (router.tsx), not
+     inside it as the gallery does. On its own it draws the sheet's rim. */
+  :not(.cd-sheet) > .cd-pocket {
+    border: 1px solid var(--color-rim);
+    border-radius: var(--radius-sheet);
+    box-shadow:
+      inset 0 1px 0 var(--color-glint),
+      var(--shadow-sheet);
+  }
+
+  /* After the folder's sheet, which is as wide, it tucks under the sheet's
+     foot: the sheet's rounded corners and shadow stand in front of it. */
+  .folder-view + .cd-pocket {
+    margin-top: calc(-1 * var(--radius-sheet));
+    padding-top: calc(var(--space-lg) + var(--radius-sheet));
+    border-top: 0;
+    border-radius: 0 0 var(--radius-sheet) var(--radius-sheet);
+  }
+
+  /* One line per file. The rows share the list's columns (subgrid), so
+     every row's status starts at the same x whatever its actions. */
+  .upload-queue {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto;
+  }
+
+  .upload-queue__item {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    grid-template-areas: none;
+    padding: var(--space-md) 0;
+  }
+
+  .upload-queue__name {
+    grid-area: 1 / 1;
+  }
+
+  .upload-queue__state {
+    grid-area: 1 / 2;
+  }
+
+  .upload-queue__actions {
+    grid-area: 1 / 3;
+  }
+}

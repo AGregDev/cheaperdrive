@@ -3,7 +3,14 @@
 
 import type { FileEntry, FolderEntry, FolderListing } from "@cheaperdrive/api";
 import { Download } from "lucide-react";
-import { type JSX, type RefObject, useEffect, useRef, useState } from "react";
+import {
+  type JSX,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { isDirectoryDropItem, isFileDropItem } from "react-aria-components";
 import { rawFileUrl } from "../api/client";
 import { useAppServices } from "../context";
@@ -198,6 +205,33 @@ function FolderContents({
 
   const isEmpty = rowCount === 0 && !hasMore;
 
+  // Uploading with the empty state's Upload files replaces the empty state
+  // with the table once the first file is stored, and focus inside it would
+  // fall to <body>. It goes to the toolbar's Upload files instead.
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const focusInEmpty = useRef(false);
+  // A focusout with no new target (the file picker taking the window's
+  // focus, or the empty state leaving the page) keeps the mark.
+  const watchEmptyFocus = useCallback((node: HTMLDivElement) => {
+    const onFocusIn = (): void => {
+      focusInEmpty.current = true;
+    };
+    const onFocusOut = (event: FocusEvent): void => {
+      if (event.relatedTarget !== null) focusInEmpty.current = false;
+    };
+    node.addEventListener("focusin", onFocusIn);
+    node.addEventListener("focusout", onFocusOut);
+    return () => {
+      node.removeEventListener("focusin", onFocusIn);
+      node.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
+  useEffect(() => {
+    if (isEmpty || !focusInEmpty.current) return;
+    focusInEmpty.current = false;
+    if (focusIsLost()) toolbarRef.current?.querySelector("button")?.focus();
+  }, [isEmpty]);
+
   return (
     <>
       <FolderTabs path={path} />
@@ -207,6 +241,7 @@ function FolderContents({
             {folder.name}
           </h1>
           <div
+            ref={toolbarRef}
             role="group"
             aria-label="Folder actions"
             className="folder-view__toolbar"
@@ -231,15 +266,17 @@ function FolderContents({
           }}
         >
           {isEmpty ? (
-            // Secondary: the green Upload files beside the name stays the
-            // view's one primary action.
-            <EmptyState
-              heading={EMPTY_FOLDER_MESSAGE}
-              action={<UploadButton variant="secondary" onSelect={upload} />}
-            >
-              Use Upload files to add files, or New folder to make a folder. You
-              can also drop files here.
-            </EmptyState>
+            <div ref={watchEmptyFocus}>
+              {/* Secondary: the green Upload files beside the name stays
+                  the view's one primary action. */}
+              <EmptyState
+                heading={EMPTY_FOLDER_MESSAGE}
+                action={<UploadButton variant="secondary" onSelect={upload} />}
+              >
+                Use Upload files to add files, or New folder to make a folder.
+                You can also drop files here.
+              </EmptyState>
+            </div>
           ) : (
             <div ref={listRef}>
               <FileTable
@@ -264,6 +301,16 @@ function FolderContents({
       </Sheet>
     </>
   );
+}
+
+/**
+ * Whether keyboard focus is lost: on `<body>`, or on an element that has
+ * left the page.
+ * @returns True when nothing in the page has focus.
+ */
+function focusIsLost(): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || !active.isConnected;
 }
 
 /** Props of {@link DownloadLink}. */

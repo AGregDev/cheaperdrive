@@ -904,6 +904,77 @@ describe("UploadQueue", () => {
     expect(t.queue.getSnapshot().failedWithSession).toBe(false);
   });
 
+  describe("clearFinished", () => {
+    it("removes done, skipped and cancelled files; failed and unfinished ones stay", async () => {
+      const t = setup();
+      t.api.createUpload
+        .mockRejectedValueOnce(apiError(409, "name_conflict"))
+        .mockRejectedValueOnce(apiError(413, "quota_exceeded"));
+      t.queue.add(
+        [
+          file("skipped.txt", 1),
+          file("failed.txt", 1),
+          file("done.txt", 1),
+          file("uploading.txt", 4),
+          file("waiting.txt", 1),
+          file("cancelled.txt", 1),
+        ],
+        FOLDER,
+      );
+      await flush();
+      await t.queue.cancel(t.queue.getSnapshot().items[5]?.id ?? "");
+      t.queue.resolveConflict("skip", false);
+      await flush();
+      // done.txt: its one part and its hash.
+      for (const p of t.parts.splice(0)) p.resolve();
+      t.hashes[0]?.resolve(HEX);
+      await flush();
+      expect(statuses(t.queue)).toEqual([
+        "skipped",
+        "failed",
+        "done",
+        "uploading",
+        "waiting",
+        "cancelled",
+      ]);
+
+      const listener = vi.fn();
+      const unsubscribe = t.queue.subscribe(listener);
+      t.queue.clearFinished();
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(t.queue.getSnapshot().items.map((i) => i.name)).toEqual([
+        "failed.txt",
+        "uploading.txt",
+        "waiting.txt",
+      ]);
+      // The live region keeps what it said.
+      expect(t.queue.getSnapshot().announcements.map((a) => a.text)).toEqual([
+        `failed.txt failed: ${QUOTA_EXCEEDED_MESSAGE}`,
+        "done.txt uploaded.",
+      ]);
+
+      // Nothing more to clear: no change, no call.
+      const snapshot = t.queue.getSnapshot();
+      t.queue.clearFinished();
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(t.queue.getSnapshot()).toBe(snapshot);
+      unsubscribe();
+
+      // The queue goes on with the files that stayed.
+      await t.finishAll();
+      expect(statuses(t.queue)).toEqual(["failed", "done", "done"]);
+    });
+
+    it("empties the list when every file is finished", async () => {
+      const t = setup();
+      t.queue.add([file("a.txt", 1), file("b.txt", 1)], FOLDER);
+      await t.finishAll();
+      t.queue.clearFinished();
+      expect(t.queue.getSnapshot().items).toEqual([]);
+      expect(t.queue.getSnapshot().busy).toBe(false);
+    });
+  });
+
   it("gives a new snapshot object only on change", () => {
     const t = setup();
     const first = t.queue.getSnapshot();

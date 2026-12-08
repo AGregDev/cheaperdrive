@@ -166,6 +166,17 @@ interface PendingConflict {
 }
 
 /**
+ * Whether a file is finished with: done, skipped or cancelled. A failed file
+ * is not, since it can still be retried. {@link UploadQueue.clearFinished}
+ * removes these.
+ * @param status The file's status.
+ * @returns True for `done`, `skipped` and `cancelled`.
+ */
+export function isFinished(status: UploadItemStatus): boolean {
+  return status === "done" || status === "skipped" || status === "cancelled";
+}
+
+/**
  * Whether the person cancelled the job. A function, so TypeScript does not
  * narrow `job.status` across the awaits in between.
  * @param job The job.
@@ -351,6 +362,19 @@ export class UploadQueue {
     this.conflict = null;
     this.emit();
     pending.answer(choice);
+  }
+
+  /**
+   * Removes the finished files from the list: done, skipped and cancelled
+   * ({@link isFinished}). Failed files stay, so they can still be retried,
+   * and so do files that are waiting, uploading or finishing. Announcements
+   * are kept. Tells the listeners when something was removed.
+   */
+  clearFinished(): void {
+    const kept = this.jobs.filter((job) => !isFinished(job.status));
+    if (kept.length === this.jobs.length) return;
+    this.jobs.splice(0, this.jobs.length, ...kept);
+    this.emit();
   }
 
   /** Runs waiting jobs one at a time until none is left. */
