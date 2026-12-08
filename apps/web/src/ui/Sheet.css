@@ -1,0 +1,86 @@
+/* Sheet: the folder's paper. Pocket: the Uploads panel at its foot. */
+.cd-sheet {
+  position: relative;
+  min-width: 0;
+  background: var(--color-sheet);
+  color: var(--color-ink);
+  border: 1px solid var(--color-rim);
+  border-radius: var(--radius-sheet);
+  box-shadow: var(--shadow-sheet);
+}
+
+/* Phones: a bottom sheet with a handle, sticky to the screen's bottom. Its
+   height is kept in --cd-clearance-pocket (clearance.ts), which the page's
+   scroll-padding-bottom adds, so focus never lands behind it. */
+.cd-pocket {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-sticky);
+  display: grid;
+  gap: var(--space-sm);
+  max-height: 45dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-top: var(--space-lg);
+  padding: var(--space-sm) var(--space-md) var(--space-lg);
+  background: var(--color-pocket);
+  border-top: 1px solid var(--color-rim);
+  border-radius: var(--radius-sheet) var(--radius-sheet)
+    calc(var(--radius-sheet) - 1px) calc(var(--radius-sheet) - 1px);
+  box-shadow:
+    inset 0 1px 0 var(--color-glint),
+    0 -2px 4px var(--color-shade);
+}
+
+.cd-pocket__handle {
+  display: block;
+  width: var(--size-target);
+  height: var(--size-tab-cap);
+  margin: 0 auto;
+  border-radius: var(--radius-pill);
+  background: var(--color-edge-foot);
+  box-shadow:
+    inset 0 1px 1px var(--color-shade),
+    0 1px 0 var(--color-glint);
+}
+
+.cd-pocket__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.cd-pocket__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.cd-pocket__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.cd-pocket__body {
+  min-width: 0;
+}
+
+/* Wider screens: the pocket sits at the sheet's foot and scrolls with it. */
+@media (min-width: 600px) {
+  .cd-pocket {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding: var(--space-lg) var(--space-lg) var(--space-xl);
+    box-shadow: inset 0 1px 0 var(--color-glint);
+  }
+
+  .cd-pocket__handle {
+    display: none;
+  }
+}

@@ -1,0 +1,165 @@
+/*
+ * FolderTabs: file tabs standing on the sheet's top edge. The list overlaps
+ * the sheet's top border by 1 px, so the current tab (sheet surface, no
+ * bottom border) joins the sheet with no line between them.
+ */
+.cd-folder-tabs {
+  position: relative;
+  z-index: var(--z-raised);
+  margin: 0 0 -1px var(--space-xs);
+  min-width: 0;
+  /* The tabs take the width their parent gives and never widen it: without
+     this, a long current-folder name sets the min-content width of every
+     grid or flex parent, and the page scrolls sideways on phones. */
+  contain: inline-size;
+}
+
+.cd-folder-tabs__list {
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cd-folder-tabs__item {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: var(--size-target);
+}
+
+/* The root tab keeps its whole (short, capped) name; the middle tabs shrink. */
+.cd-folder-tabs__item:first-child {
+  flex-shrink: 0;
+}
+
+/* The current tab overlaps its neighbour a little and never shrinks below
+   most of its name. */
+.cd-folder-tabs__item--current {
+  position: relative;
+  z-index: 1;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 60%;
+  margin-inline-start: calc(-1 * var(--space-xs));
+}
+
+.cd-folder-tabs__item--current:first-child {
+  margin-inline-start: 0;
+}
+
+.cd-folder-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--color-rim);
+  border-bottom: 0;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  font: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cd-folder-tab__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Tabs behind: the idle surface, a thin cap of the folder's tint. */
+.cd-folder-tab--back {
+  min-height: var(--size-target);
+  padding: 0 var(--space-sm);
+  background: var(--color-tab-idle);
+  color: var(--color-ink-2);
+  font-weight: 500;
+  box-shadow: inset 0 -3px 3px -3px var(--color-shade);
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+
+.cd-folder-tab--back::before {
+  content: "";
+  position: absolute;
+  inset: -1px -1px auto;
+  height: 3px;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  background: var(--cd-tint, var(--color-rim));
+}
+
+.cd-folder-tab--more {
+  justify-content: center;
+  padding: 0 var(--space-sm);
+}
+
+.cd-folder-tab--more::before {
+  content: none;
+}
+
+.cd-folder-tab--back:is([data-hovered], [data-pressed]) {
+  transform: translateY(-2px);
+}
+
+.cd-folder-tab--back[data-pressed] {
+  transform: translateY(0);
+}
+
+/* The current tab: the sheet's surface, a 6 px cap of the folder's tint. */
+.cd-folder-tab--current {
+  min-height: var(--size-row);
+  padding: var(--size-tab-cap) var(--space-lg) 1px;
+  background: var(--color-sheet);
+  color: var(--color-ink);
+  font-weight: 700;
+  cursor: default;
+}
+
+.cd-folder-tab--current::before {
+  content: "";
+  position: absolute;
+  inset: -1px -1px auto;
+  height: var(--size-tab-cap);
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  background: var(--cd-tint, var(--color-tint-mint));
+  box-shadow: inset 0 1px 0 var(--color-glint);
+}
+
+.cd-folder-tab[data-focus-visible] {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  z-index: 2;
+}
+
+.cd-folder-tab:not(.cd-folder-tab--current) .cd-folder-tab__name {
+  max-width: 7rem;
+}
+
+.cd-folder-tab--current .cd-folder-tab__name {
+  max-width: 100%;
+}
+
+@media (min-width: 600px) {
+  .cd-folder-tabs {
+    margin-inline-start: var(--space-lg);
+  }
+
+  .cd-folder-tab--back {
+    padding: 0 var(--space-lg) 0 var(--space-md);
+  }
+
+  .cd-folder-tab--more {
+    padding: 0 var(--space-sm);
+  }
+
+  .cd-folder-tab:not(.cd-folder-tab--current) .cd-folder-tab__name {
+    max-width: 12rem;
+  }
+
+  .cd-folder-tabs__item--current {
+    max-width: 24rem;
+  }
+}

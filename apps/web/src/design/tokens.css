@@ -27,6 +27,8 @@
   --color-tab-idle: light-dark(#edeadc, #0b120e);
   --color-control: light-dark(#fffefb, #22332b);
   --color-row-hover: light-dark(#f3f6ec, #1c2b24);
+  /* A drop zone while files are dragged over it. */
+  --color-drop: light-dark(#e4f4e7, #1a3328);
 
   /* Ink: body text, secondary text, quiet text. */
   --color-ink: light-dark(#12261c, #e8f0ea);
@@ -47,6 +49,8 @@
   --color-link: light-dark(#0a6a40, #63d6a0);
   --color-focus: light-dark(#0a5c37, #63d6a0);
   --color-danger: light-dark(#a91518, #ff9488);
+  /* Text on a --color-danger fill (a danger button under the pointer). */
+  --color-danger-ink: light-dark(#fffaf8, #2b0705);
   --color-selection: light-dark(#a9e8c6, #2d6b4f);
 
   /* Folder tab tints: on tabs only, never as a signal. */
@@ -84,6 +88,16 @@
   --space-lg: 24px;
   --space-xl: 40px;
   --space-2xl: 64px;
+
+  /* Sizes: icons, the smallest pointer target, list rows, the checkbox box
+     and the cap on a folder tab. */
+  --size-icon-sm: 16px;
+  --size-icon-md: 20px;
+  --size-icon-lg: 24px;
+  --size-target: 44px;
+  --size-row: 48px;
+  --size-box: 24px;
+  --size-tab-cap: 6px;
 
   /* Radius. */
   --radius-sm: 4px;

@@ -1,0 +1,106 @@
+/* Dialog: a sheet over the scrim; enters with opacity and a small rise. */
+.cd-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-md);
+  background: var(--color-scrim);
+  overflow-y: auto;
+}
+
+.cd-dialog-overlay[data-entering] {
+  animation: cd-dialog-fade var(--dur-short) var(--ease-out);
+}
+
+.cd-dialog-overlay[data-exiting] {
+  animation: cd-dialog-fade var(--dur-micro) var(--ease-in-out) reverse;
+}
+
+.cd-dialog-modal {
+  width: 100%;
+  max-width: 30rem;
+  margin: auto;
+  background: var(--color-sheet);
+  border: 1px solid var(--color-rim);
+  border-radius: var(--radius-sheet);
+  box-shadow: var(--shadow-sheet);
+}
+
+.cd-dialog-modal[data-entering] {
+  animation: cd-dialog-rise var(--dur-short) var(--ease-out);
+}
+
+.cd-dialog-modal[data-exiting] {
+  animation: cd-dialog-rise var(--dur-micro) var(--ease-in-out) reverse;
+}
+
+.cd-dialog {
+  display: grid;
+  gap: var(--space-md);
+  padding: var(--space-lg) var(--space-md) var(--space-md);
+  color: var(--color-ink);
+  outline: none;
+}
+
+.cd-dialog__title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.cd-dialog__body {
+  display: grid;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+.cd-dialog__body p {
+  margin: 0;
+  max-width: 65ch;
+}
+
+/* Phones: stacked, full width, primary (last) at the bottom. */
+.cd-dialog__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+}
+
+.cd-dialog__actions > * {
+  width: 100%;
+}
+
+@media (min-width: 600px) {
+  .cd-dialog {
+    padding: var(--space-lg);
+  }
+
+  .cd-dialog__actions {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+
+  .cd-dialog__actions > * {
+    width: auto;
+  }
+}
+
+@keyframes cd-dialog-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes cd-dialog-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

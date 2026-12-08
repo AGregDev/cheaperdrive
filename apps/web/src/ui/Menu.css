@@ -1,0 +1,97 @@
+/* Menu: a sheet-coloured popover with 44 px items. */
+.cd-menu-popover {
+  min-width: 14rem;
+  max-width: calc(100vw - 2 * var(--space-md));
+  background: var(--color-sheet);
+  border: 1px solid var(--color-rim);
+  border-radius: var(--radius-sheet);
+  box-shadow: var(--shadow-sheet);
+  z-index: var(--z-dropdown);
+  overflow: auto;
+}
+
+.cd-menu-popover[data-entering] {
+  animation: cd-menu-in var(--dur-micro) var(--ease-out);
+}
+
+.cd-menu {
+  display: grid;
+  padding: var(--space-2xs);
+  outline: none;
+}
+
+/* A menu shown in place (MenuList on its own) gets the popover's surface. */
+.cd-menu:not(.cd-menu-popover .cd-menu) {
+  background: var(--color-sheet);
+  border: 1px solid var(--color-rim);
+  border-radius: var(--radius-sheet);
+}
+
+.cd-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--size-target);
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-control);
+  color: var(--color-ink);
+  text-decoration: none;
+  cursor: pointer;
+  outline: none;
+}
+
+.cd-menu-item__label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cd-menu-item__check {
+  display: inline-grid;
+  place-items: center;
+  width: var(--size-icon-md);
+  flex: none;
+}
+
+.cd-menu-item[data-focused] {
+  background: var(--color-row-hover);
+}
+
+.cd-menu-item[data-focus-visible] {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.cd-menu-item[data-pressed] {
+  background: var(--color-pocket);
+}
+
+.cd-menu-item[data-selected] {
+  font-weight: 600;
+}
+
+.cd-menu-item[data-disabled] {
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+.cd-menu-section__title {
+  padding: var(--space-xs) var(--space-sm) var(--space-2xs);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.cd-menu-separator {
+  height: 1px;
+  margin: var(--space-2xs) var(--space-xs);
+  border: 0;
+  background: var(--color-rule);
+}
+
+@keyframes cd-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}

@@ -1,0 +1,43 @@
+/* DropZone. data-preview-state="drop" is for the component gallery only. */
+.cd-drop-zone {
+  position: relative;
+  min-width: 0;
+  border-radius: var(--radius-control);
+}
+
+.cd-drop-zone:is([data-drop-target], [data-preview-state="drop"]) {
+  background: var(--color-drop);
+  outline: 2px dashed var(--color-accent);
+  outline-offset: -2px;
+}
+
+.cd-drop-zone[data-focus-visible] {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.cd-drop-zone__hint {
+  position: absolute;
+  inset-inline: 0;
+  top: var(--space-md);
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--space-md));
+  margin: 0 auto;
+  padding: var(--space-xs) var(--space-md);
+  background: var(--color-sheet);
+  color: var(--color-ink);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-sheet);
+  font-weight: 500;
+  text-align: center;
+  pointer-events: none;
+  animation: cd-drop-hint-in var(--dur-micro) var(--ease-out);
+}
+
+@keyframes cd-drop-hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
