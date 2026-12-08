@@ -55,6 +55,7 @@ flowchart LR
 - **D1** holds the folder tree, names, versions, sessions, share links, settings and activity. The schema is ADR 0019: [decisions/0019-d1-schema.md](decisions/0019-d1-schema.md).
 - **Bucket.** A `StorageAdapter` interface has two implementations: the R2 binding, and S3-compatible requests signed with aws4fetch. Part bodies are not hashed in the Worker (`UNSIGNED-PAYLOAD`). There are no presigned URLs; all bytes pass through the Worker. See ADR 0005 (storage backends): [decisions/0005-storage-backends.md](decisions/0005-storage-backends.md).
 - **Clients.** The PWA and the Rust CLI share one BLAKE3 crate (native in the CLI, WASM in the browser).
+- **Web app look.** The PWA's components live in `apps/web/src/ui/`, built on React Aria and styled only with the tokens in `apps/web/src/design/tokens.css`. Its design system (palette, type, components and named rules) is recorded in [DESIGN.md](../DESIGN.md). A strict CSP means no inline styles: every size comes from a class or a token.
 - **Cron Triggers.** Workers Free allows 5 Cron Triggers per account, Paid 1,000 ([limits](https://developers.cloudflare.com/workers/platform/limits/)). cheaperdrive needs two (hourly and daily), so a family can still run other Workers.
 
 ## Auth
