@@ -5,6 +5,7 @@ import { Check, CircleExclamationPoint } from "lucide-react";
 import {
   type JSX,
   type ReactNode,
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -293,20 +294,35 @@ function ScrollingList({ children }: { children: ReactNode }): JSX.Element {
   const box = useRef<HTMLDivElement>(null);
   const [scrolls, setScrolls] = useState(false);
 
-  // After each render (rows come and go) and each window resize (the
-  // breakpoint, the screen's height), measure whether the content overflows.
+  const measure = useCallback((): void => {
+    const element = box.current;
+    if (element === null) return;
+    setScrolls(element.scrollHeight > element.clientHeight);
+  }, []);
+
+  // After each render, since rows come and go.
+  useEffect(measure);
+
+  // And whenever the box or the list changes size without a render: the
+  // window's width or height, a web font arriving, a larger text setting.
   useEffect(() => {
-    const measure = (): void => {
-      const element = box.current;
-      if (element === null) return;
-      setScrolls(element.scrollHeight > element.clientHeight);
-    };
-    measure();
+    const element = box.current;
     window.addEventListener("resize", measure);
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(measure);
+    if (element !== null) {
+      observer?.observe(element);
+      if (element.firstElementChild !== null) {
+        observer?.observe(element.firstElementChild);
+      }
+    }
     return () => {
+      observer?.disconnect();
       window.removeEventListener("resize", measure);
     };
-  });
+  }, [measure]);
 
   return (
     <div
