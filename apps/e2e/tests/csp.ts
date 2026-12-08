@@ -21,6 +21,21 @@ const WORKER_WATCHER = `self.addEventListener("securitypolicyviolation", (event)
 `;
 
 /**
+ * Whether a route handler failed because its request went away: a reload
+ * or the end of the test while the worker's script was in flight makes
+ * Playwright dispose the fetched response or close the page. No page is
+ * left to run that script, so nothing is lost.
+ * @param error What the route handler caught.
+ * @returns True for a dropped request; any other error is real.
+ */
+function isDroppedRequest(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    /has been disposed|has been closed/u.test(error.message)
+  );
+}
+
+/**
  * Records every Content-Security-Policy violation of a page from now on:
  * `securitypolicyviolation` events in the page and in the hash worker, and
  * the browser's CSP console errors. Call it before the first `goto`.
@@ -34,11 +49,15 @@ export async function watchCspViolations(page: Page): Promise<string[]> {
   });
   // The response keeps its own headers, so the worker runs under the CSP.
   await page.route(HASH_WORKER_SCRIPT, async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({
-      response,
-      body: WORKER_WATCHER + (await response.text()),
-    });
+    try {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        body: WORKER_WATCHER + (await response.text()),
+      });
+    } catch (error) {
+      if (!isDroppedRequest(error)) throw error;
+    }
   });
   await page.addInitScript({
     content: `document.addEventListener("securitypolicyviolation", (event) => {
