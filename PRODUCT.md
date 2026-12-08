@@ -4,6 +4,12 @@ cheaperdrive is an open-source (MIT), self-hosted Google Drive alternative that 
 
 Your files, your bucket, no lock-in, no scanning.
 
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
 ## 1. Problem
 
 - **Lock-in.** Leaving Google Drive means a slow export and rebuilding folders elsewhere.
@@ -21,6 +27,8 @@ cheaperdrive runs on Cloudflare, so there is no server to patch. The family pays
 | Owner                 | A parent; the first user              | Deploys, pays the bucket bill, admin                        |
 | Family members        | Non-technical; use phones and laptops | Upload, find, preview and share; no setup beyond signing in |
 | Share-link recipients | Anonymous; no account                 | Open or download one shared file or folder from a link      |
+
+Family members are adults at ease with everyday apps such as mail, photos and messaging, but not technical. Most of them use cheaperdrive on a phone; the owner also uses a laptop for setup.
 
 ## 3. Principles
 
@@ -167,3 +175,16 @@ The table covers storage only. Workers Free allows 100,000 requests/day and 10 m
 5. **Google One prices change often.** Plan names and prices need a re-check date in the README and in this brief.
 
 Resolved in Phase 3 (see the [ADR index](docs/decisions/README.md)): the first valid login becomes the owner (ADR 0016); share links live on `/s/*` of the same hostname (ADR 0017); previews stay on the same origin with safe renderers (ADR 0018).
+
+## Brand Commitments
+
+- **Name:** `cheaperdrive`, one word, always lower case, also at the start of a sentence.
+- **Tagline:** "Your files, your bucket, no lock-in, no scanning."
+- **Honesty:** never call cheaperdrive end-to-end encrypted or private from the storage provider, and never claim it is always cheaper than Google One.
+- **Voice:** plain words and short sentences, as in the setup guides. No hype.
+- **No visual identity yet.** There is no logo, colour palette or typeface to keep; the maintainer chose to start fresh on 2026-12-08.
+
+## Evidence on Hand
+
+- Real content: this brief, the cost table in section 8 (with its check date), the setup guides in `docs/setup/`.
+- No logo, illustration, photography, screenshots, testimonials or usage numbers exist. Demonstration files in mockups must be labelled as examples, and no design may invent customers, reviews or figures.
