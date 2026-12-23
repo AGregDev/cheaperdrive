@@ -272,8 +272,9 @@ export function createVisitorApp(options: RouteOptions): Hono<AppEnv> {
 
   // Also what is left of a link that was cut short or got a stray full stop:
   // people should get the page for that, not JSON. `/s/test` stays JSON.
-  app.get("/:token{[^/]{16,}}", async (c) => {
-    const token = c.req.param("token");
+  const linkPaths = ["/:token{[^/]{16,}}", "/:token{[^/]{16,}}/"];
+  app.on("GET", linkPaths, async (c) => {
+    const token = c.req.param("token") ?? "";
     const link = await openLink(c.env.DB, token);
     if (link === undefined) {
       return dead(c);
