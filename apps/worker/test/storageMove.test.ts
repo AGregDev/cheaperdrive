@@ -26,6 +26,8 @@ import {
 import { memoryBucket, type MemoryBucket } from "./memoryStorage";
 
 const MINUTE = 60_000;
+/** Bytes in a part: the least the job uses. Real buckets need 5 MiB. */
+const PART = 1024 * 1024;
 let alex: TestUser;
 let buckets: Record<string, MemoryBucket>;
 let now: number;
@@ -73,7 +75,12 @@ async function activate(id: string): Promise<void> {
 }
 
 function bytesOf(size: number, seed: number): Uint8Array {
-  return Uint8Array.from({ length: size }, (_, i) => (i * 7 + seed) % 251);
+  // A plain loop: Uint8Array.from with a callback is slow for large files.
+  const bytes = new Uint8Array(size);
+  for (let i = 0; i < size; i += 1) {
+    bytes[i] = (i * 7 + seed) % 251;
+  }
+  return bytes;
 }
 
 /** Adds a file whose object is in R2. Returns its version id and key. */
@@ -256,8 +263,6 @@ describe("moving files", () => {
 });
 
 describe("large files", () => {
-  const PART = 5 * 1024 * 1024;
-
   it("copies in parts and resumes after a failure without sending parts again", async () => {
     const file = await addFile(1, 2 * PART + 100);
     await activate("a");
@@ -486,7 +491,6 @@ describe("a storage that cannot be opened", () => {
 
 describe("copies left from another target", () => {
   it("are cancelled before their files move, however many there are", async () => {
-    const PART = 5 * 1024 * 1024;
     await addFiles(7, (n) => PART + n);
     await activate("a");
     bucket("a").before = (operation) => {
