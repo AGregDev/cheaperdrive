@@ -29,6 +29,7 @@ import {
 } from "../design/theme";
 import { Button } from "./Button";
 import { Checkbox } from "./Checkbox";
+import { Radio, RadioGroup } from "./RadioGroup";
 import { Dialog, DialogActions, DialogTrigger } from "./Dialog";
 import { DropZone } from "./DropZone";
 import { EmptyState } from "./EmptyState";
@@ -723,6 +724,25 @@ function Gallery(): JSX.Element {
               <Checkbox errorMessage="Tick this to delete the files.">
                 I have a copy of these files
               </Checkbox>
+            </Specimen>
+          </div>
+        </Section>
+
+        <Section id="radios" title="Radio buttons">
+          <div className="g-row">
+            <Specimen label="With hints">
+              <RadioGroup label="Keep files in" defaultValue="r2">
+                <Radio value="r2" description="Set up with cheaperdrive.">
+                  Cloudflare R2
+                </Radio>
+                <Radio value="b2">Backblaze B2</Radio>
+              </RadioGroup>
+            </Specimen>
+            <Specimen label="Disabled">
+              <RadioGroup label="Keep files in" defaultValue="r2" isDisabled>
+                <Radio value="r2">Cloudflare R2</Radio>
+                <Radio value="b2">Backblaze B2</Radio>
+              </RadioGroup>
             </Specimen>
           </div>
         </Section>

@@ -34,6 +34,9 @@ function renderWithServices(children: ReactNode): void {
     getUpload: vi.fn(reject),
     completeUpload: vi.fn(reject),
     cancelUpload: vi.fn(() => Promise.resolve()),
+    getStorageSettings: vi.fn(reject),
+    testStorage: vi.fn(reject),
+    saveStorage: vi.fn(reject),
   } satisfies ApiClient;
   const uploads = new UploadQueue({
     api,

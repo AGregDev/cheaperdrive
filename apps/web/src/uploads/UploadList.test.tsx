@@ -71,6 +71,9 @@ function setup(deps: Pick<Partial<UploadQueueDeps>, "sendPart" | "hash"> = {}) {
       (): Promise<FileEntry> => new Promise(() => undefined),
     ),
     cancelUpload: vi.fn(() => Promise.resolve()),
+    getStorageSettings: vi.fn(),
+    testStorage: vi.fn(),
+    saveStorage: vi.fn(),
   };
   const uploads = new UploadQueue({
     api,

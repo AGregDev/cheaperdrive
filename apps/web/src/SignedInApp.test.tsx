@@ -88,6 +88,9 @@ function fakeApi(pages: Record<string, FolderListing>) {
     getUpload: vi.fn(() => Promise.reject(notFound())),
     completeUpload: vi.fn(() => Promise.reject(notFound())),
     cancelUpload: vi.fn(() => Promise.resolve()),
+    getStorageSettings: vi.fn(() => Promise.reject(notFound())),
+    testStorage: vi.fn(() => Promise.reject(notFound())),
+    saveStorage: vi.fn(() => Promise.reject(notFound())),
   } satisfies ApiClient;
   return api;
 }
