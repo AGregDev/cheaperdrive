@@ -1,29 +1,31 @@
 /**
  * Scheduled jobs (ADR 0019 "Object deletes", docs/architecture.md "Upload").
  *
- * The hourly cron expires stale upload sessions and works through the
- * `object_deletions` outbox. Both jobs take the storage provider and `now`
- * so tests can inject them. Logs carry counts and error names only, never
+ * The hourly cron expires stale upload sessions, purges the trash (trash.ts)
+ * and works through the `object_deletions` outbox. The jobs take the storage
+ * provider and `now` so tests can inject them. Logs carry counts and error names only, never
  * file names, emails or keys.
  */
 import { z } from "zod";
 import { allRows, d1Message, type Db } from "./db";
 import type { StorageProvider } from "./storages";
+import { PURGE_CALLS, purgeTrash } from "./trash";
 
 // Workers Free allows 50 subrequests per invocation, and every D1 query,
 // D1 batch and R2 call counts. One hourly run makes at most:
 // - expiry: 1 select, 1 batch, and 1 multipart abort per expired session;
+// - trash: PURGE_CALLS, with every statement of its batches counted;
 // - outbox: 1 select, 1 storage delete call, and 1 D1 write.
-// With EXPIRE_BATCH = 20 that is 2 + 20 + 3 = 25 calls, half the limit, so
-// a few retries inside the bindings cannot push a run over it. Whatever is
+// With EXPIRE_BATCH = 20 that is 2 + 20 + 10 + 3 = 35 calls, so a few retries
+// inside the bindings cannot push a run over the limit. Whatever is
 // left over waits for the next hour.
 
 /** Sessions expired per run, so at most this many multipart aborts per run. */
 export const EXPIRE_BATCH = 20;
 /** Object keys deleted per run, all in one storage call (R2 takes up to 1,000). */
-export const DELETE_BATCH = 50;
+export const DELETE_BATCH = 200;
 /** The most D1 and storage calls one hourly run makes; see the budget above. */
-export const HOURLY_CALL_BUDGET = 2 + EXPIRE_BATCH + 3;
+export const HOURLY_CALL_BUDGET = 2 + EXPIRE_BATCH + PURGE_CALLS + 3;
 
 /** The hourly cron expression from `wrangler.jsonc`. */
 export const HOURLY_CRON = "0 * * * *";
@@ -191,12 +193,22 @@ export async function processObjectDeletions(
   return { deleted: keys.length, failed: 0 };
 }
 
-/** The hourly jobs in order: expire sessions first, so their objects go in the same run. */
+/**
+ * The hourly jobs in order: expired sessions and the trash first, so their
+ * objects go in the same run. A failed purge does not hold up the outbox.
+ */
 export async function runHourlyJobs(
   db: Db,
   storages: StorageProvider,
   now: number,
 ): Promise<void> {
   await expireUploads(db, storages, now);
+  try {
+    await purgeTrash(db, now);
+  } catch (error) {
+    console.error(
+      `jobs: trash purge failed (${error instanceof Error ? error.name : "unknown"})`,
+    );
+  }
   await processObjectDeletions(db, storages, now);
 }

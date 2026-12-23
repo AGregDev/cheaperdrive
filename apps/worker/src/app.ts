@@ -26,6 +26,7 @@ import {
 import { ApiError, errorResponse } from "./errors";
 import { registerFileRoutes } from "./files";
 import { registerFolderRoutes } from "./folders";
+import { registerItemRoutes } from "./items";
 import {
   ACCESS_SECURITY_SCHEME,
   commonErrors,
@@ -44,6 +45,7 @@ import {
   StorageUnavailableError,
   type StorageProvider,
 } from "./storages";
+import { registerTrashRoutes } from "./trash";
 import { registerUploadRoutes } from "./uploads";
 import { createUser, findUser, touchLastSeen } from "./users";
 
@@ -272,6 +274,8 @@ export function createApp(options: AppOptions = {}): OpenAPIHono<AppEnv> {
   registerFolderRoutes(app, routeOptions);
   registerUploadRoutes(app, routeOptions);
   registerFileRoutes(app, routeOptions);
+  registerItemRoutes(app);
+  registerTrashRoutes(app);
   registerStorageRoutes(app, routeOptions);
 
   registerShareRoutes(app);

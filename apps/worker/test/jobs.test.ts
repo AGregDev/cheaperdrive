@@ -386,7 +386,7 @@ describe("hourly subrequest budget", () => {
     )
       .bind(alex.id, alex.homeId, now - UPLOAD_TTL_MS)
       .run();
-    expect(HOURLY_CALL_BUDGET).toBeLessThanOrEqual(25);
+    expect(HOURLY_CALL_BUDGET).toBeLessThanOrEqual(35);
 
     const fake = fakeStorage();
     const perRun: { storage: number; d1: number }[] = [];
@@ -406,7 +406,7 @@ describe("hourly subrequest budget", () => {
     }
     // 20 aborts and one delete call per run, then nothing left to do.
     expect(perRun.map((run) => run.storage)).toEqual([21, 21, 21, 0]);
-    expect(perRun[3]?.d1).toBe(2);
+    expect(perRun[3]?.d1).toBe(5);
     expect(fake.calls.filter((call) => call === "abort")).toHaveLength(60);
     expect(new Set(fake.deleted).size).toBe(60);
     expect(await queued()).toEqual([]);
