@@ -415,6 +415,15 @@ describe("a link that stops working", () => {
           .run(),
     ],
     [
+      "to a trashed folder that still holds items not marked as trashed",
+      () =>
+        env.DB.prepare(
+          "UPDATE folders SET trashed_at = 1, trashed_by = owner_id, trash_root_id = id WHERE id = ?1",
+        )
+          .bind(holiday.id)
+          .run(),
+    ],
+    [
       "to a folder in the trash",
       () =>
         env.DB.batch([
