@@ -99,6 +99,16 @@ async function addFile(
   return { id, key, bytes };
 }
 
+/** Adds files 1 to `total`, all at once: one by one is slow on a busy machine. */
+async function addFiles(
+  total: number,
+  size?: (n: number) => number,
+): Promise<void> {
+  await Promise.all(
+    Array.from({ length: total }, (_, i) => addFile(i + 1, size?.(i + 1))),
+  );
+}
+
 async function locations(): Promise<Record<string, string>> {
   const found = await rows(
     z.object({ id: z.string(), storage_id: z.string() }),
@@ -202,9 +212,7 @@ describe("moving files", () => {
   });
 
   it("stops a run after three failures", async () => {
-    for (let n = 1; n <= 5; n += 1) {
-      await addFile(n);
-    }
+    await addFiles(5);
     await activate("a");
     bucket("a").before = () => {
       throw new Error("bucket is down");
@@ -213,9 +221,7 @@ describe("moving files", () => {
   });
 
   it("moves at most one batch per run and finishes over later runs", async () => {
-    for (let n = 1; n <= MOVE_BATCH + 2; n += 1) {
-      await addFile(n);
-    }
+    await addFiles(MOVE_BATCH + 2);
     await activate("a");
     expect((await move()).moved).toBe(MOVE_BATCH);
     now += MINUTE;
@@ -223,9 +229,7 @@ describe("moving files", () => {
   });
 
   it("stays inside 50 fetches and 50 D1 queries between two S3 buckets", async () => {
-    for (let n = 1; n <= 40; n += 1) {
-      await addFile(n);
-    }
+    await addFiles(40);
     await activate("a");
     await move();
     await move();
@@ -483,9 +487,7 @@ describe("a storage that cannot be opened", () => {
 describe("copies left from another target", () => {
   it("are cancelled before their files move, however many there are", async () => {
     const PART = 5 * 1024 * 1024;
-    for (let n = 1; n <= 7; n += 1) {
-      await addFile(n, PART + n);
-    }
+    await addFiles(7, (n) => PART + n);
     await activate("a");
     bucket("a").before = (operation) => {
       if (operation === "part") {
