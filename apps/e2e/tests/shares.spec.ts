@@ -41,8 +41,9 @@ async function folderToShare(page: Page, name: string): Promise<void> {
 
 /** Shares by keyboard and returns the link. */
 async function shareByKeyboard(page: Page, name: string): Promise<string> {
-  const button = page.getByRole("button", { name: `Share ${name}` });
+  const button = page.getByRole("button", { name: `Actions for ${name}` });
   await button.press("Enter");
+  await page.getByRole("menuitem", { name: "Share" }).press("Enter");
   const dialog = page.getByRole("dialog", { name: `Share ${name}` });
   await expect(dialog.getByRole("radio", { name: "30 days" })).toBeChecked();
   await expectNoAxeViolations(page);
