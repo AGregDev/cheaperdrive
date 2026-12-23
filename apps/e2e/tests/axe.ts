@@ -24,9 +24,14 @@ const animationsEnded = `Promise.allSettled(
 /**
  * Runs axe with the WCAG 2.2 AA rules and expects no violations. It waits for
  * animations first: half-faded text has a contrast nobody is left to read.
+ * React Aria's announcer is left out: for some seconds it keeps an image named
+ * after a button that finished loading, also when that button is gone.
  */
 export async function expectNoAxeViolations(page: Page): Promise<void> {
   await page.evaluate(animationsEnded);
-  const results = await new AxeBuilder({ page }).withTags(wcag22aa).analyze();
+  const results = await new AxeBuilder({ page })
+    .withTags(wcag22aa)
+    .exclude("[data-live-announcer]")
+    .analyze();
   expect(results.violations).toEqual([]);
 }

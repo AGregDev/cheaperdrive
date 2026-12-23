@@ -4,7 +4,9 @@
 import {
   type CompleteUploadRequest,
   CreatedFolder,
+  CreatedShare,
   type CreateFolderRequest,
+  type CreateShareRequest,
   type CreateUploadRequest,
   ErrorBody,
   type ErrorCode,
@@ -12,6 +14,7 @@ import {
   FolderListing,
   type S3StorageInput,
   type SaveStorageRequest,
+  ShareList,
   StorageSettings,
   StorageTestResult,
   UploadSession,
@@ -205,6 +208,23 @@ export interface ApiClient {
    * @param request R2, or a bucket and its key.
    */
   saveStorage(request: SaveStorageRequest): Promise<StorageSettings>;
+  /**
+   * `POST /api/shares`: makes a link to a file or folder. Only this response
+   * holds the link's address.
+   * @param request The target and how long the link works.
+   */
+  createShare(request: CreateShareRequest): Promise<CreatedShare>;
+  /**
+   * `GET /api/shares`: the links that work, newest first.
+   * @param cursor `nextCursor` of the page before, or null for the first.
+   * @param signal Aborts the request.
+   */
+  listShares(cursor: string | null, signal?: AbortSignal): Promise<ShareList>;
+  /**
+   * `DELETE /api/shares/{id}`: turns a link off for good.
+   * @param shareId The link.
+   */
+  revokeShare(shareId: string): Promise<void>;
 }
 
 /**
@@ -319,5 +339,20 @@ export function createApiClient(fetchFn: FetchLike = fetch): ApiClient {
         method: "PUT",
         body,
       }),
+    createShare: (body) =>
+      request("/api/shares", CreatedShare, { method: "POST", body }),
+    listShares: (cursor, signal) =>
+      request(
+        `/api/shares${
+          cursor === null ? "" : `?cursor=${encodeURIComponent(cursor)}`
+        }`,
+        ShareList,
+        { signal },
+      ),
+    revokeShare: async (shareId) => {
+      await request(`/api/shares/${encodeURIComponent(shareId)}`, NoContent, {
+        method: "DELETE",
+      });
+    },
   };
 }

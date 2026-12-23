@@ -1,5 +1,5 @@
 import type { Me, UserRole } from "@cheaperdrive/api";
-import { HardDrive, LogOut } from "lucide-react";
+import { HardDrive, Link2, LogOut } from "lucide-react";
 import {
   type JSX,
   type ReactNode,
@@ -18,7 +18,7 @@ import {
   ThemeChoice,
 } from "./design/theme";
 import { type MeResult, SIGN_OUT_URL } from "./me";
-import { STORAGE_SETTINGS_PATH } from "./settings/paths";
+import { SHARED_LINKS_PATH, STORAGE_SETTINGS_PATH } from "./settings/paths";
 import { Button } from "./ui/Button";
 import { Icon } from "./ui/Icon";
 import { Link } from "./ui/Link";
@@ -203,8 +203,9 @@ interface AccountMenuProps {
 /**
  * The round account button with the person's initials, and its menu: who is
  * signed in (name, email, role, as plain text), the theme (System, Light,
- * Dark), the storage settings for the owner, then Sign out. Choosing a theme keeps it in localStorage and shows
- * it on `<html>` at once.
+ * Dark), the shared links, the storage settings for the owner, then Sign
+ * out. Choosing a theme keeps it in localStorage and shows it on `<html>` at
+ * once.
  */
 function AccountMenu({ me }: AccountMenuProps): JSX.Element {
   const { displayName, email, role } = me.user;
@@ -253,20 +254,21 @@ function AccountMenu({ me }: AccountMenuProps): JSX.Element {
           <MenuItem id="dark">Dark</MenuItem>
         </MenuSection>
         <MenuSeparator />
-        {role === "owner" && (
-          <>
-            <MenuSection aria-label="Settings">
-              <MenuItem
-                id="storage"
-                icon={HardDrive}
-                href={STORAGE_SETTINGS_PATH}
-              >
-                Storage
-              </MenuItem>
-            </MenuSection>
-            <MenuSeparator />
-          </>
-        )}
+        <MenuSection aria-label="Settings">
+          <MenuItem id="shared-links" icon={Link2} href={SHARED_LINKS_PATH}>
+            Shared links
+          </MenuItem>
+          {role === "owner" && (
+            <MenuItem
+              id="storage"
+              icon={HardDrive}
+              href={STORAGE_SETTINGS_PATH}
+            >
+              Storage
+            </MenuItem>
+          )}
+        </MenuSection>
+        <MenuSeparator />
         <MenuSection aria-label="Session">
           <MenuItem id="sign-out" icon={LogOut} onAction={signOut}>
             Sign out

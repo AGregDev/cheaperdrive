@@ -41,6 +41,9 @@ function setup(settings: StorageSettings, role: Me["user"]["role"] = "owner") {
     getUpload: vi.fn(reject),
     completeUpload: vi.fn(reject),
     cancelUpload: vi.fn(reject),
+    createShare: vi.fn(reject),
+    listShares: vi.fn(reject),
+    revokeShare: vi.fn(reject),
     getStorageSettings: vi.fn<ApiClient["getStorageSettings"]>(() =>
       Promise.resolve(settings),
     ),

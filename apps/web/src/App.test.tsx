@@ -261,7 +261,7 @@ describe("SiteHeader", () => {
       within(menu)
         .getAllByRole("menuitemradio")
         .concat(within(menu).getAllByRole("menuitem")),
-    ).toHaveLength(4);
+    ).toHaveLength(5);
   });
 
   it("opens a menu with the theme choice and Sign out", async () => {
@@ -286,7 +286,12 @@ describe("SiteHeader", () => {
         .getByRole("menuitemradio", { name: "System" })
         .getAttribute("aria-checked"),
     ).toBe("true");
-    expect(within(menu).getByRole("separator")).toBeDefined();
+    expect(within(menu).getAllByRole("separator")).toHaveLength(2);
+    expect(
+      within(menu)
+        .getByRole("menuitem", { name: "Shared links" })
+        .getAttribute("href"),
+    ).toBe("/settings/shared-links");
     const signOut = within(menu).getByRole("menuitem", { name: "Sign out" });
     // An action, not a link: the router would take a link inside the app.
     expect(signOut.hasAttribute("href")).toBe(false);
