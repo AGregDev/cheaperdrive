@@ -432,7 +432,11 @@ describe("a link that stops working", () => {
 
 describe("under /s/", () => {
   it("answers the same for an unknown token as for a dead one", async () => {
-    await expectDead(await visit(`/s/${newShareToken()}`));
+    const token = newShareToken();
+    await expectDead(await visit(`/s/${token}`));
+    await expectDead(await visit(`/s/${token}.`));
+    await expectDead(await visit(`/s/${token.slice(0, 20)}`));
+    await expectApiError(await visit("/s/test"), "not_found");
   });
 
   it("ignores sign-in, and a cookie for another link", async () => {
