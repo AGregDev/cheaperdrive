@@ -34,7 +34,7 @@ Option C, with HTML from the Worker.
 - **Home folders cannot be shared.** One link would open everything the person has and will ever add.
 - **Never expires** is possible only when chosen. The choices are 7, 30 (the default) and 90 days.
 - **Record of use.** The first use in an hour writes `last_used_at` and one `share.open` activity event. No address or browser of the visitor is stored.
-- **No rate limit.** A token has 256 random bits, so guessing is not a threat that a limit would change. Workers Free allows 100,000 requests a day for the whole copy, and a flood of requests to any address uses those up with or without a limit inside the Worker.
+- **No rate limit.** A token has 256 random bits, so guessing is not a threat that a limit would change. Workers Free allows 100,000 requests a day for the whole copy, and a limit inside the Worker runs only after a request has been counted, so it would not protect them.
 
 ## Consequences
 
@@ -45,7 +45,7 @@ Good:
 
 Bad, costs and risks:
 
-- Workers Logs, in the owner's own Cloudflare account, record request addresses, so they contain the links that were opened. The owner can already read every file.
-- A link shared in a public place can use up the copy's daily free requests. The owner can turn it off, but requests to a dead link still count.
+- Workers Logs would record the address of every request, and with it the secret of each link that is opened. So `wrangler.jsonc` turns those lines off (`invocation_logs`), for `/api/*` as well. Lines the Worker writes itself stay.
+- `/s/*` is the only part of the Worker that answers without sign-in, so it is the only way for a stranger to spend its free requests. A link shared in a public place can use up the copy's daily free requests. The owner can turn it off, but requests to a dead link still count.
 - A whole folder cannot be downloaded at once: building a ZIP needs more CPU than Workers Free gives.
 - Dates on the page are in UTC, because without script the page does not know the visitor's time zone.
