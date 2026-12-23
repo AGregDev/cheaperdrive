@@ -332,7 +332,7 @@ flowchart TD
   L -->|"yes, up to 20"| C["Copy to the active bucket, in parts above 64 MiB"]
   C --> V["Compare the size in the new bucket"]
   V --> S["One batch: version names the new bucket, old object queued as moved"]
-  L -->|"no, and 7 days since the last copy"| D["Delete the old copies, 500 at a time"]
+  L -->|"no, and 7 days since the last copy"| D["Find each file in its new bucket, then delete its old copy, 40 at a time"]
   D --> R["Forget the settings of storages nothing uses"]
 ```
 

@@ -13,6 +13,7 @@ import { MAX_PARTS } from "@cheaperdrive/api";
 import { z } from "zod";
 import { allRows, firstRow, type Db } from "./db";
 import { isMissingUpload } from "./jobs";
+import { S3Error } from "./s3";
 import type { StorageAdapter } from "./storage";
 import {
   R2_STORAGE_ID,
@@ -28,8 +29,8 @@ export const MOVE_CRON = "* * * * *";
 export const KEEP_OLD_COPIES_MS = 7 * 24 * 60 * 60 * 1000;
 /** Most files one run works on; keeps a run inside 10 ms of CPU on Workers Free. */
 export const MOVE_BATCH = 20;
-/** Old copies deleted per run, in one storage call. */
-export const PURGE_BATCH = 500;
+/** Old copies deleted per run. Each is first looked up in its new bucket, one fetch. */
+export const PURGE_BATCH = 40;
 
 const MIB = 1024 * 1024;
 /** Files above this size are copied in parts, at least this large each. */
@@ -39,7 +40,7 @@ const RUN_LIMIT_MS = 8 * 60 * 1000;
 /** Renewed with every write, so it must outlast one file or part. */
 const LEASE_MS = 5 * 60 * 1000;
 const LEASE_NAME = "storage_move";
-/** A run gives up after this many failures: the storage itself is the problem. */
+/** A run leaves a storage after this many failures: the storage itself is the problem. */
 const MAX_FAILURES = 3;
 const MAX_BACKOFF_MS = 6 * 60 * 60 * 1000;
 /** An unused storage's settings are kept this long, for requests still using it. */
@@ -75,7 +76,6 @@ const CandidateRow = z.object({
   id: z.string(),
   object_key: z.string(),
   size: z.number(),
-  target_id: z.string().nullable(),
   backend_upload_id: z.string().nullable(),
   part_size: z.number().nullable(),
   parts: z.string().nullable(),
@@ -419,7 +419,11 @@ async function recordFailure(
   );
 }
 
-/** Copies files from one storage to the active one. Returns false to end the run. */
+/**
+ * Copies files from one storage to the active one. A copy still recorded for
+ * another target waits until {@link dropStaleCopies} has cancelled it.
+ * Returns false to end the run.
+ */
 async function moveFrom(
   run: Run,
   sourceId: string,
@@ -432,11 +436,12 @@ async function moveFrom(
     CandidateRow,
     run.db
       .prepare(
-        `SELECT v.id, v.object_key, v.size, c.target_id, c.backend_upload_id, c.part_size,
+        `SELECT v.id, v.object_key, v.size, c.backend_upload_id, c.part_size,
            c.parts, EXISTS (SELECT 1 FROM object_deletions d WHERE d.storage_id = ?2
              AND d.object_key = v.object_key AND d.moved = 1) AS kept
          FROM versions v LEFT JOIN storage_copies c ON c.version_id = v.id
-         WHERE v.storage_id = ?1 AND ifnull(c.retry_at, 0) <= ?3
+         WHERE v.storage_id = ?1
+           AND ifnull(c.target_id, ?2) = ?2 AND ifnull(c.retry_at, 0) <= ?3
          ORDER BY v.id LIMIT ?4`,
       )
       .bind(sourceId, targetId, run.clock(), MOVE_BATCH),
@@ -444,11 +449,14 @@ async function moveFrom(
   if (files.length === 0) {
     return true;
   }
-  const source = await run.storages.byId(sourceId);
-  const target = await run.storages.byId(targetId);
+  let failures = 0;
   for (const file of files) {
-    const job = { file, sourceId, targetId, source, target };
     try {
+      // Opened here, so a storage whose key does not work counts as a failure
+      // the owner sees. The provider keeps a storage it has opened.
+      const source = await run.storages.byId(sourceId);
+      const target = await run.storages.byId(targetId);
+      const job = { file, sourceId, targetId, source, target };
       if (!(await copyFile(run, job))) {
         return false;
       }
@@ -456,9 +464,11 @@ async function moveFrom(
       if (error instanceof LeaseLostError) {
         throw error;
       }
-      await recordFailure(run, job, error);
-      if (run.result.failed >= MAX_FAILURES) {
-        return false;
+      await recordFailure(run, { file, targetId }, error);
+      failures += 1;
+      if (failures >= MAX_FAILURES) {
+        // The other storages may still work.
+        return true;
       }
     }
   }
@@ -472,16 +482,30 @@ const StaleCopyRow = z.object({
   backend_upload_id: z.string().nullable(),
 });
 
-/** Drops copies in progress whose file is gone or whose target is no longer active. */
+/**
+ * Drops copies in progress that lead nowhere: the file is gone or already in
+ * the target, or the target is no longer the active storage.
+ */
 async function dropStaleCopies(run: Run, activeId: string): Promise<void> {
+  if (!run.take(0, 2)) {
+    return;
+  }
+  const isStale = `(target_id <> ?1 OR NOT EXISTS (SELECT 1 FROM versions v
+    WHERE v.id = storage_copies.version_id AND v.storage_id <> storage_copies.target_id))`;
+  await run.write(
+    run.db
+      .prepare(
+        `DELETE FROM storage_copies
+         WHERE backend_upload_id IS NULL AND ${isStale} AND ${LEASE_GUARD("?2")}`,
+      )
+      .bind(activeId, run.holder),
+  );
   const stale = await allRows(
     StaleCopyRow,
     run.db
       .prepare(
-        `SELECT version_id, target_id, object_key, backend_upload_id FROM storage_copies c
-         WHERE target_id <> ?1
-           OR NOT EXISTS (SELECT 1 FROM versions v WHERE v.id = c.version_id)
-         LIMIT 5`,
+        `SELECT version_id, target_id, object_key, backend_upload_id
+         FROM storage_copies WHERE ${isStale} LIMIT 5`,
       )
       .bind(activeId),
   );
@@ -510,37 +534,133 @@ async function dropStaleCopies(run: Run, activeId: string): Promise<void> {
   }
 }
 
-/** Deletes one batch of old copies. The caller has checked that they are due. */
+const DueRow = z.object({
+  storage_id: z.string(),
+  object_key: z.string(),
+  /** The version that uses this key in another storage; null once deleted. */
+  version_id: z.string().nullable(),
+  version_storage_id: z.string().nullable(),
+  size: z.number().nullable(),
+});
+type Due = z.infer<typeof DueRow>;
+
+/**
+ * Whether the file is safe without its old copy: the storage its version
+ * names holds it at full size, or no version uses it any more.
+ */
+async function isSafeWithoutOldCopy(run: Run, due: Due): Promise<boolean> {
+  if (due.version_storage_id === null) {
+    return true;
+  }
+  const storage = await run.storages.byId(due.version_storage_id);
+  return (await storage.head(due.object_key))?.size === due.size;
+}
+
+/**
+ * The new copy is gone or damaged. When the old one is intact, the version
+ * goes back to it, and the next run copies the file again.
+ */
+async function goBackToOldCopy(
+  run: Run,
+  old: StorageAdapter,
+  due: Due,
+): Promise<void> {
+  const intact = (await old.head(due.object_key))?.size === due.size;
+  console.error(
+    `move: a moved file is missing from its bucket (old copy ${intact ? "kept in use" : "also damaged"})`,
+  );
+  run.result.failed += 1;
+  if (!intact) {
+    await run.write(
+      run.db
+        .prepare(
+          `UPDATE object_deletions SET attempts = attempts + 1, last_error = 'MissingCopy'
+           WHERE storage_id = ?1 AND object_key = ?2 AND ${LEASE_GUARD("?3")}`,
+        )
+        .bind(due.storage_id, due.object_key, run.holder),
+    );
+    return;
+  }
+  await run.write(
+    run.db
+      .prepare(
+        `UPDATE versions SET storage_id = ?2
+         WHERE id = ?1 AND storage_id = ?3 AND ${LEASE_GUARD("?4")}`,
+      )
+      .bind(due.version_id, due.storage_id, due.version_storage_id, run.holder),
+    run.db
+      .prepare(
+        `DELETE FROM object_deletions
+         WHERE storage_id = ?1 AND object_key = ?2 AND moved = 1
+           AND EXISTS (SELECT 1 FROM versions WHERE id = ?3 AND storage_id = ?1)
+           AND ${LEASE_GUARD("?4")}`,
+      )
+      .bind(due.storage_id, due.object_key, due.version_id, run.holder),
+  );
+}
+
+/** Deletes objects. A bucket the owner has already deleted holds none. */
+async function deleteAll(old: StorageAdapter, keys: string[]): Promise<void> {
+  try {
+    await old.delete(keys);
+  } catch (error) {
+    if (!(error instanceof S3Error && error.code === "NoSuchBucket")) {
+      throw error;
+    }
+  }
+}
+
+/**
+ * Deletes one batch of old copies. The caller has checked that they are due.
+ * Each file is looked up in its new bucket first: a bucket emptied since the
+ * copy must not cost the family the only copy left.
+ */
 async function purgeOldCopies(run: Run): Promise<void> {
-  if (!run.take(1, 3)) {
+  if (!run.take(1, 4)) {
     return;
   }
   // The version check is a second lock: never delete what a file still uses.
-  const due = await allRows(
-    z.object({ storage_id: z.string(), object_key: z.string() }),
+  const found = await allRows(
+    DueRow,
     run.db
       .prepare(
-        `SELECT d.storage_id, d.object_key FROM object_deletions d
-         WHERE d.moved = 1 AND NOT EXISTS (SELECT 1 FROM versions v
-           WHERE v.object_key = d.object_key AND v.storage_id = d.storage_id)
+        `SELECT d.storage_id, d.object_key, v.id AS version_id,
+           v.storage_id AS version_storage_id, v.size
+         FROM object_deletions d LEFT JOIN versions v ON v.object_key = d.object_key
+         WHERE d.moved = 1 AND (v.id IS NULL OR v.storage_id <> d.storage_id)
          ORDER BY d.attempts, d.storage_id LIMIT ?1`,
       )
       .bind(PURGE_BATCH),
   );
-  const storageId = due[0]?.storage_id;
+  const storageId = found[0]?.storage_id;
   if (storageId === undefined) {
     return;
   }
-  const keys = due
-    .filter((row) => row.storage_id === storageId)
-    .map((row) => row.object_key);
+  const due = found.filter((row) => row.storage_id === storageId);
+  let keys = due.map((row) => row.object_key);
   const matching = `storage_id = ?1 AND moved = 1
     AND object_key IN (SELECT value FROM json_each(?2)) AND ${LEASE_GUARD("?3")}`;
   try {
-    const storage = await run.storages.byId(storageId);
+    const old = await run.storages.byId(storageId);
+    const safe: string[] = [];
+    for (const row of due) {
+      const target = row.version_storage_id;
+      if (target !== null && !run.take(cost(target), 0)) {
+        break;
+      }
+      if (await isSafeWithoutOldCopy(run, row)) {
+        safe.push(row.object_key);
+      } else if (run.take(cost(storageId), 1)) {
+        await goBackToOldCopy(run, old, row);
+      }
+    }
+    if (safe.length === 0) {
+      return;
+    }
+    keys = safe;
     // Last look at the lease before something that cannot be undone.
     await run.write();
-    await storage.delete(keys);
+    await deleteAll(old, keys);
   } catch (error) {
     if (error instanceof LeaseLostError) {
       throw error;
@@ -676,13 +796,14 @@ export async function runStorageMove(
     }
     console.warn("move: another run took over");
     return run.result;
+  } finally {
+    await db
+      .prepare(
+        `DELETE FROM job_leases WHERE name = '${LEASE_NAME}' AND holder = ?1`,
+      )
+      .bind(run.holder)
+      .run();
   }
-  await db
-    .prepare(
-      `DELETE FROM job_leases WHERE name = '${LEASE_NAME}' AND holder = ?1`,
-    )
-    .bind(run.holder)
-    .run();
   const { moved, parts, failed, purged } = run.result;
   if (moved + parts + failed + purged > 0) {
     console.log(

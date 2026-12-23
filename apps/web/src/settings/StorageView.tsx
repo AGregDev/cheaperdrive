@@ -339,6 +339,15 @@ function StorageForm({ settings }: { settings: StorageSettings }): JSX.Element {
   });
   const busy = test.isPending || save.isPending;
 
+  /** Saves, and then forgets the request: it holds the secret key. */
+  const submit = (request: SaveStorageRequest): void => {
+    save.mutate(request, {
+      onSettled: () => {
+        save.reset();
+      },
+    });
+  };
+
   /** Reads the form, or shows what to fix and focuses the first such field. */
   const read = (): SaveStorageRequest | null => {
     setResult(null);
@@ -397,7 +406,7 @@ function StorageForm({ settings }: { settings: StorageSettings }): JSX.Element {
           if (changesBucket(request, settings)) {
             setConfirming(request);
           } else {
-            save.mutate(request);
+            submit(request);
           }
         }}
       >
@@ -479,7 +488,13 @@ function StorageForm({ settings }: { settings: StorageSettings }): JSX.Element {
               isPending={test.isPending}
               onPress={() => {
                 const request = read();
-                if (request?.backend === "s3") test.mutate(request);
+                if (request?.backend === "s3") {
+                  test.mutate(request, {
+                    onSettled: () => {
+                      test.reset();
+                    },
+                  });
+                }
               }}
             >
               Test connection
@@ -513,7 +528,7 @@ function StorageForm({ settings }: { settings: StorageSettings }): JSX.Element {
             <Button
               variant="primary"
               onPress={() => {
-                if (confirming !== null) save.mutate(confirming);
+                if (confirming !== null) submit(confirming);
                 close();
               }}
             >

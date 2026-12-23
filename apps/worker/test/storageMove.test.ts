@@ -14,7 +14,8 @@ import {
   runStorageMove,
   type MoveOptions,
 } from "../src/storageMove";
-import type { StorageProvider } from "../src/storages";
+import { S3Error } from "../src/s3";
+import { StorageUnavailableError, type StorageProvider } from "../src/storages";
 import {
   clearBucket,
   resetUsers,
@@ -383,6 +384,135 @@ describe("switching again", () => {
     now += KEEP_OLD_COPIES_MS;
     await move();
     expect(await count(settings)).toBe(0);
+  });
+});
+
+describe("before old copies are deleted", () => {
+  /** Moves one file to `a` and lets the 7 days pass. */
+  async function moved(n = 1) {
+    const file = await addFile(n);
+    await activate("a");
+    await move();
+    now += KEEP_OLD_COPIES_MS;
+    return file;
+  }
+
+  it.each([
+    ["missing", undefined],
+    ["cut short", new Uint8Array(2)],
+  ])("goes back to the old copy when the new one is %s", async (_, left) => {
+    const file = await moved();
+    bucket("a").objects.clear();
+    if (left !== undefined) {
+      bucket("a").objects.set(file.key, left);
+    }
+    expect(await move()).toMatchObject({ purged: 0, failed: 1 });
+    expect(await locations()).toEqual({ v001: "r2" });
+    expect(await env.BUCKET.head(file.key)).not.toBeNull();
+
+    expect(await move()).toMatchObject({ moved: 1 });
+    expect(bucket("a").objects.get(file.key)).toEqual(file.bytes);
+    now += KEEP_OLD_COPIES_MS - 1;
+    expect((await move()).purged).toBe(0);
+    now += 1;
+    expect((await move()).purged).toBe(1);
+  });
+
+  it("deletes nothing while the new bucket does not answer", async () => {
+    const file = await moved();
+    bucket("a").before = () => {
+      throw new S3Error("HeadObject", 0, "Unknown");
+    };
+    expect((await move()).purged).toBe(0);
+    expect(await env.BUCKET.head(file.key)).not.toBeNull();
+    expect(await locations()).toEqual({ v001: "a" });
+  });
+
+  it("deletes nothing and stays put when both copies are damaged", async () => {
+    const file = await moved();
+    bucket("a").objects.clear();
+    await env.BUCKET.put(file.key, "x");
+    expect(await move()).toMatchObject({ purged: 0, failed: 1 });
+    expect(await env.BUCKET.head(file.key)).not.toBeNull();
+    expect(await locations()).toEqual({ v001: "a" });
+  });
+
+  it("is done when the owner has already deleted the old bucket", async () => {
+    await moved();
+    await activate("b");
+    await move();
+    now += KEEP_OLD_COPIES_MS;
+    bucket("a").before = (operation) => {
+      if (operation === "delete") {
+        throw new S3Error("DeleteObjects", 404, "NoSuchBucket");
+      }
+    };
+    await move();
+    await move();
+    expect(await count("SELECT count(*) AS n FROM object_deletions")).toBe(0);
+  });
+});
+
+describe("a storage that cannot be opened", () => {
+  it("counts as a failure, frees the lease and does not hold up the others", async () => {
+    await addFile(1);
+    await activate("a");
+    await move();
+    await addFile(2);
+    await activate("b");
+    const broken: StorageProvider = {
+      ...storages,
+      byId: (id) =>
+        id === "r2"
+          ? Promise.reject(new StorageUnavailableError("test"))
+          : storages.byId(id),
+    };
+    expect(
+      await runStorageMove(env.DB, broken, { clock: () => now }),
+    ).toMatchObject({ moved: 1, failed: 1 });
+    expect(await locations()).toEqual({ v001: "b", v002: "r2" });
+    expect(
+      await count(
+        "SELECT count(*) AS n FROM storage_copies WHERE attempts = 1",
+      ),
+    ).toBe(1);
+    expect(await count("SELECT count(*) AS n FROM job_leases")).toBe(0);
+  });
+});
+
+describe("copies left from another target", () => {
+  it("are cancelled before their files move, however many there are", async () => {
+    const PART = 5 * 1024 * 1024;
+    for (let n = 1; n <= 7; n += 1) {
+      await addFile(n, PART + n);
+    }
+    await activate("a");
+    bucket("a").before = (operation) => {
+      if (operation === "part") {
+        throw new Error("down");
+      }
+    };
+    for (let run = 0; run < 3; run += 1) {
+      await move({ partSize: PART });
+    }
+    expect(bucket("a").uploads.size).toBe(7);
+    await activate("b");
+    for (let run = 0; run < 3; run += 1) {
+      expect(await move({ partSize: PART })).toMatchObject({ failed: 0 });
+    }
+    expect(bucket("a").uploads.size).toBe(0);
+    expect(new Set(Object.values(await locations()))).toEqual(new Set(["b"]));
+  });
+
+  it("are forgotten when the file has already arrived", async () => {
+    await addFile(1);
+    await activate("a");
+    await move();
+    await env.DB.prepare(
+      "INSERT INTO storage_copies (version_id, target_id, object_key, attempts) VALUES ('v001', 'a', 'files/f1', 1)",
+    ).run();
+    await move();
+    expect(await count("SELECT count(*) AS n FROM storage_copies")).toBe(0);
   });
 });
 

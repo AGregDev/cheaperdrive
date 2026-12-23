@@ -205,6 +205,31 @@ describe("saving a bucket", () => {
     );
   });
 
+  it("saves nothing when another bucket was saved during the test", async () => {
+    remote.before = async (operation) => {
+      if (operation === "delete") {
+        await env.DB.prepare(
+          `INSERT INTO storage_settings (id, backend, is_active, preset, endpoint, bucket, region,
+             ciphertext, iv, key_version, access_key_hint, created_at, updated_at, updated_by)
+           VALUES ('other', 's3', 1, 'custom', 'https://s3.example.com', 'alias', 'x', x'00',
+             x'000000000000000000000000', 1, 'hint', 1, 1, ?1)`,
+        )
+          .bind(owner.id)
+          .run();
+      }
+    };
+    expect(await failure(await call(owner, "PUT", PATH, input))).toMatchObject({
+      status: 409,
+      code: "storage_in_use",
+    });
+    expect(
+      await rows(z.unknown(), "SELECT id, is_active FROM storage_settings"),
+    ).toEqual([{ id: "other", is_active: 1 }]);
+    const events =
+      "SELECT id FROM activity_events WHERE action = 'settings.storage'";
+    expect(await rows(z.unknown(), events)).toEqual([]);
+  });
+
   it("refuses addresses that are not a public HTTPS host", async () => {
     for (const endpoint of [
       "http://s3.example.com",
