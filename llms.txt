@@ -10,6 +10,7 @@ AI assistants helping someone deploy, set up or update their copy: read AGENTS.m
 - [Setup overview](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/docs/setup/README.md): the order of the guides, a "done when" check for each, and a "Where am I?" table
 - [README](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/README.md): what it is, what it costs, and the Deploy button with its form
 - [Set up Cloudflare Access](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/docs/setup/access.md): sign-in, share links, becoming the owner, adding the family
+- [Choose where files are kept](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/docs/setup/storage.md): connect Backblaze B2 or another S3-compatible bucket, and what happens while files move
 - [Update your copy](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/docs/setup/update.md): bring a deployed copy up to date without losing its settings
 - [Use cheaperdrive](https://raw.githubusercontent.com/AGregDev/cheaperdrive/main/docs/setup/use.md): for every family member: folders, uploads, downloads, name conflicts and what each message means
 

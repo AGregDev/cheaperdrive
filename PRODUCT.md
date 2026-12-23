@@ -168,9 +168,9 @@ The table covers storage only. Workers Free allows 100,000 requests/day and 10 m
 
 ## 10. Open questions
 
-1. **Switching backends after data exists.** How do we migrate R2 to B2 (or back) safely: CLI command or documented rclone steps?
+1. **Switching backends after data exists.** Resolved: a job in the Worker moves the files (ADR 0021).
 2. **Hetzner Storage Box after v1.** Cheap, but a WebDAV server without multipart upload, and it changes the key layout.
-3. **B2 egress to Cloudflare.** Does Worker-to-B2 traffic count as free egress to Cloudflare under Backblaze's terms? The 3x free allowance covers normal use anyway.
+3. **B2 egress to Cloudflare.** Does Worker-to-B2 traffic count as free egress to Cloudflare under Backblaze's terms? Backblaze lists Cloudflare as a free-egress partner but does not name Workers. The 3x free allowance covers normal use anyway.
 4. **Workers Free vs Paid.** Is 10 ms CPU per request enough? S3 signing must not hash part bodies in the Worker (for example, use `UNSIGNED-PAYLOAD`). If Paid is needed, the cost section must add $5/month.
 5. **Google One prices change often.** Plan names and prices need a re-check date in the README and in this brief.
 

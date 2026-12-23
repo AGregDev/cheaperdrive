@@ -4,7 +4,7 @@ This page shows how cheaperdrive fits together. It covers the parts, the main re
 
 ## Overview
 
-cheaperdrive is one Cloudflare Worker per family. The Worker serves the React PWA as static assets and a Hono JSON API. It keeps metadata in D1 and file bytes in one bucket: the R2 binding by default, or an S3-compatible bucket (Backblaze B2 recommended). Cloudflare Access sits in front of the whole hostname, except the share-link path `/s/*`.
+cheaperdrive is one Cloudflare Worker per family. The Worker serves the React PWA as static assets and a Hono JSON API. It keeps metadata in D1 and file bytes in one bucket: the R2 binding by default, or an S3-compatible bucket (Backblaze B2 recommended). While files move from one bucket to another, it uses both. Cloudflare Access sits in front of the whole hostname, except the share-link path `/s/*`.
 
 Three rules shape everything below:
 
@@ -56,7 +56,7 @@ flowchart LR
 - **Bucket.** A `StorageAdapter` interface has two implementations: the R2 binding, and S3-compatible requests signed with aws4fetch. Part bodies are not hashed in the Worker (`UNSIGNED-PAYLOAD`). There are no presigned URLs; all bytes pass through the Worker. See ADR 0005 (storage backends): [decisions/0005-storage-backends.md](decisions/0005-storage-backends.md).
 - **Clients.** The PWA and the Rust CLI share one BLAKE3 crate (native in the CLI, WASM in the browser).
 - **Web app look.** The PWA's components live in `apps/web/src/ui/`, built on React Aria and styled only with the tokens in `apps/web/src/design/tokens.css`. Its design system (palette, type, components and named rules) is recorded in [DESIGN.md](../DESIGN.md). A strict CSP means no inline styles: every size comes from a class or a token.
-- **Cron Triggers.** Workers Free allows 5 Cron Triggers per account, Paid 1,000 ([limits](https://developers.cloudflare.com/workers/platform/limits/)). cheaperdrive needs two (hourly and daily), so a family can still run other Workers.
+- **Cron Triggers.** Workers Free allows 5 Cron Triggers per account, Paid 1,000 ([limits](https://developers.cloudflare.com/workers/platform/limits/)). cheaperdrive uses three (every minute for [moving files](#moving-files-between-buckets), hourly and daily), so a family can still run other Workers.
 
 ## Auth
 
@@ -318,6 +318,26 @@ flowchart TB
 - **Retention.** Defaults: keep the last 10 versions or 30 days, trash for 30 days. The exact rule ("or" meaning a version survives if either limit keeps it) is in ADR 0008.
 - **Manifest.** The daily job writes `manifest.json` (tree, names, current version keys) through the storage adapter. The CLI export command rebuilds the tree from the bucket and this file.
 - **Timing.** Cron Triggers run in UTC. A new or changed schedule can take up to 15 minutes to propagate, and runs can be missed meanwhile ([Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)). Every job is idempotent, so a missed or repeated run is harmless.
+
+## Moving files between buckets
+
+ADR: 0021 (storage locations and the move job) [decisions/0021-storage-locations-and-move-job.md](decisions/0021-storage-locations-and-move-job.md). The owner's guide is [setup/storage.md](setup/storage.md).
+
+```mermaid
+flowchart TD
+  O["Owner saves another bucket"] --> P["Probe: write, read, delete; refuse a bucket already in use"]
+  P --> A["New bucket is active: new uploads go there"]
+  A --> T["Every minute: take the lease"]
+  T --> L{"Versions in another storage?"}
+  L -->|"yes, up to 20"| C["Copy to the active bucket, in parts above 64 MiB"]
+  C --> V["Compare the size in the new bucket"]
+  V --> S["One batch: version names the new bucket, old object queued as moved"]
+  L -->|"no, and 7 days since the last copy"| D["Delete the old copies, 500 at a time"]
+  D --> R["Forget the settings of storages nothing uses"]
+```
+
+- **Reads and writes** go to the storage a version or upload session names, so nothing waits for a move.
+- **Settings are owner-only.** `GET` and `PUT /api/settings/storage` and `POST /api/settings/storage/test`. Keys are encrypted with `MASTER_KEY` (ADR 0009) and never returned.
 
 ## Open points
 

@@ -8,7 +8,8 @@ These guides are for the family owner: the person who deploys cheaperdrive to th
 | 2   | [Set up Cloudflare Access](access.md), steps 1 and 2     | `<address>` asks for sign-in, `<address>/s/test` does not                        |
 | 3   | [Set up Cloudflare Access](access.md), steps 3 and 4     | You are signed in and the line under your name says **Owner**                    |
 | 4   | [Set up Cloudflare Access](access.md), step 4, last item | Your family can sign in, each with their own home folder                         |
-| 5   | [Update your copy](update.md), whenever there is news    | `<address>/s/test` shows `{"error":{"code":"not_found","message":"Not found."}}` |
+| 5   | [Choose where files are kept](storage.md), optional      | The Storage page names your bucket and no longer mentions moving files           |
+| 6   | [Update your copy](update.md), whenever there is news    | `<address>/s/test` shows `{"error":{"code":"not_found","message":"Not found."}}` |
 
 Once set up, everyone in the family can follow [Use cheaperdrive](use.md): folders, uploads, downloads and what each message means.
 
@@ -32,6 +33,7 @@ Open these in a private browser window, so you are not signed in already.
 | After sign-in, "Your account is turned off"                         | The owner turned this account off                                       | Ask the owner                                                                                                      |
 | After sign-in, "Folder not found"                                   | The link points to a folder that does not exist or is not yours         | Select **Go to your home folder**                                                                                  |
 | An upload says "Failed: …" or "Not enough space…"                   | See [Use cheaperdrive](use.md#if-something-looks-wrong)                 | Usually **Retry**                                                                                                  |
+| "The storage bucket cannot be reached right now."                   | The bucket's key was deleted, ran out or cannot be read                 | [Storage guide](storage.md#replace-a-key)                                                                          |
 | After sign-in, "Something went wrong"                               | An unexpected error, or cheaperdrive could not be reached               | Select **Try again**. If it stays, [open an issue](https://github.com/AGregDev/cheaperdrive/issues)                |
 | The Cloudflare build failed after an update                         | Usually a line in the wrong place in `wrangler.jsonc`                   | [Update your copy](update.md#if-the-build-fails)                                                                   |
 | The Deploy form says "You must reinstall the Cloudflare GitHub App" | The GitHub app cannot create the new repository                         | [README](../../README.md#deploy), the paragraph below the form table                                               |

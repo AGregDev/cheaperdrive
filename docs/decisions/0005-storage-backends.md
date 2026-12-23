@@ -44,4 +44,4 @@ Bad, costs and risks:
 
 ## Open points
 
-- PRODUCT.md open question 1 (moving data between backends) stays open.
+- PRODUCT.md open question 1 (moving data between backends) is resolved in ADR [0021](0021-storage-locations-and-move-job.md).
