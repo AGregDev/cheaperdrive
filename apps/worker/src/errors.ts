@@ -15,15 +15,19 @@ export const errorStatus: Record<ErrorCode, ContentfulStatusCode> = {
   invalid_request: 400,
   invalid_name: 400,
   part_size_mismatch: 400,
+  storage_test_failed: 400,
   name_conflict: 409,
   upload_not_active: 409,
   upload_incomplete: 409,
+  storage_in_use: 409,
   length_required: 411,
   quota_exceeded: 413,
   file_too_large: 413,
   range_not_satisfiable: 416,
   internal: 500,
   access_not_configured: 503,
+  master_key_not_configured: 503,
+  storage_unavailable: 503,
 };
 
 const defaultMessages: Record<ErrorCode, string> = {
@@ -38,6 +42,9 @@ const defaultMessages: Record<ErrorCode, string> = {
   name_conflict: "Something in this folder already has this name.",
   upload_not_active: "This upload is finished, cancelled or expired.",
   upload_incomplete: "Some parts of this upload have not arrived yet.",
+  storage_test_failed: "The connection test failed.",
+  storage_in_use:
+    "This is a bucket cheaperdrive already uses, under another address.",
   length_required: "Send Content-Length with each part.",
   quota_exceeded: "This file would go over your storage quota.",
   file_too_large: "This file is too large.",
@@ -45,6 +52,10 @@ const defaultMessages: Record<ErrorCode, string> = {
   internal: "Something went wrong. Try again later.",
   access_not_configured:
     "Cloudflare Access is not configured: set ACCESS_TEAM_DOMAIN and ACCESS_AUD.",
+  master_key_not_configured:
+    "MASTER_KEY is not set, so storage keys cannot be saved safely.",
+  storage_unavailable:
+    "The storage bucket cannot be reached right now. Try again later.",
 };
 
 /** Builds a validated {@link ErrorBody} with the default message for `code`. */

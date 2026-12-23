@@ -2,13 +2,13 @@
  * Scheduled jobs (ADR 0019 "Object deletes", docs/architecture.md "Upload").
  *
  * The hourly cron expires stale upload sessions and works through the
- * `object_deletions` outbox. Both jobs take the storage adapter and `now`
+ * `object_deletions` outbox. Both jobs take the storage provider and `now`
  * so tests can inject them. Logs carry counts and error names only, never
  * file names, emails or keys.
  */
 import { z } from "zod";
 import { allRows, d1Message, type Db } from "./db";
-import type { StorageAdapter } from "./storage";
+import type { StorageProvider } from "./storages";
 
 // Workers Free allows 50 subrequests per invocation, and every D1 query,
 // D1 batch and R2 call counts. One hourly run makes at most:
@@ -37,6 +37,7 @@ const ExpiringRow = z.object({
   id: z.string(),
   object_key: z.string(),
   backend_upload_id: z.string().nullable(),
+  storage_id: z.string(),
 });
 
 /** What {@link expireUploads} did. */
@@ -53,7 +54,7 @@ export interface ExpireResult {
  */
 export async function expireUploads(
   db: Db,
-  storage: StorageAdapter,
+  storages: StorageProvider,
   now: number,
 ): Promise<ExpireResult> {
   const candidates = await allRows(
@@ -75,18 +76,18 @@ export async function expireUploads(
   const [, updated] = await db.batch([
     db
       .prepare(
-        `INSERT INTO object_deletions (object_key, queued_at)
-         SELECT s.object_key, ?2 FROM upload_sessions s
+        `INSERT INTO object_deletions (storage_id, object_key, queued_at)
+         SELECT s.storage_id, s.object_key, ?2 FROM upload_sessions s
          WHERE s.id IN (SELECT value FROM json_each(?1)) AND s.status = 'active'
            AND NOT EXISTS (SELECT 1 FROM versions WHERE object_key = s.object_key)
-         ON CONFLICT (object_key) DO NOTHING`,
+         ON CONFLICT (storage_id, object_key) DO NOTHING`,
       )
       .bind(ids, now),
     db
       .prepare(
         `UPDATE upload_sessions SET status = 'expired', updated_at = ?2
          WHERE id IN (SELECT value FROM json_each(?1)) AND status = 'active'
-         RETURNING id, object_key, backend_upload_id`,
+         RETURNING id, object_key, backend_upload_id, storage_id`,
       )
       .bind(ids, now),
   ]);
@@ -97,6 +98,7 @@ export async function expireUploads(
       continue;
     }
     try {
+      const storage = await storages.byId(session.storage_id);
       await storage.abortMultipart(
         session.object_key,
         session.backend_upload_id,
@@ -116,7 +118,11 @@ export async function expireUploads(
   return { expired: sessions.length, abortFailures };
 }
 
-const QueuedRow = z.object({ object_key: z.string(), queued_at: z.number() });
+const QueuedRow = z.object({
+  storage_id: z.string(),
+  object_key: z.string(),
+  queued_at: z.number(),
+});
 
 /** What {@link processObjectDeletions} did. */
 export interface DeletionResult {
@@ -125,7 +131,8 @@ export interface DeletionResult {
 }
 
 /**
- * Deletes up to {@link DELETE_BATCH} queued objects in one storage call. On
+ * Deletes up to {@link DELETE_BATCH} queued objects of one storage in one
+ * call; old copies of moved files are left to the move job. On
  * success their rows go, except a row whose `queued_at` changed meanwhile:
  * a late write re-queued that key, and the next run deletes it again. On
  * failure each row's `attempts` goes up and `last_error` gets a short
@@ -133,32 +140,36 @@ export interface DeletionResult {
  */
 export async function processObjectDeletions(
   db: Db,
-  storage: StorageAdapter,
+  storages: StorageProvider,
   now: number,
 ): Promise<DeletionResult> {
-  const queued = await allRows(
+  const candidates = await allRows(
     QueuedRow,
     db
       .prepare(
-        `SELECT object_key, queued_at FROM object_deletions
-         WHERE queued_at <= ?1 ORDER BY queued_at, object_key LIMIT ?2`,
+        `SELECT storage_id, object_key, queued_at FROM object_deletions
+         WHERE moved = 0 AND queued_at <= ?1
+         ORDER BY attempts, queued_at, object_key LIMIT ?2`,
       )
       .bind(now, DELETE_BATCH),
   );
-  if (queued.length === 0) {
+  // Fewest attempts first, so a broken storage does not hold up the others.
+  const storageId = candidates[0]?.storage_id;
+  if (storageId === undefined) {
     return { deleted: 0, failed: 0 };
   }
+  const queued = candidates.filter((row) => row.storage_id === storageId);
   const keys = queued.map((row) => row.object_key);
   try {
-    await storage.delete(keys);
+    await (await storages.byId(storageId)).delete(keys);
   } catch (error) {
     const reason = `storage delete failed (${error instanceof Error ? error.name : "unknown"})`;
     await db
       .prepare(
         `UPDATE object_deletions SET attempts = attempts + 1, last_error = ?2
-         WHERE object_key IN (SELECT value FROM json_each(?1))`,
+         WHERE storage_id = ?3 AND object_key IN (SELECT value FROM json_each(?1))`,
       )
-      .bind(JSON.stringify(keys), reason)
+      .bind(JSON.stringify(keys), reason, storageId)
       .run();
     console.error(`jobs: ${reason} for ${String(keys.length)} object(s)`);
     return { deleted: 0, failed: keys.length };
@@ -166,11 +177,15 @@ export async function processObjectDeletions(
   await db
     .prepare(
       `DELETE FROM object_deletions AS d
-       WHERE EXISTS (SELECT 1 FROM json_each(?1) AS j
+       WHERE d.storage_id = ?2
+         AND EXISTS (SELECT 1 FROM json_each(?1) AS j
                      WHERE d.object_key = j.value ->> '$[0]'
                        AND d.queued_at = j.value ->> '$[1]')`,
     )
-    .bind(JSON.stringify(queued.map((row) => [row.object_key, row.queued_at])))
+    .bind(
+      JSON.stringify(queued.map((row) => [row.object_key, row.queued_at])),
+      storageId,
+    )
     .run();
   console.log(`jobs: deleted ${String(keys.length)} queued object(s)`);
   return { deleted: keys.length, failed: 0 };
@@ -179,9 +194,9 @@ export async function processObjectDeletions(
 /** The hourly jobs in order: expire sessions first, so their objects go in the same run. */
 export async function runHourlyJobs(
   db: Db,
-  storage: StorageAdapter,
+  storages: StorageProvider,
   now: number,
 ): Promise<void> {
-  await expireUploads(db, storage, now);
-  await processObjectDeletions(db, storage, now);
+  await expireUploads(db, storages, now);
+  await processObjectDeletions(db, storages, now);
 }

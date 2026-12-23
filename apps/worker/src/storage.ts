@@ -4,8 +4,8 @@
  * Every byte passes through the Worker as a stream; nothing here buffers a
  * whole object. Uploads need a known length, so bodies are piped through a
  * `FixedLengthStream`, which also fails the write when the stream ends early
- * or runs long. The S3-compatible adapter (slice 3) implements the same
- * interface.
+ * or runs long. `s3.ts` implements the same interface for S3-compatible
+ * services.
  */
 
 /** A byte range of an object: `length` bytes from `offset`. */
@@ -50,7 +50,7 @@ export interface StorageAdapter {
   /** Stores `length` bytes from `body` under `key` in one request. */
   put(
     key: string,
-    body: ReadableStream<Uint8Array> | null,
+    body: ReadableStream | null,
     length: number,
   ): Promise<ObjectInfo>;
   /** Deletes up to 1,000 keys. Missing keys are not an error. */
@@ -64,7 +64,7 @@ export interface StorageAdapter {
     key: string,
     uploadId: string,
     partNumber: number,
-    body: ReadableStream<Uint8Array>,
+    body: ReadableStream,
     length: number,
   ): Promise<StoredPart>;
   /** Joins the parts, in part-number order, into the final object. */
@@ -81,10 +81,10 @@ export interface StorageAdapter {
  * Pipes `body` through a `FixedLengthStream`, so the backend sees a stream
  * of known length. A short or long body makes the write fail.
  */
-function withLength(
-  body: ReadableStream<Uint8Array>,
+export function withLength(
+  body: ReadableStream,
   length: number,
-): ReadableStream<Uint8Array> {
+): ReadableStream {
   const { readable, writable } = new FixedLengthStream(length);
   // A failed pipe errors `readable`, which fails the backend call that reads
   // it; the rejection itself carries nothing more.
@@ -167,12 +167,4 @@ export function r2Storage(bucket: R2Bucket): StorageAdapter {
       await bucket.resumeMultipartUpload(key, uploadId).abort();
     },
   };
-}
-
-/**
- * The storage backend for this request. Slice 2 always uses the R2 binding;
- * slice 3 reads the active row of `storage_settings` here.
- */
-export function storageFor(env: Env): StorageAdapter {
-  return r2Storage(env.BUCKET);
 }

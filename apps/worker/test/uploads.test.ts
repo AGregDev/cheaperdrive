@@ -31,6 +31,7 @@ import { uuidv7 } from "../src/uuid";
 import {
   api,
   clearBucket,
+  only,
   resetUsers,
   rows,
   signIn,
@@ -60,8 +61,13 @@ function spyStorage(): { storage: StorageAdapter; calls: string[] } {
   };
 }
 
+/** The app on one storage backend. */
+function appWith(options: { storage: () => StorageAdapter }) {
+  return createApp({ storage: () => only(options.storage()) });
+}
+
 let spy = spyStorage();
-let app = createApp({ storage: () => spy.storage });
+let app = appWith({ storage: () => spy.storage });
 let alex: TestUser;
 
 async function expectError(
@@ -232,7 +238,7 @@ beforeEach(async () => {
   await resetUsers();
   await clearBucket();
   spy = spyStorage();
-  app = createApp({ storage: () => spy.storage });
+  app = appWith({ storage: () => spy.storage });
   alex = await signIn(app, "alex@example.com");
 });
 
@@ -591,14 +597,14 @@ describe("PUT /api/uploads/{id}/parts/{n}", () => {
           if (chunk === undefined || chunk.done) {
             break;
           }
-          received += chunk.value.length;
+          received += z.instanceof(Uint8Array).parse(chunk.value).length;
           // Only now does the client produce the rest of the body.
           firstChunkStored.resolve(undefined);
         }
         return { key, size: length, etag: "streamed" };
       },
     };
-    const streamingApp = createApp({ storage: () => streaming });
+    const streamingApp = appWith({ storage: () => streaming });
     const session = await started(alex, "stream.bin", 20);
     const body = new ReadableStream<Uint8Array>(
       {
@@ -981,7 +987,7 @@ describe("objects of sessions that never commit", () => {
     "deletes a multipart object assembled before a name_conflict, once cancelled",
     SLOW,
     async () => {
-      app = createApp({
+      app = appWith({
         storage: () => afterAssembly(() => takeName(alex, "big.bin")),
       });
       const bytes = pattern(MIN_PART_SIZE + 1);
@@ -994,7 +1000,7 @@ describe("objects of sessions that never commit", () => {
       });
 
       expect((await cancel(alex, session.id)).status).toBe(204);
-      await runHourlyJobs(env.DB, r2Storage(env.BUCKET), Date.now());
+      await runHourlyJobs(env.DB, only(r2Storage(env.BUCKET)), Date.now());
       expect(await fileAndObject(session)).toEqual({
         row: false,
         object: false,
@@ -1008,7 +1014,7 @@ describe("objects of sessions that never commit", () => {
     "deletes a multipart object assembled before a quota_exceeded, once expired",
     SLOW,
     async () => {
-      app = createApp({
+      app = appWith({
         storage: () => afterAssembly(() => setQuota(alex, 1)),
       });
       const bytes = pattern(MIN_PART_SIZE + 1);
@@ -1026,7 +1032,7 @@ describe("objects of sessions that never commit", () => {
 
       await runHourlyJobs(
         env.DB,
-        r2Storage(env.BUCKET),
+        only(r2Storage(env.BUCKET)),
         Date.now() + 10 * DAY_MS,
       );
       expect((await getSession(alex, session.id)).status).toBe("expired");
@@ -1040,7 +1046,7 @@ describe("objects of sessions that never commit", () => {
   );
 
   it("deletes the empty object of a partCount 0 session after a conflict and a cancel", async () => {
-    app = createApp({
+    app = appWith({
       storage: () => afterAssembly(() => takeName(alex, "empty.txt")),
     });
     const session = await started(alex, "empty.txt", 0);
@@ -1048,7 +1054,7 @@ describe("objects of sessions that never commit", () => {
     expect(await fileAndObject(session)).toEqual({ row: false, object: true });
 
     expect((await cancel(alex, session.id)).status).toBe(204);
-    await runHourlyJobs(env.DB, r2Storage(env.BUCKET), Date.now());
+    await runHourlyJobs(env.DB, only(r2Storage(env.BUCKET)), Date.now());
     expect(await fileAndObject(session)).toEqual({
       row: false,
       object: false,
@@ -1060,7 +1066,7 @@ describe("objects of sessions that never commit", () => {
     SLOW,
     async () => {
       const counted = countingStorage();
-      app = createApp({ storage: () => counted.storage });
+      app = appWith({ storage: () => counted.storage });
       const bytes = pattern(MIN_PART_SIZE + 1);
       const session = await started(alex, "big.bin", bytes.length);
       const empty = await started(alex, "empty.txt", 0);
@@ -1092,7 +1098,7 @@ describe("complete against cancel", () => {
     SLOW,
     async () => {
       const paused = gate();
-      app = createApp({ storage: () => afterAssembly(paused.pass) });
+      app = appWith({ storage: () => afterAssembly(paused.pass) });
       const bytes = pattern(MIN_PART_SIZE + 1);
       const session = await started(alex, "big.bin", bytes.length);
       await sendAll(alex, session, bytes);
@@ -1104,7 +1110,7 @@ describe("complete against cancel", () => {
       paused.release.resolve(undefined);
       await expectError(await completing, 409, "upload_not_active");
       // The completion queued the object it had assembled.
-      await runHourlyJobs(env.DB, r2Storage(env.BUCKET), Date.now());
+      await runHourlyJobs(env.DB, only(r2Storage(env.BUCKET)), Date.now());
       expect(await fileAndObject(session)).toEqual({
         row: false,
         object: false,
@@ -1119,7 +1125,7 @@ describe("complete against cancel", () => {
     const session = await started(alex, "a.bin", 3);
     await sendAll(alex, session, pattern(3));
     // The cancel stops in its immediate delete, after its batch.
-    const cancelApp = createApp({
+    const cancelApp = appWith({
       storage: () =>
         countingStorage({
           async delete(keys) {
@@ -1142,7 +1148,7 @@ describe("complete against cancel", () => {
     );
     paused.release.resolve(undefined);
     expect((await cancelling).status).toBe(204);
-    await runHourlyJobs(env.DB, r2, Date.now());
+    await runHourlyJobs(env.DB, only(r2), Date.now());
     expect(await fileAndObject(session)).toEqual({
       row: false,
       object: false,
@@ -1156,13 +1162,17 @@ describe("complete against cancel", () => {
     const key = `files/${session.fileId}`;
     // Between the cancel's storage delete and its queue cleanup, a late
     // one-part write lands and re-queues the key.
-    const cancelApp = createApp({
+    const cancelApp = appWith({
       storage: () =>
         countingStorage({
           async delete(keys) {
             await r2.delete(keys);
             await env.BUCKET.put(key, "late");
-            await queueLateObjectStatement(env.DB, key, Date.now()).run();
+            await queueLateObjectStatement(
+              env.DB,
+              { object_key: key, storage_id: "r2" },
+              Date.now(),
+            ).run();
           },
         }).storage,
     });
@@ -1171,7 +1181,7 @@ describe("complete against cancel", () => {
         .status,
     ).toBe(204);
     expect(await outbox()).toEqual([key]);
-    await runHourlyJobs(env.DB, r2, Date.now() + 1000);
+    await runHourlyJobs(env.DB, only(r2), Date.now() + 1000);
     expect(await env.BUCKET.head(key)).toBeNull();
     expect(await outbox()).toEqual([]);
   });
@@ -1194,7 +1204,7 @@ describe("complete against cancel", () => {
       expect([204, 409]).toContain(cancelled.status);
       // Exactly one of them won.
       expect(completed.status === 201).toBe(cancelled.status === 409);
-      await runHourlyJobs(env.DB, r2Storage(env.BUCKET), Date.now());
+      await runHourlyJobs(env.DB, only(r2Storage(env.BUCKET)), Date.now());
       const state = await fileAndObject(session);
       expect(state.row).toBe(state.object);
       expect(state.row).toBe(completed.status === 201);
@@ -1208,7 +1218,7 @@ describe("re-sent part of a one-part upload", () => {
     const r2 = r2Storage(env.BUCKET);
     let target = "";
     let puts = 0;
-    app = createApp({
+    app = appWith({
       storage: () =>
         countingStorage({
           async put(key, body, length) {

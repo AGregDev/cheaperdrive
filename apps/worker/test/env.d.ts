@@ -8,6 +8,8 @@ declare namespace Cloudflare {
     ACCESS_TEAM_DOMAIN: string;
     /** Set by vitest.config.ts to the fake Access AUD tag. */
     ACCESS_AUD: string;
+    /** Unset in tests unless a test sets it. */
+    MASTER_KEY: string;
     /** Empty in tests unless a test sets it. */
     DEV_ACCESS_EMAIL: string;
   }

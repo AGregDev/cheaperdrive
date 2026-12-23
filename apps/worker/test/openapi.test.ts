@@ -89,6 +89,10 @@ describe("OpenAPI document", () => {
       "FolderListing",
       "Health",
       "Me",
+      "S3StorageInput",
+      "SaveStorageRequest",
+      "StorageSettings",
+      "StorageTestResult",
       "UploadSession",
       "UploadedPart",
     ]);

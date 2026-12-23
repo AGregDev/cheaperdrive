@@ -31,10 +31,17 @@ import {
   commonErrors,
   userSecurity,
   type AppEnv,
+  type OpenS3,
 } from "./routing";
 import { HealthSchema, MeSchema } from "./schemas";
 import { devAccessEmail, parseAccessSettings } from "./settings";
-import { storageFor, type StorageAdapter } from "./storage";
+import { S3Error, s3Storage } from "./s3";
+import { registerStorageRoutes } from "./storageRoutes";
+import {
+  storagesFor,
+  StorageUnavailableError,
+  type StorageProvider,
+} from "./storages";
 import { registerUploadRoutes } from "./uploads";
 import { createUser, findUser, touchLastSeen } from "./users";
 
@@ -46,8 +53,10 @@ export interface AppOptions {
   jwks?: JwksFactory;
   /** Most entries per folder listing page. Default: `LISTING_PAGE_SIZE`. */
   listingPageSize?: number;
-  /** The storage backend for an environment. Default: {@link storageFor}. */
-  storage?: (env: Env) => StorageAdapter;
+  /** The storages of an environment. Default: {@link storagesFor}. */
+  storage?: (env: Env) => StorageProvider;
+  /** Opens a bucket from the storage settings form. Default: {@link s3Storage}. */
+  openS3?: OpenS3;
 }
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -220,7 +229,8 @@ export function createApp(options: AppOptions = {}): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>({ defaultHook: validationHook });
   const routeOptions = {
     listingPageSize: options.listingPageSize ?? LISTING_PAGE_SIZE,
-    storage: options.storage ?? storageFor,
+    storage: options.storage ?? storagesFor,
+    openS3: options.openS3 ?? s3Storage,
   };
 
   app.openAPIRegistry.registerComponent(
@@ -260,6 +270,7 @@ export function createApp(options: AppOptions = {}): OpenAPIHono<AppEnv> {
   registerFolderRoutes(app, routeOptions);
   registerUploadRoutes(app, routeOptions);
   registerFileRoutes(app, routeOptions);
+  registerStorageRoutes(app, routeOptions);
 
   // Unknown /api/* paths, and every /s/* path until share links exist.
   app.notFound((c) => errorResponse(c, "not_found"));
@@ -271,6 +282,11 @@ export function createApp(options: AppOptions = {}): OpenAPIHono<AppEnv> {
     // Hono's own request checks: malformed JSON, an unsupported media type.
     if (error instanceof HTTPException && error.status < 500) {
       return errorResponse(c, "invalid_request");
+    }
+    if (error instanceof S3Error || error instanceof StorageUnavailableError) {
+      // Both messages are built without keys, names or service text.
+      console.error(error.message);
+      return errorResponse(c, "storage_unavailable");
     }
     console.error(`unhandled error: ${error.name}: ${error.message}`);
     return errorResponse(c, "internal");

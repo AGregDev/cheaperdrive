@@ -27,6 +27,7 @@ import { queueLateObjectStatement, UPLOAD_TTL_MS } from "../src/uploads";
 import {
   api,
   clearBucket,
+  only,
   resetUsers,
   rows,
   signIn,
@@ -111,13 +112,13 @@ describe("expireUploads", () => {
     await sendPart(session, 2, Uint8Array.of(1));
     const { storage, aborts } = countingStorage();
 
-    expect(await expireUploads(env.DB, storage, Date.now())).toEqual({
+    expect(await expireUploads(env.DB, only(storage), Date.now())).toEqual({
       expired: 0,
       abortFailures: 0,
     });
     expect(await statusOf(session.id)).toBe("active");
 
-    expect(await expireUploads(env.DB, storage, later())).toEqual({
+    expect(await expireUploads(env.DB, only(storage), later())).toEqual({
       expired: 1,
       abortFailures: 0,
     });
@@ -128,7 +129,9 @@ describe("expireUploads", () => {
       { object_key: `files/${session.fileId}`, attempts: 0, last_error: null },
     ]);
     // Nothing left to do on the next run.
-    expect((await expireUploads(env.DB, storage, later())).expired).toBe(0);
+    expect((await expireUploads(env.DB, only(storage), later())).expired).toBe(
+      0,
+    );
   });
 
   it("expires one-part uploads and queues their keys, which the outbox deletes", async () => {
@@ -137,7 +140,9 @@ describe("expireUploads", () => {
     const unsent = await startUpload(4);
     const { storage, aborts } = countingStorage();
 
-    expect((await expireUploads(env.DB, storage, later())).expired).toBe(2);
+    expect((await expireUploads(env.DB, only(storage), later())).expired).toBe(
+      2,
+    );
     expect(aborts).toEqual([]);
     expect(await statusOf(unsent.id)).toBe("expired");
     expect(await queued()).toEqual(
@@ -151,7 +156,9 @@ describe("expireUploads", () => {
     );
     expect(await env.BUCKET.head(`files/${stored.fileId}`)).not.toBeNull();
 
-    expect(await processObjectDeletions(env.DB, storage, later())).toEqual({
+    expect(
+      await processObjectDeletions(env.DB, only(storage), later()),
+    ).toEqual({
       deleted: 2,
       failed: 0,
     });
@@ -167,7 +174,7 @@ describe("expireUploads", () => {
       abortMultipart: () =>
         Promise.reject(new Error("abortMultipartUpload: NoSuchUpload (10024)")),
     };
-    expect(await expireUploads(env.DB, storage, later())).toEqual({
+    expect(await expireUploads(env.DB, only(storage), later())).toEqual({
       expired: 1,
       abortFailures: 0,
     });
@@ -198,11 +205,15 @@ describe("processObjectDeletions", () => {
           new TypeError("secret-token-123 failed for vacation.jpg"),
         ),
     };
-    expect(await processObjectDeletions(env.DB, failing, Date.now())).toEqual({
+    expect(
+      await processObjectDeletions(env.DB, only(failing), Date.now()),
+    ).toEqual({
       deleted: 0,
       failed: 1,
     });
-    expect(await processObjectDeletions(env.DB, failing, Date.now())).toEqual({
+    expect(
+      await processObjectDeletions(env.DB, only(failing), Date.now()),
+    ).toEqual({
       deleted: 0,
       failed: 1,
     });
@@ -215,7 +226,11 @@ describe("processObjectDeletions", () => {
     error.mockRestore();
 
     expect(
-      await processObjectDeletions(env.DB, r2Storage(env.BUCKET), Date.now()),
+      await processObjectDeletions(
+        env.DB,
+        only(r2Storage(env.BUCKET)),
+        Date.now(),
+      ),
     ).toEqual({ deleted: 1, failed: 0 });
     expect(await env.BUCKET.head("files/orphan")).toBeNull();
     expect(await queued()).toEqual([]);
@@ -233,17 +248,23 @@ describe("processObjectDeletions", () => {
         await r2.delete(keys);
         // A late one-part write lands after the delete.
         await env.BUCKET.put("files/late", "late bytes");
-        await queueLateObjectStatement(env.DB, "files/late", Date.now()).run();
+        await queueLateObjectStatement(
+          env.DB,
+          { object_key: "files/late", storage_id: "r2" },
+          Date.now(),
+        ).run();
       },
     };
-    expect(await processObjectDeletions(env.DB, racing, Date.now())).toEqual({
+    expect(
+      await processObjectDeletions(env.DB, only(racing), Date.now()),
+    ).toEqual({
       deleted: 1,
       failed: 0,
     });
     expect(await queued()).toEqual([
       { object_key: "files/late", attempts: 0, last_error: null },
     ]);
-    expect(await processObjectDeletions(env.DB, r2, Date.now())).toEqual({
+    expect(await processObjectDeletions(env.DB, only(r2), Date.now())).toEqual({
       deleted: 1,
       failed: 0,
     });
@@ -253,7 +274,11 @@ describe("processObjectDeletions", () => {
 
   it("does nothing on an empty queue", async () => {
     expect(
-      await processObjectDeletions(env.DB, r2Storage(env.BUCKET), Date.now()),
+      await processObjectDeletions(
+        env.DB,
+        only(r2Storage(env.BUCKET)),
+        Date.now(),
+      ),
     ).toEqual({ deleted: 0, failed: 0 });
   });
 });
@@ -368,7 +393,7 @@ describe("hourly subrequest budget", () => {
     for (let run = 0; run < 4; run += 1) {
       const counting = countingDb();
       const before = fake.calls.length;
-      await runHourlyJobs(counting.db, fake.storage, now + 1);
+      await runHourlyJobs(counting.db, only(fake.storage), now + 1);
       perRun.push({
         storage: fake.calls.length - before,
         d1: counting.calls(),

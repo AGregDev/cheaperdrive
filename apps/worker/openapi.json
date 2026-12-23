@@ -92,6 +92,10 @@
                   "file_too_large",
                   "range_not_satisfiable",
                   "access_not_configured",
+                  "storage_test_failed",
+                  "storage_in_use",
+                  "master_key_not_configured",
+                  "storage_unavailable",
                   "internal"
                 ]
               },
@@ -441,6 +445,211 @@
           }
         },
         "required": ["blake3"]
+      },
+      "StorageSettings": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "backend": {
+                    "type": "string",
+                    "enum": ["r2"]
+                  }
+                },
+                "required": ["backend"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "backend": {
+                    "type": "string",
+                    "enum": ["s3"]
+                  },
+                  "preset": {
+                    "type": "string",
+                    "enum": ["b2", "custom"]
+                  },
+                  "endpoint": {
+                    "type": "string"
+                  },
+                  "bucket": {
+                    "type": "string"
+                  },
+                  "region": {
+                    "type": "string"
+                  },
+                  "accessKeyHint": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "backend",
+                  "preset",
+                  "endpoint",
+                  "bucket",
+                  "region",
+                  "accessKeyHint",
+                  "updatedAt"
+                ]
+              }
+            ]
+          },
+          "canStoreKeys": {
+            "type": "boolean"
+          },
+          "move": {
+            "type": ["object", "null"],
+            "properties": {
+              "filesLeft": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "bytesLeft": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "filesFailing": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": ["filesLeft", "bytesLeft", "filesFailing"]
+          },
+          "oldCopies": {
+            "type": ["object", "null"],
+            "properties": {
+              "files": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "deleteAfter": {
+                "type": ["integer", "null"],
+                "minimum": 0
+              }
+            },
+            "required": ["files", "deleteAfter"]
+          }
+        },
+        "required": ["active", "canStoreKeys", "move", "oldCopies"]
+      },
+      "StorageTestResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [true]
+          }
+        },
+        "required": ["ok"]
+      },
+      "S3StorageInput": {
+        "type": "object",
+        "properties": {
+          "backend": {
+            "type": "string",
+            "enum": ["s3"]
+          },
+          "preset": {
+            "type": "string",
+            "enum": ["b2", "custom"]
+          },
+          "endpoint": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "bucket": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9.-]{1,61}[A-Za-z0-9]$/u"
+          },
+          "region": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{1,64}$/u"
+          },
+          "accessKeyId": {
+            "type": "string",
+            "maxLength": 256,
+            "pattern": "^[\\x21-\\x7e]+$/u"
+          },
+          "secretAccessKey": {
+            "type": "string",
+            "maxLength": 256,
+            "pattern": "^[\\x21-\\x7e]+$/u"
+          }
+        },
+        "required": [
+          "backend",
+          "preset",
+          "endpoint",
+          "bucket",
+          "region",
+          "accessKeyId",
+          "secretAccessKey"
+        ]
+      },
+      "SaveStorageRequest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "backend": {
+                "type": "string",
+                "enum": ["r2"]
+              }
+            },
+            "required": ["backend"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "backend": {
+                "type": "string",
+                "enum": ["s3"]
+              },
+              "preset": {
+                "type": "string",
+                "enum": ["b2", "custom"]
+              },
+              "endpoint": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "bucket": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9.-]{1,61}[A-Za-z0-9]$/u"
+              },
+              "region": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9-]{1,64}$/u"
+              },
+              "accessKeyId": {
+                "type": "string",
+                "maxLength": 256,
+                "pattern": "^[\\x21-\\x7e]+$/u"
+              },
+              "secretAccessKey": {
+                "type": "string",
+                "maxLength": 256,
+                "pattern": "^[\\x21-\\x7e]+$/u"
+              }
+            },
+            "required": [
+              "backend",
+              "preset",
+              "endpoint",
+              "bucket",
+              "region",
+              "accessKeyId",
+              "secretAccessKey"
+            ]
+          }
+        ]
       }
     },
     "parameters": {}
@@ -1497,6 +1706,243 @@
           },
           "416": {
             "description": "`range_not_satisfiable`: the range lies outside the file; `Content-Range` gives the size.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: an unexpected failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`access_not_configured`: ACCESS_TEAM_DOMAIN or ACCESS_AUD is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/storage": {
+      "get": {
+        "summary": "Read the storage settings",
+        "description": "Owner only. Where new files go, and how far a move between buckets has come. Keys are never returned.",
+        "security": [
+          {
+            "cloudflareAccess": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: no Access token, or one that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: only the owner may use this route, and no service token; `csrf_rejected`: `Origin` is missing or another origin; `account_disabled`: the owner disabled this account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: an unexpected failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`access_not_configured`: ACCESS_TEAM_DOMAIN or ACCESS_AUD is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Choose where files are kept",
+        "description": "Owner only. Tests the bucket, then sends new files there. Existing files are copied in the background and stay usable; the old copies are deleted 7 days after the last file was copied. Saving the bucket in use again replaces its key.",
+        "security": [
+          {
+            "cloudflareAccess": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveStorageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`storage_test_failed`: a check failed, `message` says which; `invalid_request`: a malformed body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: no Access token, or one that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: only the owner may use this route, and no service token; `csrf_rejected`: `Origin` is missing or another origin; `account_disabled`: the owner disabled this account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`storage_in_use`: this is a bucket the family already uses, under another address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: an unexpected failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`master_key_not_configured`: MASTER_KEY is missing or malformed; `storage_unavailable`: the bucket in use now cannot be reached; `access_not_configured`: ACCESS_TEAM_DOMAIN or ACCESS_AUD is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/storage/test": {
+      "post": {
+        "summary": "Test a bucket",
+        "description": "Owner only. Writes, reads and deletes a small test object. Saves nothing.",
+        "security": [
+          {
+            "cloudflareAccess": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/S3StorageInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Every check passed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageTestResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`storage_test_failed`: a check failed, `message` says which; `invalid_request`: a malformed body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: no Access token, or one that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: only the owner may use this route, and no service token; `csrf_rejected`: `Origin` is missing or another origin; `account_disabled`: the owner disabled this account.",
             "content": {
               "application/json": {
                 "schema": {

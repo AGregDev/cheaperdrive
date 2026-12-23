@@ -15,6 +15,7 @@ export {
   nameProblemMessages,
   type NameProblem,
 } from "./names";
+export * from "./storage";
 
 /** Machine-readable error codes, sent in `error.code`. */
 export const ErrorCode = z.enum([
@@ -50,6 +51,14 @@ export const ErrorCode = z.enum([
   "range_not_satisfiable",
   /** 503: ACCESS_TEAM_DOMAIN or ACCESS_AUD is missing, so the Worker refuses every API request. */
   "access_not_configured",
+  /** 400: a storage bucket failed the connection test; `message` says why. */
+  "storage_test_failed",
+  /** 409: the family already uses this bucket, under another address. */
+  "storage_in_use",
+  /** 503: MASTER_KEY is missing or malformed, so S3 keys cannot be stored. */
+  "master_key_not_configured",
+  /** 503: the bucket cannot be reached, or its stored key does not work. */
+  "storage_unavailable",
   /** 500: an unexpected failure; details are logged, never sent. */
   "internal",
 ]);
