@@ -453,6 +453,7 @@ describe("under /s/", () => {
     const token = newShareToken();
     await expectDead(await visit(`/s/${token}`));
     await expectDead(await visit(`/s/${token}.`));
+    await expectDead(await visit(`/s/${token}/`));
     await expectDead(await visit(`/s/${token.slice(0, 20)}`));
     await expectApiError(await visit("/s/test"), "not_found");
   });
