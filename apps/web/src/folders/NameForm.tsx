@@ -1,4 +1,4 @@
-// The form that asks for one name, used by New folder and Rename.
+// The form that asks for one name: a new folder's, or a new one for something.
 
 import { nameProblem, nameProblemMessages } from "@cheaperdrive/api";
 import { useMutation } from "@tanstack/react-query";
@@ -30,10 +30,18 @@ export interface NameFormProps {
   submitLabel: string;
   /** Shown when saving failed for a reason the field cannot show. */
   failedMessage: string;
+  /** Why a name cannot be used, or undefined. Default: the rules for items. */
+  problemWith?: (name: string) => string | undefined;
   /** Saves the name; rejects with an {@link ApiError}. */
   save: (name: string) => Promise<unknown>;
   /** Closes the dialog. */
   onDone: () => void;
+}
+
+/** What the shared rules for files and folders say about a name. */
+function itemNameProblem(name: string): string | undefined {
+  const problem = nameProblem(name);
+  return problem === undefined ? undefined : nameProblemMessages[problem];
 }
 
 /**
@@ -46,6 +54,7 @@ export function NameForm({
   selectedLength = 0,
   submitLabel,
   failedMessage,
+  problemWith = itemNameProblem,
   save,
   onDone,
 }: NameFormProps): JSX.Element {
@@ -81,9 +90,9 @@ export function NameForm({
     event.preventDefault();
     if (saving.isPending) return;
     setFormError(null);
-    const problem = nameProblem(name);
+    const problem = problemWith(name);
     if (problem !== undefined) {
-      setFieldError(nameProblemMessages[problem]);
+      setFieldError(problem);
       inputRef.current?.focus();
       return;
     }

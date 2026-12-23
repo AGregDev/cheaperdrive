@@ -8,6 +8,9 @@ import {
   type CreateFolderRequest,
   type CreateShareRequest,
   type CreateUploadRequest,
+  Device,
+  DeviceList,
+  type DeviceRequest,
   ErrorBody,
   type EmptyTrashRequest,
   type ErrorCode,
@@ -267,6 +270,22 @@ export interface ApiClient {
    * @param shareId The link.
    */
   revokeShare(shareId: string): Promise<void>;
+  /**
+   * `GET /api/devices`: the signed-in user's connected PCs, by name.
+   * @param signal Aborts the request.
+   */
+  listDevices(signal?: AbortSignal): Promise<DeviceList>;
+  /**
+   * `PATCH /api/devices/{id}`: gives a PC a new name.
+   * @param deviceId The PC.
+   * @param request The new name.
+   */
+  renameDevice(deviceId: string, request: DeviceRequest): Promise<Device>;
+  /**
+   * `DELETE /api/devices/{id}`: disconnects a PC.
+   * @param deviceId The PC.
+   */
+  disconnectDevice(deviceId: string): Promise<void>;
 }
 
 /**
@@ -431,6 +450,17 @@ export function createApiClient(fetchFn: FetchLike = fetch): ApiClient {
       ),
     revokeShare: async (shareId) => {
       await request(`/api/shares/${encodeURIComponent(shareId)}`, NoContent, {
+        method: "DELETE",
+      });
+    },
+    listDevices: (signal) => request("/api/devices", DeviceList, { signal }),
+    renameDevice: (deviceId, body) =>
+      request(`/api/devices/${encodeURIComponent(deviceId)}`, Device, {
+        method: "PATCH",
+        body,
+      }),
+    disconnectDevice: async (deviceId) => {
+      await request(`/api/devices/${encodeURIComponent(deviceId)}`, NoContent, {
         method: "DELETE",
       });
     },
