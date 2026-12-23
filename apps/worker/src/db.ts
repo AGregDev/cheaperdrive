@@ -35,13 +35,18 @@ export function d1Message(error: unknown): string {
 }
 
 /**
- * True when `error` is a name clash: a UNIQUE failure on `index` or the
- * `name_conflict` raised by the file-versus-folder triggers.
+ * The ways SQLite reports a name clash. It names the index only when that has
+ * an expression in it, as `folders_live_name` does, else the columns. The
+ * triggers that compare files with folders raise `name_conflict`.
  */
-export function isNameConflict(error: unknown, index: string): boolean {
+const NAME_CONFLICTS = [
+  "UNIQUE constraint failed: index 'folders_live_name'",
+  "UNIQUE constraint failed: files.folder_id, files.name_key",
+  "name_conflict",
+];
+
+/** True when `error` says that a live file or folder already has the name. */
+export function isNameConflict(error: unknown): boolean {
   const message = d1Message(error);
-  return (
-    message.includes(`UNIQUE constraint failed: index '${index}'`) ||
-    message.includes("name_conflict")
-  );
+  return NAME_CONFLICTS.some((text) => message.includes(text));
 }

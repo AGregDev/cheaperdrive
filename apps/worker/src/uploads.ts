@@ -533,7 +533,7 @@ export async function completeUpload(
       try {
         return await commitFile(db, session, name, input.blake3, now);
       } catch (error) {
-        if (!isNameConflict(error, "files_live_name")) {
+        if (!isNameConflict(error)) {
           throw error;
         }
         if (input.onConflict === "fail" || attempt >= MAX_COMPLETE_ATTEMPTS) {

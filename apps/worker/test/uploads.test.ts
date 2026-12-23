@@ -1061,6 +1061,22 @@ describe("objects of sessions that never commit", () => {
     });
   });
 
+  it("handles a file, not only a folder, that takes the name during assembly", async () => {
+    await upload(alex, "other.txt", pattern(1));
+    app = appWith({
+      storage: () =>
+        afterAssembly(async () => {
+          await env.DB.prepare(
+            "UPDATE files SET name = 'empty.txt', name_key = 'empty.txt' WHERE name = 'other.txt'",
+          ).run();
+        }),
+    });
+    const session = await started(alex, "empty.txt", 0);
+    const done = await complete(alex, session.id, "rename");
+    expect(done.status).toBe(201);
+    expect(FileEntry.parse(await done.json()).name).toBe("empty (2).txt");
+  });
+
   it(
     "answers the name and quota pre-checks before any storage call",
     SLOW,
