@@ -1,5 +1,7 @@
 //! The `cheaperdrive` command line tool.
 
+mod connection;
+
 use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -10,7 +12,7 @@ use clap::{Parser, Subcommand};
 use tracing::{debug, error};
 use tracing_subscriber::filter::LevelFilter;
 
-/// Back up and export a cheaperdrive.
+/// Connect this PC to a cheaperdrive, back up and export.
 #[derive(Debug, Parser)]
 #[command(version, about)]
 struct Cli {
@@ -24,6 +26,18 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Connect this PC: sign in with the browser.
+    Connect {
+        /// The address, for example `https://drive.example.com`.
+        address: String,
+        /// The PC's name in cheaperdrive. The default is the computer's name.
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Show what this PC is connected to.
+    Status,
+    /// Disconnect this PC and forget its sign-in.
+    Disconnect,
     /// Print the BLAKE3 hash of each file.
     Hash {
         /// Files to hash.
@@ -65,6 +79,9 @@ fn run_hash(paths: &[PathBuf]) -> Result<()> {
 
 fn run(cli: Cli) -> Result<()> {
     match cli.command {
+        Command::Connect { address, name } => connection::connect(&address, name),
+        Command::Status => connection::status(),
+        Command::Disconnect => connection::disconnect(),
         Command::Hash { paths } => run_hash(&paths),
         Command::Backup => bail!("backup is not implemented yet"),
         Command::Export => bail!("export is not implemented yet"),
