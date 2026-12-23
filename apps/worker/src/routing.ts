@@ -2,7 +2,9 @@
  * Pieces shared by every route module: the Hono environment, the OpenAPI
  * security scheme and the documented error responses.
  */
+import type { S3Config } from "./s3";
 import type { StorageAdapter } from "./storage";
+import type { StorageProvider } from "./storages";
 import { ErrorBodySchema } from "./schemas";
 import type { CurrentUser } from "./users";
 
@@ -21,12 +23,17 @@ export const ACCESS_SECURITY_SCHEME = "cloudflareAccess";
 /** The `security` of every route that needs a signed-in user. */
 export const userSecurity = [{ [ACCESS_SECURITY_SCHEME]: [] }];
 
+/** Opens an S3-compatible bucket; tests replace it. */
+export type OpenS3 = (config: S3Config) => StorageAdapter;
+
 /** What route modules need from the app's options. */
 export interface RouteOptions {
   /** Most entries in one folder listing page. */
   listingPageSize: number;
-  /** The storage backend for a request's environment. */
-  storage: (env: Env) => StorageAdapter;
+  /** The storages of a request's environment. */
+  storage: (env: Env) => StorageProvider;
+  /** Opens the bucket the owner is testing or saving. */
+  openS3: OpenS3;
 }
 
 /** A documented JSON error response. */

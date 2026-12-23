@@ -11,6 +11,8 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import { importJWK, SignJWT, type JWTPayload } from "jose";
 import { z } from "zod";
 import type { AppEnv } from "../src/app";
+import type { StorageAdapter } from "../src/storage";
+import { R2_STORAGE_ID, type StorageProvider } from "../src/storages";
 
 /** The fake Access team from vitest.config.ts. */
 export const TEAM = env.ACCESS_TEAM_DOMAIN;
@@ -107,6 +109,9 @@ export async function resetUsers(): Promise<void> {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM activity_events"),
     env.DB.prepare("DELETE FROM object_deletions"),
+    env.DB.prepare("DELETE FROM storage_copies"),
+    env.DB.prepare("DELETE FROM job_leases"),
+    env.DB.prepare("DELETE FROM storage_settings"),
     env.DB.prepare("DELETE FROM upload_parts"),
     env.DB.prepare("DELETE FROM upload_sessions"),
     env.DB.prepare("DELETE FROM versions"),
@@ -114,6 +119,14 @@ export async function resetUsers(): Promise<void> {
     env.DB.prepare("DELETE FROM folders"),
     env.DB.prepare("DELETE FROM users"),
   ]);
+}
+
+/** A provider whose every storage is `adapter`. */
+export function only(adapter: StorageAdapter): StorageProvider {
+  return {
+    active: () => Promise.resolve({ id: R2_STORAGE_ID, adapter }),
+    byId: () => Promise.resolve(adapter),
+  };
 }
 
 /** Deletes every object in the test bucket. */

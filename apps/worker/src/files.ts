@@ -21,7 +21,7 @@ import {
   type RouteOptions,
 } from "./routing";
 import { BinarySchema, FileEntrySchema, IdParamsSchema } from "./schemas";
-import type { StorageAdapter } from "./storage";
+import type { StorageProvider } from "./storages";
 import { folderAccess } from "./tree";
 
 /** The `Content-Security-Policy` of every raw file response (ADR 0018). */
@@ -40,6 +40,7 @@ const FileRow = zod.object({
   object_key: zod.string(),
   version_size: zod.number(),
   version_mime_type: zod.string(),
+  storage_id: zod.string(),
 });
 
 /** A live file the user may see, with its current version. */
@@ -48,6 +49,8 @@ export interface FileAccess {
   version: {
     id: string;
     objectKey: string;
+    /** The storage that holds the object. */
+    storageId: string;
     size: number;
     mimeType: string;
   };
@@ -68,7 +71,7 @@ export async function fileAccess(
       .prepare(
         `SELECT f.id, f.folder_id, f.name, f.size, f.mime_type, f.blake3, f.created_at,
            f.updated_at, v.id AS version_id, v.object_key, v.size AS version_size,
-           v.mime_type AS version_mime_type
+           v.mime_type AS version_mime_type, v.storage_id
          FROM files f JOIN versions v ON v.id = f.current_version_id
          WHERE f.id = ?1 AND f.trashed_at IS NULL`,
       )
@@ -85,6 +88,7 @@ export async function fileAccess(
     version: {
       id: row.version_id,
       objectKey: row.object_key,
+      storageId: row.storage_id,
       size: row.version_size,
       mimeType: row.version_mime_type,
     },
@@ -205,7 +209,7 @@ export async function rawResponse(
     range: string | undefined;
     ifNoneMatch: string | undefined;
   },
-  storage: StorageAdapter,
+  storages: StorageProvider,
 ): Promise<Response> {
   const headers = rawHeaders(access);
   const { size } = access.version;
@@ -234,6 +238,7 @@ export async function rawResponse(
   if (request.method === "HEAD") {
     return new Response(null, { status, headers });
   }
+  const storage = await storages.byId(access.version.storageId);
   const object = await storage.get(access.version.objectKey, byteRange);
   if (object === null) {
     throw new Error("files: the current version's object is missing");

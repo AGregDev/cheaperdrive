@@ -58,6 +58,7 @@ export default defineConfig(async (): Promise<ViteUserConfig> => {
             ACCESS_AUD: TEST_AUD,
             // Overrides any value from a developer's .dev.vars.
             DEV_ACCESS_EMAIL: "",
+            MASTER_KEY: "",
           },
           // Every outgoing fetch lands here: the fake team JWKS, else 404.
           outboundService: (request) =>

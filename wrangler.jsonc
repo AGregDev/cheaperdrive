@@ -38,7 +38,8 @@
     },
   ],
   "triggers": {
-    // Hourly at minute 0, and daily at 03:00 UTC.
-    "crons": ["0 * * * *", "0 3 * * *"],
+    // Hourly at minute 0, daily at 03:00 UTC, and every minute for moving
+    // files between buckets (one D1 query when there is nothing to move).
+    "crons": ["0 * * * *", "0 3 * * *", "* * * * *"],
   },
 }

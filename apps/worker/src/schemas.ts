@@ -13,6 +13,10 @@ import {
   Me,
   UploadedPart,
   UploadSession,
+  S3StorageInput,
+  SaveStorageRequest,
+  StorageSettings,
+  StorageTestResult,
 } from "@cheaperdrive/api";
 import { z } from "@hono/zod-openapi";
 
@@ -56,6 +60,20 @@ export const CompleteUploadRequestSchema = CompleteUploadRequest.openapi(
 
 /** {@link FileEntry} as the `FileEntry` component. */
 export const FileEntrySchema = FileEntry.openapi("FileEntry");
+
+/** {@link S3StorageInput} as the `S3StorageInput` component. */
+export const S3StorageInputSchema = S3StorageInput.openapi("S3StorageInput");
+
+/** {@link SaveStorageRequest} as the `SaveStorageRequest` component. */
+export const SaveStorageRequestSchema =
+  SaveStorageRequest.openapi("SaveStorageRequest");
+
+/** {@link StorageSettings} as the `StorageSettings` component. */
+export const StorageSettingsSchema = StorageSettings.openapi("StorageSettings");
+
+/** {@link StorageTestResult} as the `StorageTestResult` component. */
+export const StorageTestResultSchema =
+  StorageTestResult.openapi("StorageTestResult");
 
 /** Path parameters of routes on one item: a UUID `id`. */
 export const IdParamsSchema = z.object({

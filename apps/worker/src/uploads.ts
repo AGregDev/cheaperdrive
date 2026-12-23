@@ -45,6 +45,7 @@ import {
   UploadSessionSchema,
 } from "./schemas";
 import type { StorageAdapter, StoredPart } from "./storage";
+import type { StorageProvider } from "./storages";
 import { folderAccess, resolveName } from "./tree";
 import { uuidv7 } from "./uuid";
 
@@ -100,13 +101,14 @@ const SessionRow = zod.object({
   backend_upload_id: zod.string().nullable(),
   status: UploadStatus,
   expires_at: zod.number(),
+  storage_id: zod.string(),
 });
 /** An `upload_sessions` row as this module reads it. */
 export type SessionRow = zod.infer<typeof SessionRow>;
 
 const SESSION_COLUMNS = `id, user_id, quota_user_id, folder_id, file_id, version_id, name,
   mime_type, declared_size, part_size, part_count, object_key, backend_upload_id, status,
-  expires_at`;
+  expires_at, storage_id`;
 
 const PartRow = zod.object({
   part_number: zod.number(),
@@ -207,7 +209,7 @@ export interface StartUploadInput {
  */
 export async function startUpload(
   db: Db,
-  storage: StorageAdapter,
+  storages: StorageProvider,
   userId: string,
   input: StartUploadInput,
   now: number = Date.now(),
@@ -229,6 +231,8 @@ export async function startUpload(
     throw new ApiError("name_conflict");
   }
   const plan = planParts(input.size);
+  // The session keeps this storage even if the owner switches meanwhile.
+  const { id: storageId, adapter: storage } = await storages.active();
   const sessionId = uuidv7(now);
   const fileId = uuidv7(now);
   const versionId = uuidv7(now);
@@ -243,8 +247,8 @@ export async function startUpload(
       .prepare(
         `INSERT INTO upload_sessions (id, user_id, quota_user_id, folder_id, file_id, is_new_file,
            version_id, name, mime_type, declared_size, part_size, part_count, object_key,
-           backend_upload_id, status, created_at, updated_at, expires_at)
-         SELECT ?1, ?2, ?2, ?3, ?4, 1, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'active', ?13, ?13, ?14
+           backend_upload_id, status, created_at, updated_at, expires_at, storage_id)
+         SELECT ?1, ?2, ?2, ?3, ?4, 1, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'active', ?13, ?13, ?14, ?15
          FROM users u
          WHERE u.id = ?2 AND (u.quota_bytes IS NULL OR u.bytes_used + ?8 + (
            SELECT ifnull(sum(declared_size), 0) FROM upload_sessions
@@ -266,6 +270,7 @@ export async function startUpload(
         uploadId,
         now,
         expiresAt,
+        storageId,
       )
       .run();
     changes = result.meta.changes;
@@ -336,7 +341,7 @@ export interface PutPartInput {
  */
 export async function putPart(
   db: Db,
-  storage: StorageAdapter,
+  storages: StorageProvider,
   userId: string,
   sessionId: string,
   input: PutPartInput,
@@ -383,6 +388,7 @@ export async function putPart(
     }
   }
 
+  const storage = await storages.byId(session.storage_id);
   let etag: string;
   try {
     etag =
@@ -426,7 +432,7 @@ export async function putPart(
     // Cancelled while the part was on its way. A one-part upload just wrote
     // the whole object, which nothing will ever point at: queue it.
     if (session.backend_upload_id === null) {
-      await queueLateObjectStatement(db, session.object_key, now).run();
+      await queueLateObjectStatement(db, session, now).run();
     }
     throw new ApiError("upload_not_active");
   }
@@ -477,7 +483,7 @@ async function assembleObject(
  */
 export async function completeUpload(
   db: Db,
-  storage: StorageAdapter,
+  storages: StorageProvider,
   userId: string,
   sessionId: string,
   input: { blake3: string; onConflict: ConflictPolicy },
@@ -518,7 +524,11 @@ export async function completeUpload(
   }
 
   try {
-    await assembleObject(storage, session, parts);
+    await assembleObject(
+      await storages.byId(session.storage_id),
+      session,
+      parts,
+    );
     for (let attempt = 1; ; attempt += 1) {
       try {
         return await commitFile(db, session, name, input.blake3, now);
@@ -549,7 +559,7 @@ export async function completeUpload(
       // and no version will ever point at it.
       const current = await readSession(db, sessionId);
       if (current === undefined || effectiveStatus(current, now) !== "active") {
-        await queueLateObjectStatement(db, session.object_key, now).run();
+        await queueLateObjectStatement(db, session, now).run();
         throw new ApiError("upload_not_active");
       }
     }
@@ -609,8 +619,10 @@ async function commitFile(
       .bind(session.id, name, nameKey(name), blake3, now),
     db
       .prepare(
-        `INSERT INTO versions (id, file_id, object_key, size, blake3, mime_type, created_at, created_by)
-         SELECT s.version_id, s.file_id, s.object_key, s.declared_size, ?2, s.mime_type, ?3, s.user_id
+        `INSERT INTO versions (id, file_id, object_key, size, blake3, mime_type, created_at,
+           created_by, storage_id)
+         SELECT s.version_id, s.file_id, s.object_key, s.declared_size, ?2, s.mime_type, ?3,
+           s.user_id, s.storage_id
          FROM upload_sessions s WHERE ${guard}`,
       )
       .bind(session.id, blake3, now),
@@ -670,7 +682,7 @@ async function commitFile(
  */
 export async function cancelUpload(
   db: Db,
-  storage: StorageAdapter,
+  storages: StorageProvider,
   userId: string,
   sessionId: string,
   now: number = Date.now(),
@@ -698,11 +710,21 @@ export async function cancelUpload(
     }
     return;
   }
+  let storage: StorageAdapter;
+  try {
+    storage = await storages.byId(session.storage_id);
+  } catch (error) {
+    // The session is cancelled either way; the hourly job retries the delete.
+    console.warn(
+      `uploads: storage not opened for a cancel (${error instanceof Error ? error.name : "unknown"})`,
+    );
+    return;
+  }
   if (session.backend_upload_id !== null) {
     await abortQuietly(storage, session.object_key, session.backend_upload_id);
   }
   if (queued?.meta.changes === 1) {
-    await deleteQueuedNow(db, storage, session.object_key, now);
+    await deleteQueuedNow(db, storage, session, now);
   }
 }
 
@@ -721,17 +743,17 @@ function queueOrphanStatement(
 ): D1PreparedStatement {
   return db
     .prepare(
-      `INSERT INTO object_deletions (object_key, queued_at)
-       SELECT s.object_key, ?2 FROM upload_sessions s
+      `INSERT INTO object_deletions (storage_id, object_key, queued_at)
+       SELECT s.storage_id, s.object_key, ?2 FROM upload_sessions s
        WHERE s.id = ?1
          AND NOT EXISTS (SELECT 1 FROM versions WHERE object_key = s.object_key)
-       ON CONFLICT (object_key) DO NOTHING`,
+       ON CONFLICT (storage_id, object_key) DO NOTHING`,
     )
     .bind(sessionId, now);
 }
 
 /**
- * Queues `key` after a write that landed once its session was no longer
+ * Queues the session's key after a write that landed once its session was no longer
  * active (a late one-part `put`, or an assembly whose completion then
  * failed), unless a version uses the key. A row already queued gets its
  * `queued_at` raised by one: a delete in flight removes only the row with
@@ -740,16 +762,17 @@ function queueOrphanStatement(
  */
 export function queueLateObjectStatement(
   db: Db,
-  key: string,
+  session: Pick<SessionRow, "object_key" | "storage_id">,
   now: number,
 ): D1PreparedStatement {
   return db
     .prepare(
-      `INSERT INTO object_deletions (object_key, queued_at)
-       SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM versions WHERE object_key = ?1)
-       ON CONFLICT (object_key) DO UPDATE SET queued_at = object_deletions.queued_at + 1`,
+      `INSERT INTO object_deletions (object_key, queued_at, storage_id)
+       SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM versions WHERE object_key = ?1)
+       ON CONFLICT (storage_id, object_key)
+       DO UPDATE SET queued_at = object_deletions.queued_at + 1`,
     )
-    .bind(key, now);
+    .bind(session.object_key, now, session.storage_id);
 }
 
 /**
@@ -760,16 +783,17 @@ export function queueLateObjectStatement(
 async function deleteQueuedNow(
   db: Db,
   storage: StorageAdapter,
-  key: string,
+  session: SessionRow,
   queuedAt: number,
 ): Promise<void> {
   try {
-    await storage.delete([key]);
+    await storage.delete([session.object_key]);
     await db
       .prepare(
-        "DELETE FROM object_deletions WHERE object_key = ?1 AND queued_at = ?2",
+        `DELETE FROM object_deletions
+         WHERE storage_id = ?3 AND object_key = ?1 AND queued_at = ?2`,
       )
-      .bind(key, queuedAt)
+      .bind(session.object_key, queuedAt, session.storage_id)
       .run();
   } catch (error) {
     console.warn(
