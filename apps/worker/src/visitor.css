@@ -122,6 +122,10 @@ nav li {
   min-width: 0;
 }
 
+nav li + li {
+  margin-inline-start: -1px;
+}
+
 nav li > * {
   display: block;
   min-width: var(--size-target);
@@ -131,6 +135,7 @@ nav li > * {
   border: 1px solid var(--color-rim);
   border-bottom: 0;
   border-radius: var(--radius-control) var(--radius-control) 0 0;
+  box-shadow: inset 0 3px 0 var(--color-tint-mint);
   color: var(--color-ink-2);
   font-weight: 500;
   line-height: var(--size-target);
@@ -146,6 +151,7 @@ nav a:hover {
 
 nav [aria-current] {
   background: var(--color-sheet);
+  box-shadow: inset 0 var(--size-tab-cap) 0 var(--color-tint-mint);
   color: var(--color-ink);
   font-weight: 700;
   line-height: var(--size-row);
@@ -190,7 +196,6 @@ thead th {
 .size {
   padding-inline: var(--space-sm);
   color: var(--color-muted);
-  font-variant-numeric: tabular-nums;
   text-align: end;
   white-space: nowrap;
 }
@@ -212,6 +217,7 @@ td:last-child {
   gap: var(--space-xs);
   min-width: var(--size-target);
   min-height: var(--size-target);
+  white-space: nowrap;
 }
 
 .download span {
