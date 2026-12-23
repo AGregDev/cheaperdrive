@@ -53,6 +53,10 @@ Bad, costs and risks:
 - The person signs in again when the grant ends (the guide sets two weeks).
 - Managed OAuth is in beta. If it goes away, option A still works with the same `devices` table.
 
+## Open points
+
+- **Two programs at once.** Both would use the same refresh token, and one may be told that the sign-in has ended. The Windows app runs in the background, so it needs a lock before it ships.
+
 ## What this changes in older ADRs
 
 - **0003 and 0010:** the program does not use service tokens. The Worker keeps answering them with `403`.

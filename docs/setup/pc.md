@@ -50,6 +50,7 @@ Good to know:
 - **The PC can do what you can do.** It acts as you, with all of your files.
 - **The sign-in is kept in Windows Credential Manager**, for your Windows account only. Programs you run under that account can read it.
 - **You can connect up to 20 PCs.** A PC can be connected to one cheaperdrive at a time.
+- **If somebody else runs `connect` on the same PC**, it acts as them from then on. Your entry stays on your list until you disconnect it.
 
 ## Disconnect
 
