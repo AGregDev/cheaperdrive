@@ -36,6 +36,8 @@ import {
 import { HealthSchema, MeSchema } from "./schemas";
 import { devAccessEmail, parseAccessSettings } from "./settings";
 import { S3Error, s3Storage } from "./s3";
+import { registerShareRoutes } from "./shares";
+import { createVisitorApp } from "./visitor";
 import { registerStorageRoutes } from "./storageRoutes";
 import {
   storagesFor,
@@ -272,7 +274,11 @@ export function createApp(options: AppOptions = {}): OpenAPIHono<AppEnv> {
   registerFileRoutes(app, routeOptions);
   registerStorageRoutes(app, routeOptions);
 
-  // Unknown /api/* paths, and every /s/* path until share links exist.
+  registerShareRoutes(app);
+  // Not under /api: none of the middleware above runs for these.
+  app.route("/s", createVisitorApp(routeOptions));
+
+  // Unknown /api/* paths, and /s/* paths that cannot be a share link.
   app.notFound((c) => errorResponse(c, "not_found"));
 
   app.onError((error, c) => {
