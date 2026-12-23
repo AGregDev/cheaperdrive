@@ -54,4 +54,4 @@ Bad, costs and risks:
 
 ## Open points
 
-None.
+- Rotation is not built. Until it is, an owner who replaces the master key enters the bucket key again (ADR [0021](0021-storage-locations-and-move-job.md)).

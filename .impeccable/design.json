@@ -647,6 +647,14 @@
       "css": ".ds-check{display:inline-flex;align-items:center;gap:12px;min-height:44px;color:#12261c;font:1rem \"Schibsted Grotesk Variable\",system-ui,sans-serif;}.ds-box{display:grid;place-items:center;width:24px;height:24px;border-radius:4px;background:#0f7a4a;color:#f8fdfa;font-size:14px;box-shadow:inset 0 1px 0 #ffffffd9,0 0 0 1px #0a5c37,0 2px 0 #0a5c37;}"
     },
     {
+      "name": "Radio Button",
+      "kind": "custom",
+      "refersTo": "radio-selected",
+      "description": "A 24 px moulded ring; selected takes the green primary shape with a dot.",
+      "html": "<span class=\"ds-radio\"><span class=\"ds-ring\"></span>Backblaze B2</span>",
+      "css": ".ds-radio{display:inline-flex;align-items:center;gap:12px;min-height:44px;color:#12261c;font:1rem \"Schibsted Grotesk Variable\",system-ui,sans-serif;}.ds-ring{display:grid;place-items:center;width:24px;height:24px;border-radius:999px;background:#0f7a4a;box-shadow:inset 0 1px 0 #ffffffd9,0 0 0 1px #0a5c37,0 2px 0 #0a5c37;}.ds-ring::after{content:\"\";border:4px solid #f8fdfa;border-radius:999px;}"
+    },
+    {
       "name": "Uploads Pocket",
       "kind": "card",
       "refersTo": "pocket",

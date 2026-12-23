@@ -1,7 +1,7 @@
 # Copy to .dev.vars for local development. Never commit .dev.vars.
 # The Worker reads ACCESS_TEAM_DOMAIN and ACCESS_AUD. Until both are valid
 # (not these placeholders), every /api/* route except /api/health answers 503.
-# MASTER_KEY is not read yet; a later slice needs it.
+# MASTER_KEY is needed only to save an S3-compatible bucket in the settings.
 
 # Cloudflare Access team domain, e.g. https://<team>.cloudflareaccess.com
 ACCESS_TEAM_DOMAIN=https://your-team.cloudflareaccess.com

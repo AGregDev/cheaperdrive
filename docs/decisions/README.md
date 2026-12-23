@@ -24,6 +24,7 @@ Major decisions for cheaperdrive, one file each. Small decisions are one line ea
 | 0018   | Preview isolation: same origin with safe renderers                                 | Accepted | 2026-12-02 | [0018-preview-isolation.md](0018-preview-isolation.md)                           |
 | 0019   | D1 schema                                                                          | Accepted | 2026-12-02 | [0019-d1-schema.md](0019-d1-schema.md)                                           |
 | 0020   | Design system: React Aria Components with our own tokens                           | Accepted | 2026-12-08 | [0020-design-system-base.md](0020-design-system-base.md)                         |
+| 0021   | Every version names its storage, and a job moves files between buckets             | Accepted | 2026-12-23 | [0021-storage-locations-and-move-job.md](0021-storage-locations-and-move-job.md) |
 
 ## Template
 

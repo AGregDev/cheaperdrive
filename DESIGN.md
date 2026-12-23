@@ -146,6 +146,11 @@ components:
     textColor: "{colors.accent-ink}"
     rounded: "{rounded.sm}"
     size: "24px"
+  radio-selected:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.accent-ink}"
+    rounded: "{rounded.pill}"
+    size: "24px"
 ---
 
 # Design System: cheaperdrive
@@ -268,7 +273,7 @@ Flat paper with small, physical lifts. Depth comes from three surfaces (ground, 
 
 ## Shapes
 
-Soft rectangles at three radii: 4 px (checkbox box, row tab, links), 10 px (controls, fields, tabs), 14 px (sheet, pocket, dialogs, menus, toasts). Pills (999 px) only for the account button, progress track, drop hint and the pocket's handle. Tabs have square bottoms and 10 px tops; the current tab has no bottom border so it joins the sheet. Rims are 1 px.
+Soft rectangles at three radii: 4 px (checkbox box, row tab, links), 10 px (controls, fields, tabs), 14 px (sheet, pocket, dialogs, menus, toasts). Pills (999 px) only for the account button, radio rings, progress track, drop hint and the pocket's handle. Tabs have square bottoms and 10 px tops; the current tab has no bottom border so it joins the sheet. Rims are 1 px.
 
 ## Components
 
@@ -303,6 +308,10 @@ Soft rectangles at three radii: 4 px (checkbox box, row tab, links), 10 px (cont
 ### Checkbox
 
 - A 24 px box in the control style; selected is the green primary shape with a tick.
+
+### Radio buttons
+
+- A 24 px ring in the control style; selected is the green primary shape with a dot in the accent ink. One option per line, its muted small hint under the label. Use them for two to five choices that change the form below.
 
 ### Upload rows
 

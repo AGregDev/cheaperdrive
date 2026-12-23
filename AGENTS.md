@@ -17,7 +17,8 @@ Follow these in order. [docs/setup/README.md](docs/setup/README.md) lists them w
 
 1. [README: Deploy](README.md#deploy): the Deploy button and its form.
 2. [Set up Cloudflare Access](docs/setup/access.md): sign-in, share links, the owner, the family.
-3. [Update your copy](docs/setup/update.md): bring a deployed copy up to date.
+3. [Choose where files are kept](docs/setup/storage.md), optional: connect Backblaze B2 or another S3-compatible bucket and move the files there.
+4. [Update your copy](docs/setup/update.md): bring a deployed copy up to date.
 
 For everyday use (folders, uploads, downloads, and what each message means), see [Use cheaperdrive](docs/setup/use.md). It is written for every family member, not only the owner.
 
@@ -35,7 +36,7 @@ Each guide is written as numbered steps. Each step names the exact screen, butto
 
 ### Safety rules
 
-- Never ask the person to paste `MASTER_KEY`, passwords, one-time codes, API tokens or session cookies into the chat. The README generates the master key straight into the clipboard so nobody sees it.
+- Never ask the person to paste `MASTER_KEY`, a bucket's keyID or applicationKey, passwords, one-time codes, API tokens or session cookies into the chat. Bucket keys go only into the form on the Storage page. The README generates the master key straight into the clipboard so nobody sees it.
 - The first person who ever signs in becomes the owner. Until the owner has signed in once, the Access `Family` policy must hold only the owner's email.
 - Never suggest these: the **Protect with Cloudflare Access** toggle in the Deploy form, Worker-level Access, or **Protect all Workers**. They cover the whole Worker and block share links. Never protect the address with **Add Workers** in an Access application either.
 - The Access application's AUD tag must come from the `cheaperdrive` application itself, never from another Access application.
@@ -49,7 +50,8 @@ Each guide is written as numbered steps. Each step names the exact screen, butto
 - **Addresses.** The app is at `https://<project name>.<account subdomain>.workers.dev` or a custom domain. The API is under `/api/`, share links are under `/s/`.
 - **Two Access applications.** `cheaperdrive` covers the whole hostname with an **Allow** policy (`Family`, an **Emails** rule). `cheaperdrive share links` covers the same hostname with the path `s/*` and a **Bypass** policy for **Everyone**. Sign-in uses the **One-time PIN** identity provider, because a new Zero Trust organization offers only Cloudflare account sign-in.
 - **Checks that need no sign-in** (in a private window): `<address>/` must show the Cloudflare Access sign-in page. `<address>/s/test` must show `{"error":{"code":"not_found","message":"Not found."}}`. A plain `404 Not Found` there means the copy predates sign-in and needs an update.
-- **What the app shows after sign-in.** The person's home folder: its name is the page heading, with breadcrumbs above it and the buttons **New folder** and **Upload files**. Top right, the person's name sits over their role (**Owner** or **Member**), beside a round button with their initials; that button opens the account menu, which shows the name, email and role, then **Theme** (System, Light, Dark) and **Sign out**. Error screens are titled "Please sign in", "Your account is turned off", "This sign-in cannot open cheaperdrive", "Access is not set up" and "Something went wrong".
+- **What the app shows after sign-in.** The person's home folder: its name is the page heading, with breadcrumbs above it and the buttons **New folder** and **Upload files**. Top right, the person's name sits over their role (**Owner** or **Member**), beside a round button with their initials; that button opens the account menu, which shows the name, email and role, then **Storage** (owner only), **Theme** (System, Light, Dark) and **Sign out**. Error screens are titled "Please sign in", "Your account is turned off", "This sign-in cannot open cheaperdrive", "Access is not set up" and "Something went wrong".
+- **Moving to another bucket.** After the owner saves a new bucket, a job copies the files in the background, up to 20 a minute, and deletes the old copies 7 days after the last one. Never tell the person to delete the previous bucket or its key before the Storage page stops mentioning old copies.
 - **Limits and prices.** Cloudflare Access is free for up to 50 users, then $7 per seat per month (checked on 2026-12-03). cheaperdrive itself has no seat limit. Storage prices are in the README.
 
 ### When the person is stuck
