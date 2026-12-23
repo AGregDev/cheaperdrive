@@ -3,6 +3,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  ACTION_TOAST_TIMEOUT_MS,
   createToastQueue,
   MAX_VISIBLE_TOASTS,
   showToast,
@@ -40,6 +41,40 @@ describe("Toast", () => {
     await user.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("runs its action once and closes", async () => {
+    const user = userEvent.setup();
+    const queue = createToastQueue();
+    const onPress = vi.fn();
+    render(<ToastRegion queue={queue} />);
+    act(() => {
+      showToast("Scans moved.", { action: { label: "Undo", onPress } }, queue);
+    });
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(onPress).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("stays longer when it has an action", () => {
+    vi.useFakeTimers();
+    const queue = createToastQueue();
+    render(<ToastRegion queue={queue} />);
+    act(() => {
+      showToast(
+        "Scans moved.",
+        { action: { label: "Undo", onPress: vi.fn() } },
+        queue,
+      );
+    });
+    act(() => {
+      vi.advanceTimersByTime(ACTION_TOAST_TIMEOUT_MS - 100);
+    });
+    expect(screen.getByRole("button", { name: "Undo" })).toBeDefined();
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
   it(`closes by itself after ${String(TOAST_TIMEOUT_MS)} ms`, () => {

@@ -18,13 +18,14 @@
 }
 
 /*
- * Bottom clearance: the phone Uploads pocket and the toasts stand over the
- * bottom of the page. clearance.ts keeps their heights in these two
- * properties, so the browser scrolls a focused element above them
+ * Bottom clearance: the phone Uploads pocket, the toasts and the bar for
+ * ticked rows stand over the bottom of the page. clearance.ts keeps their
+ * heights in these properties, so the browser scrolls a focused element above them
  * (WCAG 2.4.11).
  */
 html {
   scroll-padding-bottom: calc(
-    var(--cd-clearance-pocket, 0px) + var(--cd-clearance-toast, 0px)
+    var(--cd-clearance-pocket, 0px) + var(--cd-clearance-toast, 0px) +
+      var(--cd-clearance-selection, 0px)
   );
 }

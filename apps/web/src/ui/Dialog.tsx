@@ -8,6 +8,7 @@ import {
   Dialog as RACDialog,
   type DialogProps as RACDialogProps,
 } from "react-aria-components";
+import { AfterClose } from "./AfterClose";
 import "./Dialog.css";
 
 export { DialogTrigger } from "react-aria-components";
@@ -48,6 +49,12 @@ export interface DialogProps {
   isOpen?: boolean;
   /** Called when the dialog opens or closes, when controlled. */
   onOpenChange?: (isOpen: boolean) => void;
+  /**
+   * Called after the dialog has closed when focus had nowhere to go back to,
+   * because what opened it has left the page. Move focus to somewhere
+   * sensible, such as the page's heading.
+   */
+  onFocusLost?: (() => void) | undefined;
 }
 
 /**
@@ -74,6 +81,7 @@ export function Dialog({
   role,
   isOpen,
   onOpenChange,
+  onFocusLost,
 }: DialogProps): JSX.Element {
   return (
     <ModalOverlay
@@ -96,6 +104,9 @@ export function Dialog({
               <div className="cd-dialog__body">
                 {renderContent(children, close)}
               </div>
+              {onFocusLost !== undefined && (
+                <AfterClose onFocusLost={onFocusLost} />
+              )}
               {actions !== undefined && (
                 <DialogActions>{renderContent(actions, close)}</DialogActions>
               )}

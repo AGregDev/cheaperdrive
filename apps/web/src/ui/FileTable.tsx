@@ -11,7 +11,8 @@ import {
   Music,
 } from "lucide-react";
 import type { JSX, ReactNode } from "react";
-import { formatDateTime, formatSize } from "../format";
+import { formatDate, formatDateTime, formatSize } from "../format";
+import { Checkbox } from "./Checkbox";
 import { Icon } from "./Icon";
 import { Link } from "./Link";
 import { type Tint, tintClass } from "./tint";
@@ -37,6 +38,16 @@ export interface FileTableRow {
   readonly icon?: LucideIcon;
 }
 
+/** The tick boxes of a {@link FileTable}. The caller keeps what is ticked. */
+export interface FileTableSelection {
+  /** The ids of the ticked rows. */
+  readonly ids: ReadonlySet<string>;
+  /** No more rows can be ticked: the boxes of the others are off. */
+  readonly isFull: boolean;
+  /** Called when a row is ticked or unticked. */
+  readonly onChange: (id: string, isSelected: boolean) => void;
+}
+
 /** Props of {@link FileTable}. */
 export interface FileTableProps<Row extends FileTableRow> {
   /** The table's name for screen readers, for example "Contents of Family photos". */
@@ -47,6 +58,8 @@ export interface FileTableProps<Row extends FileTableRow> {
   renderActions?: (row: Row) => ReactNode;
   /** The hidden header of the actions column. Default "Actions". */
   actionsLabel?: string;
+  /** Puts a tick box at the start of each row. */
+  selection?: FileTableSelection;
   /** For tests: the locale and time zone of sizes and dates. */
   locale?: string;
   timeZone?: string;
@@ -110,14 +123,26 @@ export function FileTable<Row extends FileTableRow>({
   rows,
   renderActions,
   actionsLabel = "Actions",
+  selection,
   locale,
   timeZone,
 }: FileTableProps<Row>): JSX.Element {
   return (
-    <table className="cd-file-table">
+    <table
+      className={
+        selection === undefined
+          ? "cd-file-table"
+          : "cd-file-table cd-file-table--selectable"
+      }
+    >
       <caption className="cd-visually-hidden">{caption}</caption>
       <thead className="cd-file-table__head">
         <tr>
+          {selection !== undefined && (
+            <th scope="col" className="cd-file-table__col-select">
+              <span className="cd-visually-hidden">Select</span>
+            </th>
+          )}
           <th scope="col" className="cd-file-table__col-name">
             Name
           </th>
@@ -134,18 +159,33 @@ export function FileTable<Row extends FileTableRow>({
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.id} className="cd-file-table__row">
-            <th
-              scope="row"
-              className={
-                row.tint === undefined
-                  ? "cd-file-table__name"
-                  : `cd-file-table__name ${tintClass(row.tint)}`
-              }
-            >
-              {row.tint !== undefined && (
-                <span className="cd-file-table__tint" aria-hidden="true" />
-              )}
+          <tr
+            key={row.id}
+            className={
+              row.tint === undefined
+                ? "cd-file-table__row"
+                : `cd-file-table__row ${tintClass(row.tint)}`
+            }
+            {...(selection?.ids.has(row.id) === true
+              ? { "data-selected": true }
+              : {})}
+          >
+            {selection !== undefined && (
+              <td className="cd-file-table__select">
+                {row.tint !== undefined && <TintTab />}
+                <Checkbox
+                  isSelected={selection.ids.has(row.id)}
+                  isDisabled={selection.isFull && !selection.ids.has(row.id)}
+                  onChange={(isSelected) => {
+                    selection.onChange(row.id, isSelected);
+                  }}
+                >
+                  <span className="cd-visually-hidden">Select {row.name}</span>
+                </Checkbox>
+              </td>
+            )}
+            <th scope="row" className="cd-file-table__name">
+              {row.tint !== undefined && selection === undefined && <TintTab />}
               <Icon
                 icon={row.icon ?? fileIconFor(row.kind, row.name)}
                 className="cd-file-table__icon"
@@ -169,7 +209,13 @@ export function FileTable<Row extends FileTableRow>({
             </td>
             <td className="cd-file-table__date">
               <time dateTime={new Date(row.modifiedAt).toISOString()}>
-                {formatDateTime(row.modifiedAt, locale, timeZone)}
+                <span className="cd-file-table__date-long">
+                  {formatDateTime(row.modifiedAt, locale, timeZone)}
+                </span>
+                {/* Phones have no room for the time of day. */}
+                <span className="cd-file-table__date-short">
+                  {formatDate(row.modifiedAt, locale, timeZone)}
+                </span>
               </time>
             </td>
             <td className="cd-file-table__actions">{renderActions?.(row)}</td>
@@ -178,4 +224,9 @@ export function FileTable<Row extends FileTableRow>({
       </tbody>
     </table>
   );
+}
+
+/** The tab of a folder's tint on the row's left edge. */
+function TintTab(): JSX.Element {
+  return <span className="cd-file-table__tint" aria-hidden="true" />;
 }

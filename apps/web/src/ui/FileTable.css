@@ -39,6 +39,16 @@
   .cd-file-table__date {
     white-space: nowrap;
   }
+
+  .cd-file-table__date-short {
+    display: none;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .cd-file-table__date-long {
+    display: none;
+  }
 }
 
 /* Only where the pointer can hover: on touch screens :hover sticks to the
@@ -47,10 +57,30 @@
   background: var(--color-row-hover);
 }
 
+/* A ticked row: its box is green, so the background only needs to hold it. */
+.cd-file-table__row[data-selected] > * {
+  background: var(--color-pocket);
+}
+
 @media (hover: hover) {
-  .cd-file-table__row:hover > * {
+  .cd-file-table__row:not([data-selected]):hover > * {
     background: var(--color-row-hover);
   }
+}
+
+/* The box fills its cell, so a press beside it still ticks the row. */
+.cd-file-table__select {
+  position: relative;
+}
+
+.cd-file-table__select .cd-checkbox-field {
+  display: flex;
+}
+
+.cd-file-table__select .cd-checkbox {
+  justify-content: center;
+  gap: 0;
+  min-width: var(--size-target);
 }
 
 /* A folder's tab: a small tab of its tint on the row's left edge. */
@@ -101,15 +131,37 @@
     background: var(--color-row-hover);
   }
 
+  .cd-file-table__row[data-selected] {
+    background: var(--color-pocket);
+  }
+
   @media (hover: hover) {
-    .cd-file-table__row:hover {
+    .cd-file-table__row:not([data-selected]):hover {
       background: var(--color-row-hover);
     }
+  }
+
+  /* The box stands before both lines. */
+  .cd-file-table--selectable .cd-file-table__row {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "select name name actions"
+      "select size date actions";
+    column-gap: var(--space-xs);
   }
 
   .cd-file-table__row > * {
     display: block;
     padding: 0;
+  }
+
+  /* Clear of the tint tab; without a gap of its own after it. */
+  .cd-file-table__select {
+    grid-area: select;
+    align-self: stretch;
+    display: grid;
+    align-items: center;
+    padding-inline-start: var(--space-sm);
   }
 
   .cd-file-table__name {
@@ -130,6 +182,14 @@
     padding-inline-start: calc(
       var(--space-lg) + var(--size-icon-md) + var(--space-sm)
     );
+  }
+
+  .cd-file-table--selectable .cd-file-table__name {
+    padding-inline-start: 0;
+  }
+
+  .cd-file-table--selectable .cd-file-table__size {
+    padding-inline-start: calc(var(--size-icon-md) + var(--space-sm));
   }
 
   .cd-file-table__date {
@@ -164,6 +224,17 @@
   .cd-file-table__col-name,
   .cd-file-table__name {
     padding-inline-start: calc(var(--space-xl) + var(--space-xs));
+  }
+
+  .cd-file-table .cd-file-table__col-select,
+  .cd-file-table .cd-file-table__select {
+    width: calc(var(--size-target) + var(--space-lg));
+    padding: 0 0 0 var(--space-lg);
+  }
+
+  .cd-file-table--selectable .cd-file-table__col-name,
+  .cd-file-table--selectable .cd-file-table__name {
+    padding-inline-start: var(--space-sm);
   }
 
   .cd-file-table__icon {

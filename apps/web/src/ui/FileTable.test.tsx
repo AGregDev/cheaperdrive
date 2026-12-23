@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { File, FileText, Film, Folder, Image, Music } from "lucide-react";
-import { afterEach, describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Link } from "./Link";
 import { FileTable, type FileTableRow, fileIconFor } from "./FileTable";
 
@@ -92,7 +93,10 @@ describe("FileTable", () => {
     expect(within(fileRow ?? document.body).getByText("3.2 MB")).toBeDefined();
     const time = fileRow?.querySelector("time");
     expect(time?.getAttribute("datetime")).toBe("2026-12-05T11:28:00.000Z");
-    expect(time?.textContent).toBe("5 Dec 2026, 11:28");
+    // CSS shows one of the two: the short one on phones.
+    expect(
+      Array.from(time?.children ?? []).map((part) => part.textContent),
+    ).toEqual(["5 Dec 2026, 11:28", "5 Dec 2026"]);
   });
 
   it("draws a folder's tint tab, hidden from screen readers", () => {
@@ -100,7 +104,7 @@ describe("FileTable", () => {
     const tabs = container.querySelectorAll(".cd-file-table__tint");
     expect(tabs).toHaveLength(1);
     expect(tabs[0]?.getAttribute("aria-hidden")).toBe("true");
-    expect(tabs[0]?.parentElement?.classList.contains("cd-tint--rose")).toBe(
+    expect(tabs[0]?.closest("tr")?.classList.contains("cd-tint--rose")).toBe(
       true,
     );
   });
@@ -126,5 +130,28 @@ describe("FileTable", () => {
     expect(
       screen.getByRole("link", { name: "Download IMG_4021.jpg" }),
     ).toBeDefined();
+  });
+
+  it("ticks rows, and stops at the caller's limit", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <FileTable
+        caption="Contents"
+        rows={rows}
+        selection={{ ids: new Set(["f1"]), isFull: true, onChange }}
+      />,
+    );
+    const ticked = screen.getByRole("checkbox", {
+      name: "Select Grandma’s 80th",
+    });
+    const other = screen.getByRole("checkbox", { name: "Select IMG_4021.jpg" });
+    expect(ticked).toHaveProperty("checked", true);
+    expect(other).toHaveProperty("disabled", true);
+    await user.click(ticked);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("f1", false);
+    expect(
+      screen.getAllByRole("rowheader").map((cell) => cell.textContent),
+    ).toEqual(["Grandma’s 80th", "IMG_4021.jpg"]);
   });
 });
