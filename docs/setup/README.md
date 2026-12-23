@@ -9,7 +9,8 @@ These guides are for the family owner: the person who deploys cheaperdrive to th
 | 3   | [Set up Cloudflare Access](access.md), steps 3 and 4     | You are signed in and the line under your name says **Owner**                    |
 | 4   | [Set up Cloudflare Access](access.md), step 4, last item | Your family can sign in, each with their own home folder                         |
 | 5   | [Choose where files are kept](storage.md), optional      | The Storage page names your bucket and no longer mentions moving files           |
-| 6   | [Update your copy](update.md), whenever there is news    | `<address>/s/test` shows `{"error":{"code":"not_found","message":"Not found."}}` |
+| 6   | [Connect a PC](pc.md), optional                          | The PC is on the **PCs** page                                                    |
+| 7   | [Update your copy](update.md), whenever there is news    | `<address>/s/test` shows `{"error":{"code":"not_found","message":"Not found."}}` |
 
 Once set up, everyone in the family can follow [Use cheaperdrive](use.md): folders, uploads, downloads and what each message means.
 

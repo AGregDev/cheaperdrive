@@ -35,7 +35,7 @@ flowchart LR
   M["manifest.json"]
 
   B -->|"HTTPS, Access login"| A
-  C -->|"HTTPS, service token"| A
+  C -->|"HTTPS, the person's sign-in"| A
   V -->|"HTTPS, /s/* bypass"| A
   A -->|"Cf-Access-Jwt-Assertion"| H
   A --> S
@@ -58,7 +58,7 @@ flowchart LR
 
 ## Auth
 
-ADRs: 0003 (Cloudflare Access auth) [decisions/0003-auth-with-cloudflare-access.md](decisions/0003-auth-with-cloudflare-access.md), 0007 (family accounts) [decisions/0007-family-accounts.md](decisions/0007-family-accounts.md), 0016 (owner is first login) [decisions/0016-owner-is-the-first-valid-login.md](decisions/0016-owner-is-the-first-valid-login.md).
+ADRs: 0024 (connected PCs) [decisions/0024-connected-pcs.md](decisions/0024-connected-pcs.md), 0003 (Cloudflare Access auth) [decisions/0003-auth-with-cloudflare-access.md](decisions/0003-auth-with-cloudflare-access.md), 0007 (family accounts) [decisions/0007-family-accounts.md](decisions/0007-family-accounts.md), 0016 (owner is first login) [decisions/0016-owner-is-the-first-valid-login.md](decisions/0016-owner-is-the-first-valid-login.md).
 
 ```mermaid
 sequenceDiagram
@@ -73,7 +73,7 @@ sequenceDiagram
     A->>B: sign in with the identity provider
     B->>A: request with CF_Authorization cookie
   else CLI
-    B->>A: request with CF-Access-Client-Id and CF-Access-Client-Secret
+    B->>A: request with an OAuth access token from the person's browser sign-in
   end
   A->>W: request plus Cf-Access-Jwt-Assertion, none on /s/*
   alt path is /s/*
@@ -96,9 +96,12 @@ sequenceDiagram
       W->>D: one batch: insert user (owner if no owner yet) and home folder, log event
     end
     W->>W: 403 account_disabled if the owner disabled the account
+    opt request has a Cheaperdrive-Device key (connected PC)
+      W->>D: find this person's PC by the key's hash
+      W->>W: 403 device_disconnected if unknown or disconnected
+    end
   else JWT has common_name and no email (service token)
-    W->>D: find device by access_client_id = common_name
-    W->>W: reject if unknown or revoked, allow backup routes only
+    W->>W: 403 forbidden
   end
   W-->>B: response, or 401, 403 or 503 with an ErrorBody
 ```
@@ -110,7 +113,7 @@ sequenceDiagram
 - **Local dev identity.** When the Worker variable `DEV_ACCESS_EMAIL` is set and the request host is exactly `localhost`, `127.0.0.1` or `[::1]`, that email is the signed-in user and no JWT is needed. Any other host ignores it. It lives only in a developer's own `.dev.vars` and in the e2e server script, never in `wrangler.jsonc` or `.dev.vars.example`, which the Deploy button turns into deploy form fields.
 - **The app.** The web app calls `GET /api/me` once on load and shows a screen for each outcome: signed in, `401`, `403 account_disabled`, `403 forbidden`, `503 access_not_configured`, or any other failure with a retry button. Sign out, in the account menu, loads Access's `/cdn-cgi/access/logout` as a full page.
 - **Key cache.** Access rotates signing keys every 6 weeks by default; old keys stay valid for 7 days after rotation (same page). The Worker caches the key set per isolate and refetches when it sees an unknown `kid`, at most once per short interval, so a flood of bad tokens cannot hammer the certs endpoint.
-- **Service tokens.** A service-token JWT has no `email`; `sub` is an empty string; `common_name` holds the token's Client ID ([application token](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/application-token/)). The Worker maps `common_name` to a registered device (`devices.access_client_id`). The owner registers the Client ID in settings; the secret never reaches cheaperdrive.
+- **Service tokens.** A service-token JWT has no `email`; `sub` is an empty string; `common_name` holds the token's Client ID ([application token](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/application-token/)). cheaperdrive does not use them: the Worker answers every service token with `403`. PCs use the person's own sign-in instead ([Connected PCs](#connected-pcs)).
 - **Owner.** The first valid login becomes the owner. The insert picks the role in the same statement, and a partial unique index allows only one owner row, so two first logins at once cannot both win. The setup guide allows only the owner's email in Access until the owner has signed in once.
 - **CSRF.** State-changing routes accept only `application/json` or `application/octet-stream` bodies. Both force a CORS preflight, and the Worker sends no CORS headers. The Worker also rejects requests whose `Origin` is not the app's own origin, or whose `Sec-Fetch-Site` is present and not `same-origin`.
 - **App shell headers.** `apps/web/public/_headers` gives every static asset a Content-Security-Policy (`default-src 'self'`, `'wasm-unsafe-eval'` for the BLAKE3 module, `frame-ancestors 'none'`, and only the two hashed `<style>` elements React Aria adds), `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and `nosniff`. Workers Static Assets apply the file; Worker responses set their own headers. zod runs with `jitless`, so nothing needs `'unsafe-eval'`. The e2e tests fail on any policy violation, in the page or the hash worker.
@@ -233,7 +236,39 @@ sequenceDiagram
 - **Rate limits.** None. The token is too long to guess, and it is not officially stated that Workers Free includes the Rate Limiting binding (ADR 0022).
 - **No JWT on `/s/*`.** Access Bypass turns off Access enforcement and does not log those requests ([Access policies](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/)). The Worker treats every `/s/*` request as anonymous and never reads an Access JWT there. All share assets are under `/s/`, because a visitor cannot load anything behind Access. They are part of the Worker script, not of the static assets.
 
+## Connected PCs
+
+ADR 0024: [decisions/0024-connected-pcs.md](decisions/0024-connected-pcs.md). Guide: [setup/pc.md](setup/pc.md).
+
+```mermaid
+sequenceDiagram
+  participant P as cheaperdrive program
+  participant B as Browser
+  participant A as Cloudflare Access
+  participant W as Worker
+  participant D as D1
+
+  P->>A: GET /api/me without a token
+  A-->>P: 401 with the address of the sign-in server
+  P->>A: register, with a callback on 127.0.0.1
+  P->>B: open the sign-in page (PKCE, state)
+  B->>A: the person signs in and allows the program
+  A-->>P: code, through the callback
+  P->>A: code and verifier
+  A-->>P: access token (15 minutes) and refresh token
+  P->>W: POST /api/devices with the PC's name
+  W->>D: insert device with the key's SHA-256
+  W-->>P: the PC and its key, once
+  P->>P: refresh token and key into the system's secret store
+```
+
+- **The key only takes rights away.** A request with it is refused once the PC is disconnected. A request without it is the person's, like one from the browser. So a copied refresh token stays useful to a thief until the owner ends it in Cloudflare, and the PCs page says so.
+- **Last seen** is written at most every 15 minutes per PC.
+- **Code.** `crates/client` has the sign-in, the store and the requests; `crates/cli` has the commands; the Worker's side is `apps/worker/src/devices.ts`.
+
 ## CLI backup
+
+Not built yet.
 
 ADR 0010 (backup CLI): [decisions/0010-rust-backup-cli.md](decisions/0010-rust-backup-cli.md).
 
@@ -247,9 +282,9 @@ sequenceDiagram
 
   C->>C: scan local folders, reuse cached hash if size and mtime match
   C->>C: BLAKE3 for new or changed files
-  C->>A: requests carry the service token
-  A->>W: forwards with a service-token JWT
-  W->>D: map common_name to device
+  C->>A: requests carry the person's access token
+  A->>W: forwards with the person's JWT
+  W->>D: find the PC by its key
   C->>W: POST /api/backup/runs
   W->>D: insert backup run for the device
   loop batches of paths with hashes
@@ -271,7 +306,7 @@ sequenceDiagram
 - **Dry run.** `--dry-run` uploads nothing and writes nothing on the server: no backup run, no session, no event. Whether it may still call the read-only check endpoint is an open point below.
 - **Skip unchanged.** The CLI keeps a local state file (path, size, mtime, hash), so it re-hashes only files that changed. The server compares each path's hash with the current version at that path. Batches use one JSON parameter read with `json_each`, because D1 allows at most 100 bound parameters per query ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)).
 - **Resume.** The CLI saves each open upload session id locally. After a crash it asks the server which parts are stored and sends the rest. It continues the same backup run if it is still `running`.
-- **Scope.** A device token works on backup routes only. It can add files and new versions in its target folder. It cannot delete, share or read other folders. Files that vanish locally are not deleted on the server (one-way backup).
+- **Scope.** The PC acts with all the rights of its person ([Connected PCs](#connected-pcs)). Backup itself only adds files and new versions in its target folder. Files that vanish locally are not deleted on the server (one-way backup).
 - **Dashboard.** The dashboard shows the last finished run per device from `backup_runs`.
 
 ## Rename, move and trash

@@ -22,7 +22,8 @@ instead and follow the guides in [docs/setup](docs/setup/README.md).
 | `apps/web/`               | React + Vite PWA, served as static assets by the same Worker                                                              |
 | `crates/hash/`            | `cheaperdrive-hash`: BLAKE3 hashing library, also built for `wasm32-unknown-unknown`                                      |
 | `crates/hash-wasm/`       | `cheaperdrive-hash-wasm`: wasm-bindgen wrapper; `just wasm` writes it to `apps/web/src/hash/generated/`                   |
-| `crates/cli/`             | `cheaperdrive` CLI binary: one-way backup and export                                                                      |
+| `crates/client/`          | `cheaperdrive-client`: a connected PC's sign-in, secret store and requests (ADR 0024)                                     |
+| `crates/cli/`             | `cheaperdrive` CLI binary: connects a PC; later one-way backup and export                                                 |
 | `packages/api/`           | `@cheaperdrive/api`: zod schemas for the HTTP API, shared by the Worker (OpenAPI) and the web app                         |
 | `docs/architecture.md`    | Components and flows, as Mermaid diagrams                                                                                 |
 | `DESIGN.md`               | The web app's design system as built: tokens, components and named rules (sidecar `.impeccable/design.json`)              |

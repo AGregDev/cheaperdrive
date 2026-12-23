@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-02
+- Changed by: [0024](0024-connected-pcs.md), which replaces the service token with the person's own sign-in, kept in the operating system's store for secrets
 
 ## Context
 

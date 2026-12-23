@@ -286,7 +286,8 @@ CREATE TABLE storage_settings (
 CREATE UNIQUE INDEX storage_settings_one_active ON storage_settings (is_active)
   WHERE is_active = 1;
 
--- CLI devices. access_client_id is the service-token JWT's common_name claim.
+-- Connected PCs. Replaced by migration 0004 (ADR 0024): key_hash instead of
+-- access_client_id, and target_folder_id may be NULL.
 CREATE TABLE devices (
   id                TEXT    PRIMARY KEY,            -- UUIDv7
   user_id           TEXT    NOT NULL REFERENCES users (id),

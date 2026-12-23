@@ -27,6 +27,7 @@ Major decisions for cheaperdrive, one file each. Small decisions are one line ea
 | 0021   | Every version names its storage, and a job moves files between buckets             | Accepted                                | 2026-12-23 | [0021-storage-locations-and-move-job.md](0021-storage-locations-and-move-job.md) |
 | 0022   | Share link pages are rendered by the Worker, with one cookie per link              | Accepted                                | 2026-12-23 | [0022-share-link-pages.md](0022-share-link-pages.md)                             |
 | 0023   | Rename, move and trash: one mark per item, and a purge that asks again             | Accepted                                | 2026-12-23 | [0023-rename-move-and-trash.md](0023-rename-move-and-trash.md)                   |
+| 0024   | A PC signs in with the person's own browser sign-in                                | Accepted                                | 2026-12-23 | [0024-connected-pcs.md](0024-connected-pcs.md)                                   |
 
 ## Template
 

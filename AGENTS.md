@@ -18,7 +18,8 @@ Follow these in order. [docs/setup/README.md](docs/setup/README.md) lists them w
 1. [README: Deploy](README.md#deploy): the Deploy button and its form.
 2. [Set up Cloudflare Access](docs/setup/access.md): sign-in, share links, the owner, the family.
 3. [Choose where files are kept](docs/setup/storage.md), optional: connect Backblaze B2 or another S3-compatible bucket and move the files there.
-4. [Update your copy](docs/setup/update.md): bring a deployed copy up to date.
+4. [Connect a PC](docs/setup/pc.md), optional and early: a program on a PC that signs in with the browser.
+5. [Update your copy](docs/setup/update.md): bring a deployed copy up to date.
 
 For everyday use (folders, uploads, downloads, and what each message means), see [Use cheaperdrive](docs/setup/use.md). It is written for every family member, not only the owner.
 
