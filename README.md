@@ -8,7 +8,7 @@ cheaperdrive itself never scans your files. Your storage provider's own terms st
 
 Everyone in the family gets their own account, and cheaperdrive sets no limit on how many people that is. A Google One plan can be shared with at most 5 other people. Sign-in runs through Cloudflare Access, which is free for up to 50 users.
 
-> **Status:** early development. A deploy today gives you sign-in through Cloudflare Access, a private home folder for each family member, folders, uploads of files up to about 928 GiB, downloads, and share links for people without an account. Renaming, trash, versions, previews, search and shared folders come in later versions. [Use cheaperdrive](docs/setup/use.md) shows what works today.
+> **Status:** early development. A deploy today gives you sign-in through Cloudflare Access, a private home folder for each family member, folders, uploads of files up to about 928 GiB, downloads, renaming, moving, a trash that keeps things for 30 days, and share links for people without an account. Versions, previews, search and shared folders come in later versions. [Use cheaperdrive](docs/setup/use.md) shows what works today.
 
 ## Deploy
 

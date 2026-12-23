@@ -274,16 +274,26 @@ sequenceDiagram
 - **Scope.** A device token works on backup routes only. It can add files and new versions in its target folder. It cannot delete, share or read other folders. Files that vanish locally are not deleted on the server (one-way backup).
 - **Dashboard.** The dashboard shows the last finished run per device from `backup_runs`.
 
+## Rename, move and trash
+
+ADR: 0023 (rename, move and trash) [decisions/0023-rename-move-and-trash.md](decisions/0023-rename-move-and-trash.md).
+
+- **Rename.** `PATCH /api/files/{id}` and `PATCH /api/folders/{id}`. A name that is taken gets 409 `name_conflict`.
+- **Lists of items.** `POST /api/items/move`, `/trash`, `/restore` and `/delete` take up to 100 files and folders and answer for each one. Each request reads and writes all its items in a fixed number of queries, because Workers Free allows 50 per request.
+- **In the trash** is what has a `trashed_at` itself or lies under a folder that has one. Trashing a folder writes one row. A query over files or folders must therefore look at the folders above, as `folderAccess` in `tree.ts` does.
+- **Deleting for good** sets `trashed_at` to 0. The purge then removes the rows and queues the bucket's objects (see [Scheduled jobs](#scheduled-jobs)).
+- **The app** refreshes every folder, the trash and the share links after a change, because one item can show in all of them.
+
 ## Scheduled jobs
 
-ADRs: 0006 (object keys and manifest), 0008 (versions and trash).
+ADRs: 0006 (object keys and manifest), 0008 (versions and trash), 0023 (rename, move and trash).
 
 ```mermaid
 flowchart TB
   H["Hourly Cron Trigger"]
   DY["Daily Cron Trigger"]
   E["Expire upload sessions and abort multipart uploads"]
-  P["Trash purge: items trashed more than trash_days ago"]
+  P["Trash purge: items trashed more than trash_days ago, or deleted by hand"]
   R["Version retention: drop versions outside the policy"]
   Q["Drain object_deletions: delete objects in the bucket"]
   MW["Manifest writer"]
@@ -312,6 +322,7 @@ flowchart TB
 
 - **Small, resumable steps.** On Workers Free a Cron Trigger also gets 10 ms of CPU, 50 subrequests and 50 D1 queries per invocation ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [D1 limits](https://developers.cloudflare.com/d1/platform/limits/)). Each job handles a bounded batch and picks up the rest on the next run. A `db.batch()` counts as one query. Whether R2 binding calls count as subrequests is to verify in the scheduled-jobs slice.
 - **Outbox for deletes.** Purge and retention delete D1 rows and queue the object keys in `object_deletions` in one D1 batch. A batch is one transaction ([D1 Database API](https://developers.cloudflare.com/d1/worker-api/d1-database/)). A later step deletes the objects and then the outbox rows. A crash leaves a key to retry, never a row pointing at a deleted object.
+- **Trash purge.** At most 100 files per run, then folders that are empty. Each deleting statement checks again, inside the transaction, that the file is still due, so a restore a moment earlier wins. The purge also runs right after somebody deletes for good or empties the trash.
 - **Retention.** Defaults: keep the last 10 versions or 30 days, trash for 30 days. The exact rule ("or" meaning a version survives if either limit keeps it) is in ADR 0008.
 - **Manifest.** The daily job writes `manifest.json` (tree, names, current version keys) through the storage adapter. The CLI export command rebuilds the tree from the bucket and this file.
 - **Timing.** Cron Triggers run in UTC. A new or changed schedule can take up to 15 minutes to propagate, and runs can be missed meanwhile ([Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)). Every job is idempotent, so a missed or repeated run is harmless.

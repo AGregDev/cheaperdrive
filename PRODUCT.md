@@ -60,7 +60,7 @@ Decided by the maintainer on 2026-12-23. Each step gets its own plan and decisio
 
 | Step | What                                                                  | Earlier slice |
 | ---- | --------------------------------------------------------------------- | ------------- |
-| 1    | Share links                                                           | 6             |
+| 1    | Share links (done)                                                    | 6             |
 | 2    | File basics: rename, move, trash with restore, emptying after 30 days | part of 4     |
 | 3    | PC app: files on this PC, uploaded on demand; one-way backup          | 8, extended   |
 | 4    | Drive in Windows Explorer, read-only first                            | new           |

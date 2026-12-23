@@ -1,6 +1,6 @@
 # 0019: D1 schema
 
-- **Status:** Accepted
+- **Status:** Accepted. Trashing a folder no longer marks what is inside it: see ADR [0023](0023-rename-move-and-trash.md).
 - **Date:** 2026-12-02
 - **Deciders:** owner (signed off on 2026-12-02 with the defaults listed under Open points)
 - **Related:** ADR 0003 (Cloudflare Access auth), 0005 (storage backends), 0006 (object keys and manifest), 0007 (family accounts), 0008 (versions and trash), 0009 (encrypted S3 credentials), 0010 (backup CLI), 0016 (owner is first login), 0017 (share links on path). Index: [README.md](README.md). Overview: [../architecture.md](../architecture.md).
