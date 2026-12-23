@@ -89,11 +89,14 @@ test.describe("signed in through the local dev identity", () => {
       menu.getByRole("menuitem", { name: "Shared links" }),
     ).toBeFocused();
     await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitem", { name: "Trash" })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
     await expect(menu.getByRole("menuitem", { name: "Storage" })).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(
       menu.getByRole("menuitem", { name: "Sign out" }),
     ).toBeFocused();
+    await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
