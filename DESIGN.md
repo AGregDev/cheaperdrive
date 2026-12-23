@@ -243,9 +243,11 @@ Six pale tints, used only on folder tabs (the cap of a breadcrumb tab, the small
 
 A single centred column, max width 1040 px, with 8 px side padding on phones and 24 px from 600 px. The header is one row at every width: wordmark left, the person's name over their role and the 44 px round initials button right. The folder tabs, the sheet and the Uploads pocket stack inside the column. Spacing is a 4 px grid: 2, 4, 8, 12, 16, 24, 40, 64 px. Pointer targets are at least 44 px; list rows are 48 px.
 
-At 600 px and up the file list is a real table (Name, Size 7rem, Modified 13rem, actions 9rem) and the pocket tucks under the sheet's foot. Below 600 px the same markup is two-line rows (icon and name, then size and date), the toolbar buttons share a row (full width on narrow screens), and the pocket is a sticky bottom sheet limited to 45dvh. A screen that stands in for a folder (loading, sign-in problems, errors) is a sheet at most 44rem wide.
+At 600 px and up the file list is a real table (Name, Size 7rem, Modified 13rem, actions 9rem) and the pocket tucks under the sheet's foot. Below 600 px the same markup is two-line rows (icon and name, then size and date), the toolbar buttons share a row (full width on narrow screens), and the pocket is a sticky bottom sheet limited to 45dvh. Each row ends with its Share button (icon only, 44 px); a file has Download before it. A screen that stands in for a folder (loading, sign-in problems, errors) is a sheet at most 44rem wide.
 
 The Uploads status column lines up with the table's Size column; the pocket's grid is derived from the table's column widths, so change them together.
+
+The share pages under `/s/` (`apps/worker/src/visitor.css`) are for visitors without an account. They use the same tokens, header, sheet and folder tabs, always follow the device's theme, and run no script, so their tabs all carry the mint cap and dates show the day only.
 
 ### Named Rules
 
