@@ -3,6 +3,7 @@
 //   /folders/$folderId   the folder view
 //   /settings/storage    where files are kept, for the owner
 //   /settings/shared-links  the share links that work
+//   /settings/pcs        the PCs a person has connected
 //   /trash               what the person put in the trash
 //   anything else        "Folder not found"
 // The app never uses paths under /api/ or /s/: the Worker serves those.
@@ -20,11 +21,13 @@ import {
 import { type JSX, useState } from "react";
 import { RouterProvider as AriaRouterProvider } from "react-aria-components";
 import { useAppServices } from "./context";
+import { DevicesView } from "./devices/DevicesView";
 import { FolderView } from "./folders/FolderView";
 import { NotFoundPage } from "./folders/NotFoundView";
 import { RouteFocusContext, RouteFocusTracker } from "./routeFocus";
 import { SiteHeader } from "./screens";
 import {
+  DEVICES_PATH,
   SHARED_LINKS_PATH,
   STORAGE_SETTINGS_PATH,
   TRASH_PATH,
@@ -121,6 +124,12 @@ const sharedLinksRoute = createRoute({
   component: SharedLinksView,
 });
 
+const devicesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: DEVICES_PATH,
+  component: DevicesView,
+});
+
 const trashRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: TRASH_PATH,
@@ -132,6 +141,7 @@ const routeTree = rootRoute.addChildren([
   folderRoute,
   storageRoute,
   sharedLinksRoute,
+  devicesRoute,
   trashRoute,
 ]);
 

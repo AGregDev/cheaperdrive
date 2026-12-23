@@ -1,5 +1,5 @@
 import type { Me, UserRole } from "@cheaperdrive/api";
-import { HardDrive, Link2, LogOut, Trash2 } from "lucide-react";
+import { HardDrive, Link2, LogOut, Monitor, Trash2 } from "lucide-react";
 import {
   type JSX,
   type ReactNode,
@@ -19,6 +19,7 @@ import {
 } from "./design/theme";
 import { type MeResult, SIGN_OUT_URL } from "./me";
 import {
+  DEVICES_PATH,
   SHARED_LINKS_PATH,
   STORAGE_SETTINGS_PATH,
   TRASH_PATH,
@@ -261,6 +262,9 @@ function AccountMenu({ me }: AccountMenuProps): JSX.Element {
         <MenuSection aria-label="Settings">
           <MenuItem id="shared-links" icon={Link2} href={SHARED_LINKS_PATH}>
             Shared links
+          </MenuItem>
+          <MenuItem id="pcs" icon={Monitor} href={DEVICES_PATH}>
+            PCs
           </MenuItem>
           <MenuItem id="trash" icon={Trash2} href={TRASH_PATH}>
             Trash
