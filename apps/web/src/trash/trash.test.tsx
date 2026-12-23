@@ -72,8 +72,14 @@ function setup(...first: TrashEntry[]) {
         })),
       }),
     ),
-    deleteItems: vi.fn<ApiClient["deleteItems"]>(() =>
-      Promise.resolve({ results: [] }),
+    deleteItems: vi.fn<ApiClient["deleteItems"]>((items) =>
+      Promise.resolve({
+        results: items.map(({ kind, id }): ItemResult => ({
+          kind,
+          id,
+          outcome: "done",
+        })),
+      }),
     ),
     emptyTrash: vi.fn<ApiClient["emptyTrash"]>(() => Promise.resolve()),
   } satisfies ApiClient;
@@ -149,6 +155,22 @@ describe("the trash page", () => {
     expect(api.deleteItems.mock.lastCall?.[0]).toMatchObject([
       { kind: "folder", id: holiday.id },
     ]);
+  });
+
+  it("does not say deleted when somebody restored the item meanwhile", async () => {
+    const { api, user } = setup(holiday);
+    api.deleteItems.mockResolvedValueOnce({
+      results: [{ kind: "folder", id: holiday.id, outcome: "not_found" }],
+    });
+    await user.click(
+      await screen.findByRole("button", { name: "Delete Holiday for good" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Delete for good" }),
+    );
+    expect(
+      await screen.findByText("Holiday is no longer in the trash."),
+    ).toBeDefined();
   });
 
   it("empties the trash up to the newest item on screen", async () => {

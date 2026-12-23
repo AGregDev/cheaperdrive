@@ -84,17 +84,23 @@ export function TrashView(): JSX.Element {
   });
   const remove = useMutation({
     mutationFn: async (what: Deletion) => {
-      if (what.kind === "item") await api.deleteItems([what.entry]);
-      else await api.emptyTrash({ trashedUpTo: what.trashedUpTo });
+      let text = "The trash was emptied.";
+      if (what.kind === "item") {
+        const { results } = await api.deleteItems([what.entry]);
+        // Somebody restored or deleted it meanwhile, maybe on another device.
+        text =
+          results[0]?.outcome === "done"
+            ? `${what.entry.name} deleted.`
+            : `${what.entry.name} is no longer in the trash.`;
+      } else {
+        await api.emptyTrash({ trashedUpTo: what.trashedUpTo });
+      }
       await refreshItems(queryClient);
+      return text;
     },
-    onSuccess: (_, what) => {
+    onSuccess: (text) => {
       setIsAsking(false);
-      showToast(
-        what.kind === "item"
-          ? `${what.entry.name} deleted.`
-          : "The trash was emptied.",
-      );
+      showToast(text);
     },
   });
   const ask = (what: Deletion): void => {
