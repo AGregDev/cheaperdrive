@@ -111,8 +111,27 @@ export function fileEntry(row: Omit<FileRow, "name_key">): FileEntry {
   });
 }
 
-/** `(name_key, id) > (cursor)` when `after` is set, else every row. */
-const AFTER = "(?2 IS NULL OR (name_key, id) > (?2, ?3))";
+/**
+ * `(name_key, id) > (cursor)` when `after` is set, else every row. The first
+ * condition lets SQLite start at the cursor in the index: without it every
+ * page reads the folder from its first row, and D1 counts each row read.
+ */
+const AFTER =
+  "name_key >= ifnull(?2, '') AND (?2 IS NULL OR (name_key, id) > (?2, ?3))";
+
+/**
+ * One page of sub-folders. `ifnull(parent_id, '')` is the expression in the
+ * `folders_live_name` index, which also gives the order.
+ */
+export const FOLDER_PAGE_SQL = `SELECT id, name, name_key, created_at, updated_at FROM folders
+  WHERE ifnull(parent_id, '') = ?1 AND trashed_at IS NULL AND ${AFTER}
+  ORDER BY name_key, id LIMIT ?4`;
+
+/** One page of files, from the `files_live_name` index. */
+export const FILE_PAGE_SQL = `SELECT id, folder_id, name, name_key, size, mime_type, blake3, created_at, updated_at
+  FROM files
+  WHERE folder_id = ?1 AND trashed_at IS NULL AND ${AFTER}
+  ORDER BY name_key, id LIMIT ?4`;
 
 async function folderPage(
   db: Db,
@@ -123,11 +142,7 @@ async function folderPage(
   return allRows(
     FolderRow,
     db
-      .prepare(
-        `SELECT id, name, name_key, created_at, updated_at FROM folders
-         WHERE parent_id = ?1 AND trashed_at IS NULL AND ${AFTER}
-         ORDER BY name_key, id LIMIT ?4`,
-      )
+      .prepare(FOLDER_PAGE_SQL)
       .bind(folderId, after?.key ?? null, after?.id ?? null, limit),
   );
 }
@@ -141,12 +156,7 @@ async function filePage(
   return allRows(
     FileRow,
     db
-      .prepare(
-        `SELECT id, folder_id, name, name_key, size, mime_type, blake3, created_at, updated_at
-         FROM files
-         WHERE folder_id = ?1 AND trashed_at IS NULL AND ${AFTER}
-         ORDER BY name_key, id LIMIT ?4`,
-      )
+      .prepare(FILE_PAGE_SQL)
       .bind(folderId, after?.key ?? null, after?.id ?? null, limit),
   );
 }

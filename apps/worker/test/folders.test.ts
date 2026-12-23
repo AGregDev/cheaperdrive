@@ -12,7 +12,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createApp } from "../src/app";
-import { encodeCursor } from "../src/folders";
+import { encodeCursor, FILE_PAGE_SQL, FOLDER_PAGE_SQL } from "../src/folders";
 import { MAX_TREE_DEPTH } from "../src/tree";
 import { uuidv7 } from "../src/uuid";
 import { api, resetUsers, rows, signIn, type TestUser } from "./helpers";
@@ -397,5 +397,25 @@ describe("POST /api/folders", () => {
       403,
       "csrf_rejected",
     );
+  });
+});
+
+describe("the listing queries", () => {
+  // Visitors with a share link can ask for any page, and D1 counts every row
+  // a query reads, so a page must cost its own rows and not the folder's.
+  it.each([
+    [FOLDER_PAGE_SQL, "folders_live_name (<expr>=? AND name_key>?)"],
+    [FILE_PAGE_SQL, "files_live_name (folder_id=? AND name_key>?)"],
+  ])("start at the cursor in an index, without sorting", async (sql, index) => {
+    const plan = await rows(
+      z.object({ detail: z.string() }),
+      `EXPLAIN QUERY PLAN ${sql}`,
+      "folder",
+      "m",
+      "id",
+      2,
+    );
+    expect(plan).toHaveLength(1);
+    expect(plan[0]?.detail).toContain(index);
   });
 });
