@@ -6,7 +6,7 @@ This guide is for everyone in the family. It covers what this version can do: fo
 
 1. Open your family's cheaperdrive address.
 2. Cloudflare Access asks for your email. Enter it, then type the code that Access emails you.
-3. cheaperdrive opens your home folder. Its name is the page heading. Top right, your name sits over your role (**Owner** or **Member**), beside a round button with your initials. That button opens a menu: at its top your name, email and role, then **Theme**, which chooses System, Light or Dark for this device, **Shared links** (see [below](#share-a-file-or-folder)), **Trash** (see [below](#delete-and-restore)), and **Sign out**, which signs you out.
+3. cheaperdrive opens your home folder. Its name is the page heading. Top right, your name sits over your role (**Owner** or **Member**), beside a round button with your initials. That button opens a menu: at its top your name, email and role, then **Theme**, which chooses System, Light or Dark for this device, **Shared links** (see [below](#share-a-file-or-folder)), **PCs** (see [Connect a PC](pc.md)), **Trash** (see [below](#delete-and-restore)), and **Sign out**, which signs you out.
 
 Your home folder is private inside the app: other family members cannot open it. The owner runs the Cloudflare account, the database and the storage bucket, so the owner can read every file outside the app. cheaperdrive is not end-to-end encrypted.
 

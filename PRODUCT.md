@@ -97,7 +97,7 @@ Steps marked **[CF]** are manual in the Cloudflare dashboard.
 2. **[CF]** Create an Access application for the Worker hostname.
 3. **[CF]** Add an allow policy with only the owner's email. Add family emails after the owner has signed in once (see First login).
 4. **[CF]** Add a bypass policy for `/s/*` so share links reach the Worker.
-5. **[CF]** Create a service token for the CLI and add a service-auth policy for it.
+5. **[CF]** Turn on Managed OAuth for the application, so PCs can sign in.
 6. **[CF]** Copy the Access team domain and the application's audience (`aud`) tag into the Worker's settings, so the Worker can validate tokens.
 
 **First login**
@@ -116,7 +116,7 @@ Steps marked **[CF]** are manual in the Cloudflare dashboard.
 
 **First CLI backup**
 
-1. Owner installs the CLI and saves the Access service token on the device.
+1. A person installs the program on their PC and connects it with their browser sign-in.
 2. `--dry-run` lists what would upload and sends nothing.
 3. The real run hashes files with BLAKE3 and skips unchanged ones.
 4. An interrupted run resumes where it stopped. The dashboard shows the last backup time for the device.
@@ -130,7 +130,7 @@ Steps marked **[CF]** are manual in the Cloudflare dashboard.
 | Stranger on the internet                | Access blocks everyone not on the allow-list. The Worker validates the Access JWT on every request, so requests that skip Access (for example through the `workers.dev` URL) are rejected. CSRF protection on state-changing routes.          |
 | Someone with a leaked share link        | The Worker checks each token. Links can expire and can be revoked at any time. A link opens only the shared file or folder, and its secret is too long to guess. A share cookie works only under `/s/`.                                       |
 | Curious family member                   | Home folders are private by default. Every request checks folder permissions server-side.                                                                                                                                                     |
-| Stolen laptop with the CLI token        | The owner revokes the service token in Access. The Worker limits the token to backup routes.                                                                                                                                                  |
+| Stolen laptop with a connected PC       | The person disconnects the PC, and the owner ends that person's sign-in in Cloudflare. Until then, the PC has the person's full access.                                                                                                       |
 | Leaked D1 export                        | S3 credentials are encrypted with a master key that is not in D1. The export still exposes file names and the folder tree.                                                                                                                    |
 | Malicious file previewed in the browser | Uploaded HTML or SVG could run scripts (XSS). Previews never run in the app's origin: risky types are served with `Content-Disposition: attachment`, or from a sandboxed origin with a strict CSP. The exact mechanism is decided in Phase 3. |
 
@@ -153,7 +153,7 @@ Conceptual only. The D1 schema is decided in Phase 3 with an ADR.
 - **Upload session:** target folder, file name, size, backend upload ID, part size, status. Has many **parts** (number, size, ETag).
 - **Share link:** file or folder, token hash, created-by, expires-at, revoked-at.
 - **Storage settings:** backend (R2 or S3), endpoint, bucket, region, encrypted credentials. Credentials are write-only.
-- **Device:** name, owner, Access service token ID. Has many **backup runs** (start, end, files sent, files skipped, status).
+- **Device:** name, owner, hash of its key, last seen. Has many **backup runs** (start, end, files sent, files skipped, status).
 - **Activity event:** actor, action, target, time.
 - **Retention settings:** versions to keep (N), days to keep (D), trash days.
 

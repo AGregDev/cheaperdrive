@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-02
+- Changed by: [0024](0024-connected-pcs.md), which replaces the service token of the CLI with the person's own sign-in
 
 ## Context
 
@@ -62,7 +63,7 @@ Bad, costs and risks:
 
 ## Open points
 
-- Device registration: the owner pastes the service token's Client ID in settings (stricter), or the Worker creates a device on the first valid service-token request (simpler). To decide in slice 8; until then every service-token request gets `403`.
+- Resolved by [0024](0024-connected-pcs.md): a PC does not use a service token. The question was: the owner pastes the service token's Client ID in settings (stricter), or the Worker creates a device on the first valid service-token request (simpler). To decide in slice 8; until then every service-token request gets `403`.
 
 Resolved by the owner on 2026-12-03 (slice 1 plan):
 
