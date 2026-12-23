@@ -1,7 +1,13 @@
 // The folder view: the path as folder tabs standing on the folder's sheet,
 // and on the sheet the folder's name, its actions and its contents.
 
-import type { FileEntry, FolderEntry, FolderListing } from "@cheaperdrive/api";
+import {
+  type FileEntry,
+  type FolderEntry,
+  type FolderListing,
+  MAX_ITEMS,
+} from "@cheaperdrive/api";
+import { useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import {
   type JSX,
@@ -15,7 +21,7 @@ import { isDirectoryDropItem, isFileDropItem } from "react-aria-components";
 import { rawFileUrl } from "../api/client";
 import { useAppServices } from "../context";
 import { EmptyFolderFigure } from "../hairline/EmptyFolderFigure";
-import { focusIsLost, useRouteFocus } from "../routeFocus";
+import { focusIsLost, useRouteFocus, whenFocusIsLost } from "../routeFocus";
 import { ScreenActions, ScreenSheet } from "../screens";
 import { Button } from "../ui/Button";
 import { DropZone, type DropZoneProps } from "../ui/DropZone";
@@ -29,10 +35,15 @@ import { Sheet } from "../ui/Sheet";
 import { tintFor } from "../ui/tint";
 import { UploadButton } from "../ui/UploadButton";
 import { dropStatusText, readDroppedFiles } from "./drop";
+import { type ItemAction, ItemMenu } from "./ItemMenu";
+import { type NamedItem, trashItems } from "./items";
+import { MoveDialog } from "./MoveDialog";
 import { NewFolderDialog } from "./NewFolderDialog";
 import { NOT_FOUND_HEADING, NotFoundView } from "./NotFoundView";
 import { folderPath } from "./paths";
 import { isFolderNotFound, useFolderListing } from "./queries";
+import { RenameDialog } from "./RenameDialog";
+import { SelectionBar, selectionText } from "./SelectionBar";
 import "./FolderView.css";
 
 /** The empty-state sentence. */
@@ -100,6 +111,8 @@ export function FolderView({ folderId }: FolderViewProps): JSX.Element {
   const pages = listing.data?.pages ?? [];
   return (
     <FolderContents
+      // A folder's ticks and dialogs do not follow into the next one.
+      key={firstPage.folder.id}
       listing={firstPage}
       folders={pages.flatMap((page) => page.folders)}
       files={pages.flatMap((page) => page.files)}
@@ -152,6 +165,15 @@ function listingRows(
   ];
 }
 
+/** The dialog a row's menu or the selection bar has opened. */
+interface OpenDialog {
+  readonly action: Exclude<ItemAction, "trash">;
+  /** What it is about, at least one item. */
+  readonly items: readonly NamedItem[];
+  /** Counts the openings, so that each starts afresh. */
+  readonly key: number;
+}
+
 /** The loaded folder: tabs, then the sheet with heading, actions and listing. */
 function FolderContents({
   listing,
@@ -162,7 +184,8 @@ function FolderContents({
   loadMore,
   headingRef,
 }: FolderContentsProps): JSX.Element {
-  const { uploads } = useAppServices();
+  const { api, uploads } = useAppServices();
+  const queryClient = useQueryClient();
   const [dropMessage, setDropMessage] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const folder = listing.folder;
@@ -203,6 +226,36 @@ function FolderContents({
     // The table has one row per entry.
     focusRowAt.current = rowCount;
     void loadMore();
+  };
+
+  const rows = listingRows(folders, files);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  // Rows that have left the listing are no longer ticked.
+  const selected = rows.filter((row) => selectedIds.has(row.id));
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isTrashing, setIsTrashing] = useState(false);
+
+  // The row or the bar that had focus may be gone after a change.
+  const focusHeading = useCallback((): void => {
+    headingRef.current?.focus();
+  }, [headingRef]);
+
+  const trash = async (items: readonly NamedItem[]): Promise<void> => {
+    setIsTrashing(true);
+    await trashItems({ api, queryClient }, items);
+    setIsTrashing(false);
+    whenFocusIsLost(focusHeading);
+  };
+  const act = (action: ItemAction, items: readonly NamedItem[]): void => {
+    if (action === "trash") {
+      void trash(items);
+      return;
+    }
+    setDialog((last) => ({ action, items, key: (last?.key ?? 0) + 1 }));
+    setIsDialogOpen(true);
   };
 
   const isEmpty = rowCount === 0 && !hasMore;
@@ -283,16 +336,27 @@ function FolderContents({
             <div ref={listRef}>
               <FileTable
                 caption={`Contents of ${folder.name}`}
-                rows={listingRows(folders, files)}
+                rows={rows}
+                selection={{
+                  ids: new Set(selected.map((row) => row.id)),
+                  isFull: selected.length >= MAX_ITEMS,
+                  onChange: (id, isSelected) => {
+                    const ids = new Set(selected.map((row) => row.id));
+                    if (isSelected) ids.add(id);
+                    else ids.delete(id);
+                    setSelectedIds(ids);
+                  },
+                }}
                 renderActions={(row) => (
                   <div className="folder-view__row-actions">
                     {row.kind === "file" && (
                       <DownloadLink fileId={row.id} name={row.name} />
                     )}
-                    <ShareDialog
-                      kind={row.kind}
-                      targetId={row.id}
+                    <ItemMenu
                       name={row.name}
+                      onAction={(action) => {
+                        act(action, [row]);
+                      }}
                     />
                   </div>
                 )}
@@ -307,8 +371,76 @@ function FolderContents({
             </Button>
           </div>
         )}
+        <p role="status" className="cd-visually-hidden">
+          {selected.length === 0 ? "" : selectionText(selected.length)}
+        </p>
+        {selected.length > 0 && (
+          <SelectionBar
+            count={selected.length}
+            total={rows.length}
+            isTrashing={isTrashing}
+            onMove={() => {
+              act("move", selected);
+            }}
+            onTrash={() => {
+              if (!isTrashing) act("trash", selected);
+            }}
+            onSelectAll={() => {
+              setSelectedIds(
+                new Set(rows.slice(0, MAX_ITEMS).map((row) => row.id)),
+              );
+            }}
+            onClear={() => {
+              setSelectedIds(new Set());
+              whenFocusIsLost(focusHeading);
+            }}
+          />
+        )}
       </Sheet>
+      {dialog !== null && (
+        <ItemDialog
+          key={dialog.key}
+          dialog={dialog}
+          folderId={folder.id}
+          isOpen={isDialogOpen}
+          onOpenChange={setIsDialogOpen}
+          onFocusLost={focusHeading}
+        />
+      )}
     </>
+  );
+}
+
+/** Props of {@link ItemDialog}. */
+interface ItemDialogProps {
+  dialog: OpenDialog;
+  /** The folder the items are in. */
+  folderId: string;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+  onFocusLost: () => void;
+}
+
+/** The Share, Rename or Move dialog. */
+function ItemDialog({
+  dialog: { action, items },
+  folderId,
+  ...open
+}: ItemDialogProps): JSX.Element | null {
+  const [first] = items;
+  if (action === "move") {
+    return <MoveDialog items={items} fromFolderId={folderId} {...open} />;
+  }
+  if (first === undefined) return null;
+  return action === "share" ? (
+    <ShareDialog
+      kind={first.kind}
+      targetId={first.id}
+      name={first.name}
+      {...open}
+    />
+  ) : (
+    <RenameDialog item={first} {...open} />
   );
 }
 

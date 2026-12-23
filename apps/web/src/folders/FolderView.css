@@ -63,7 +63,7 @@
   font-weight: 500;
 }
 
-/* Share last, so its buttons line up on folders and files. */
+/* The menu last, so its buttons line up on folders and files. */
 .folder-view__row-actions {
   display: flex;
   align-items: center;

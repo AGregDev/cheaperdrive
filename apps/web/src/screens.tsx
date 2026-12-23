@@ -1,5 +1,5 @@
 import type { Me, UserRole } from "@cheaperdrive/api";
-import { HardDrive, Link2, LogOut } from "lucide-react";
+import { HardDrive, Link2, LogOut, Trash2 } from "lucide-react";
 import {
   type JSX,
   type ReactNode,
@@ -18,7 +18,11 @@ import {
   ThemeChoice,
 } from "./design/theme";
 import { type MeResult, SIGN_OUT_URL } from "./me";
-import { SHARED_LINKS_PATH, STORAGE_SETTINGS_PATH } from "./settings/paths";
+import {
+  SHARED_LINKS_PATH,
+  STORAGE_SETTINGS_PATH,
+  TRASH_PATH,
+} from "./settings/paths";
 import { Button } from "./ui/Button";
 import { Icon } from "./ui/Icon";
 import { Link } from "./ui/Link";
@@ -203,7 +207,7 @@ interface AccountMenuProps {
 /**
  * The round account button with the person's initials, and its menu: who is
  * signed in (name, email, role, as plain text), the theme (System, Light,
- * Dark), the shared links, the storage settings for the owner, then Sign
+ * Dark), the shared links, the trash, the storage settings for the owner, then Sign
  * out. Choosing a theme keeps it in localStorage and shows it on `<html>` at
  * once.
  */
@@ -257,6 +261,9 @@ function AccountMenu({ me }: AccountMenuProps): JSX.Element {
         <MenuSection aria-label="Settings">
           <MenuItem id="shared-links" icon={Link2} href={SHARED_LINKS_PATH}>
             Shared links
+          </MenuItem>
+          <MenuItem id="trash" icon={Trash2} href={TRASH_PATH}>
+            Trash
           </MenuItem>
           {role === "owner" && (
             <MenuItem

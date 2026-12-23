@@ -9,6 +9,8 @@ import {
 } from "@tanstack/react-query";
 import { ApiError } from "../api/client";
 import { useAppServices } from "../context";
+import { SHARES_QUERY_KEY } from "../shares/queries";
+import { TRASH_QUERY_KEY } from "../trash/queries";
 
 /**
  * The query key of a folder's listing, for every page of it.
@@ -83,4 +85,19 @@ export function refreshFolder(
   folderId: string,
 ): Promise<void> {
   return queryClient.invalidateQueries({ queryKey: folderQueryKey(folderId) });
+}
+
+/**
+ * Marks every listing as stale after items were renamed, moved, trashed or
+ * restored: an item can show in two folders' listings, in the path of others,
+ * in the trash and among the share links.
+ * @param queryClient The app's query client.
+ * @returns A promise that settles once the lists on screen are loaded again.
+ */
+export async function refreshItems(queryClient: QueryClient): Promise<void> {
+  await Promise.all(
+    [["folder"], SHARES_QUERY_KEY, TRASH_QUERY_KEY].map((queryKey) =>
+      queryClient.invalidateQueries({ queryKey }),
+    ),
+  );
 }

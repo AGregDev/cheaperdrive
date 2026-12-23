@@ -7,6 +7,7 @@ import {
   hasErrorCode,
   rawFileUrl,
 } from "./client";
+import type { NamedItem } from "../folders/items";
 
 const FOLDER = "01938a6e-7a00-7000-8000-000000000002";
 
@@ -95,6 +96,46 @@ describe("ApiClient", () => {
     });
     expect(hasErrorCode(error, "name_conflict")).toBe(true);
     expect(hasErrorCode(error, "invalid_name")).toBe(false);
+  });
+
+  it("renames files and folders on their own routes", async () => {
+    const { api, calls } = fakeFetch(200, {
+      id: FOLDER,
+      name: "Beach",
+      parentId: FOLDER,
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    await api.renameItem({ kind: "folder", id: FOLDER }, "Beach");
+    expect(calls[0]?.url).toBe(`/api/folders/${FOLDER}`);
+    expect(calls[0]?.init).toMatchObject({
+      method: "PATCH",
+      body: '{"name":"Beach"}',
+    });
+    // The fake answers with a folder, which is not a file.
+    await expect(
+      api.renameItem({ kind: "file", id: FOLDER }, "a.txt"),
+    ).rejects.toMatchObject({ failure: "invalid-response" });
+    expect(calls[1]?.url).toBe(`/api/files/${FOLDER}`);
+  });
+
+  it("sends only the kind and id of items", async () => {
+    const { api, calls } = fakeFetch(200, { results: [] });
+    const item: NamedItem = { kind: "file", id: FOLDER, name: "a.txt" };
+    await api.trashItems([item]);
+    await api.restoreItems([item]);
+    await api.deleteItems([item]);
+    expect(calls.map(({ url }) => url)).toEqual([
+      "/api/items/trash",
+      "/api/items/restore",
+      "/api/items/delete",
+    ]);
+    for (const { init } of calls) {
+      expect(init).toMatchObject({
+        method: "POST",
+        body: JSON.stringify({ items: [{ kind: "file", id: FOLDER }] }),
+      });
+    }
   });
 
   it("marks an error without a valid body as an invalid response", async () => {

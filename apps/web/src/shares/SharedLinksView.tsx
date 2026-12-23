@@ -8,12 +8,12 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { type JSX, useEffect, useRef, useState } from "react";
+import { type JSX, useRef, useState } from "react";
 import { useAppServices } from "../context";
 import { folderPath } from "../folders/paths";
 import { retryListing } from "../folders/queries";
 import { formatDateTime } from "../format";
-import { focusIsLost, useRouteFocus } from "../routeFocus";
+import { useRouteFocus } from "../routeFocus";
 import { SHARED_LINKS_PATH } from "../settings/paths";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
@@ -29,7 +29,7 @@ import "./SharedLinksView.css";
 export const SHARED_LINKS_HEADING = "Shared links";
 /** Shown when there are no links. */
 export const NO_LINKS_MESSAGE =
-  "No links right now. Use the Share button next to a file or folder to make one.";
+  "No links right now. Choose Share in the menu of a file or folder to make one.";
 /** Shown when a link could not be turned off. */
 export const TURN_OFF_FAILED_MESSAGE =
   "The link could not be turned off, so it still works. Try again.";
@@ -178,6 +178,7 @@ function Links({ onFocusLost }: { onFocusLost: () => void }): JSX.Element {
       <Dialog
         role="alertdialog"
         title="Turn off this link?"
+        onFocusLost={onFocusLost}
         isDismissable={false}
         isKeyboardDismissable
         isOpen={turningOff !== null}
@@ -203,34 +204,10 @@ function Links({ onFocusLost }: { onFocusLost: () => void }): JSX.Element {
           The link to {turningOff?.target.name} stops working for everyone who
           has it. It cannot be turned on again, but you can make a new one.
         </p>
-        <AfterClose onFocusLost={onFocusLost} />
         {turnOff.isError && <p role="alert">{TURN_OFF_FAILED_MESSAGE}</p>}
       </Dialog>
     </div>
   );
-}
-
-/**
- * In the dialog: calls back once the dialog is gone if focus had nowhere to
- * return to, because the row whose button opened it has left the list.
- */
-function AfterClose({ onFocusLost }: { onFocusLost: () => void }): null {
-  const callback = useRef(onFocusLost);
-  useEffect(() => {
-    callback.current = onFocusLost;
-  });
-  useEffect(
-    () => () => {
-      // React Aria gives focus back in the next frame; look after that.
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          if (focusIsLost()) callback.current();
-        });
-      });
-    },
-    [],
-  );
-  return null;
 }
 
 /**

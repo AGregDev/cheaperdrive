@@ -5,6 +5,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type ApiClient } from "../api/client";
+import { unusedApi } from "../api/unusedApi";
 import { AppServicesContext } from "../context";
 import { UploadQueue } from "../uploads/queue";
 import { readForm, StorageView } from "./StorageView";
@@ -35,6 +36,7 @@ afterEach(() => {
 function setup(settings: StorageSettings, role: Me["user"]["role"] = "owner") {
   const reject = (): Promise<never> => Promise.reject(new Error("unused"));
   const api = {
+    ...unusedApi,
     getFolder: vi.fn(reject),
     createFolder: vi.fn(reject),
     createUpload: vi.fn(reject),

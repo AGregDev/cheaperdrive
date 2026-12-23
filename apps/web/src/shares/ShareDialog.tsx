@@ -1,4 +1,4 @@
-// A row's Share button and its dialog: choose how long the link works, then
+// The Share dialog of a file or folder: choose how long the link works, then
 // copy the link, which is shown this once.
 
 import {
@@ -8,7 +8,7 @@ import {
   type ShareTargetKind,
 } from "@cheaperdrive/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CircleExclamationPoint, Share2 } from "lucide-react";
+import { CircleExclamationPoint } from "lucide-react";
 import {
   type JSX,
   type SyntheticEvent,
@@ -19,7 +19,7 @@ import {
 import { Form } from "react-aria-components";
 import { useAppServices } from "../context";
 import { Button } from "../ui/Button";
-import { Dialog, DialogActions, DialogTrigger } from "../ui/Dialog";
+import { Dialog, DialogActions } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { Radio, RadioGroup } from "../ui/RadioGroup";
 import { TextField } from "../ui/TextField";
@@ -40,50 +40,47 @@ export interface ShareDialogProps {
   kind: ShareTargetKind;
   /** The file's or folder's id. */
   targetId: string;
-  /** Its name, which completes the button's accessible name. */
+  /** Its name, for the dialog's heading. */
   name: string;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+  /** See {@link Dialog}. */
+  onFocusLost?: (() => void) | undefined;
 }
 
-/** The Share button of one file or folder, which opens the dialog. */
+/** The dialog that shares one file or folder. Give each opening its own `key`. */
 export function ShareDialog({
   kind,
   targetId,
   name,
+  isOpen,
+  onOpenChange,
+  onFocusLost,
 }: ShareDialogProps): JSX.Element {
   // Lives here, not in the dialog, because it decides how the dialog closes.
   const [url, setUrl] = useState<string | null>(null);
   return (
-    <DialogTrigger
-      onOpenChange={(isOpen) => {
-        if (isOpen) setUrl(null);
-      }}
+    // A press beside the dialog must not lose a link shown only once.
+    <Dialog
+      title={`Share ${name}`}
+      isDismissable={url === null}
+      isKeyboardDismissable
+      isOpen={isOpen}
+      onOpenChange={onOpenChange}
+      onFocusLost={onFocusLost}
     >
-      <Button
-        icon={Share2}
-        iconOnly
-        variant="quiet"
-        size="small"
-        aria-label={`Share ${name}`}
-      />
-      {/* A press beside the dialog must not lose a link shown only once. */}
-      <Dialog
-        title={`Share ${name}`}
-        isDismissable={url === null}
-        isKeyboardDismissable
-      >
-        {({ close }) =>
-          url === null ? (
-            <ExpiryForm
-              target={{ kind, id: targetId }}
-              onCreated={setUrl}
-              onCancel={close}
-            />
-          ) : (
-            <NewLink url={url} onDone={close} />
-          )
-        }
-      </Dialog>
-    </DialogTrigger>
+      {({ close }) =>
+        url === null ? (
+          <ExpiryForm
+            target={{ kind, id: targetId }}
+            onCreated={setUrl}
+            onCancel={close}
+          />
+        ) : (
+          <NewLink url={url} onDone={close} />
+        )
+      }
+    </Dialog>
   );
 }
 

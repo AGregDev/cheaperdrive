@@ -3,6 +3,7 @@
 //   /folders/$folderId   the folder view
 //   /settings/storage    where files are kept, for the owner
 //   /settings/shared-links  the share links that work
+//   /trash               what the person put in the trash
 //   anything else        "Folder not found"
 // The app never uses paths under /api/ or /s/: the Worker serves those.
 
@@ -23,9 +24,15 @@ import { FolderView } from "./folders/FolderView";
 import { NotFoundPage } from "./folders/NotFoundView";
 import { RouteFocusContext, RouteFocusTracker } from "./routeFocus";
 import { SiteHeader } from "./screens";
-import { SHARED_LINKS_PATH, STORAGE_SETTINGS_PATH } from "./settings/paths";
+import {
+  SHARED_LINKS_PATH,
+  STORAGE_SETTINGS_PATH,
+  TRASH_PATH,
+} from "./settings/paths";
 import { StorageView } from "./settings/StorageView";
 import { SharedLinksView } from "./shares/SharedLinksView";
+import { TrashView } from "./trash/TrashView";
+import { ToastRegion } from "./ui/Toast";
 import {
   ConflictDialog,
   UploadAnnouncer,
@@ -55,6 +62,7 @@ function RootLayout(): JSX.Element {
         </main>
         <ConflictDialog />
         <UploadAnnouncer />
+        <ToastRegion />
       </RouteFocusContext>
     </AriaRouterProvider>
   );
@@ -113,11 +121,18 @@ const sharedLinksRoute = createRoute({
   component: SharedLinksView,
 });
 
+const trashRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: TRASH_PATH,
+  component: TrashView,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   folderRoute,
   storageRoute,
   sharedLinksRoute,
+  trashRoute,
 ]);
 
 /**
