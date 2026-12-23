@@ -121,23 +121,17 @@ export function folderPage(props: {
   const empty = props.firstPage && folders.length + files.length === 0;
   return page(
     `${folder.name} · cheaperdrive`,
-    html`${
-        breadcrumbs.length > 1
-          ? html`<nav aria-label="Folder path">
-              <ol>
-                ${breadcrumbs.map((crumb) =>
-                  crumb.id === folder.id
-                    ? html`<li>
-                        <span aria-current="page">${crumb.name}</span>
-                      </li>`
-                    : html`<li>
-                        <a href="${base}/folders/${crumb.id}">${crumb.name}</a>
-                      </li>`,
-                )}
-              </ol>
-            </nav>`
-          : ""
-      }
+    html`<nav aria-label="Folder path">
+        <ol>
+          ${breadcrumbs.map((crumb) =>
+            crumb.id === folder.id
+              ? html`<li><span aria-current="page">${crumb.name}</span></li>`
+              : html`<li>
+                  <a href="${base}/folders/${crumb.id}">${crumb.name}</a>
+                </li>`,
+          )}
+        </ol>
+      </nav>
       <div class="sheet">
         <h1>${folder.name}</h1>
         <p>Shared with you</p>
