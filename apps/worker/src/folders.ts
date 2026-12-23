@@ -267,7 +267,7 @@ export async function createFolder(
     // RETURNING, because `meta.changes` also counts the FTS trigger's rows.
     changes = inserted?.results.length ?? 0;
   } catch (error) {
-    if (isNameConflict(error, "folders_live_name")) {
+    if (isNameConflict(error)) {
       throw new ApiError("name_conflict");
     }
     throw error;
