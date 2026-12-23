@@ -9,7 +9,7 @@ import { createApp } from "../src/app";
 import type { Db } from "../src/db";
 import { runHourlyJobs } from "../src/jobs";
 import { r2Storage } from "../src/storage";
-import { PURGE_BATCH, PURGE_CALLS, purgeTrash } from "../src/trash";
+import { PURGE_BATCH, PURGE_CALLS, purgeTrash } from "../src/purge";
 import {
   clearBucket,
   only,

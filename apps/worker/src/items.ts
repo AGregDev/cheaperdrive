@@ -24,6 +24,7 @@ import { allRows, firstRow, isNameConflict, type Db } from "./db";
 import { ApiError } from "./errors";
 import { fileAccess } from "./files";
 import { nameKey, nameProblem, numberedName } from "./names";
+import { purgeTrash, TRASH_CUTOFF_SQL } from "./purge";
 import {
   commonErrors,
   errorContent,
@@ -39,7 +40,6 @@ import {
   MoveItemsRequestSchema,
   RenameRequestSchema,
 } from "./schemas";
-import { purgeTrash, TRASH_CUTOFF_SQL } from "./trash";
 import { folderAccess, liveFolderSql, MAX_TREE_DEPTH } from "./tree";
 import type { CurrentUser } from "./users";
 import { uuidv7 } from "./uuid";

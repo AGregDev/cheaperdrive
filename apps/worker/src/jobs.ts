@@ -1,15 +1,15 @@
 /**
  * Scheduled jobs (ADR 0019 "Object deletes", docs/architecture.md "Upload").
  *
- * The hourly cron expires stale upload sessions, purges the trash (trash.ts)
+ * The hourly cron expires stale upload sessions, purges the trash (purge.ts)
  * and works through the `object_deletions` outbox. The jobs take the storage
  * provider and `now` so tests can inject them. Logs carry counts and error names only, never
  * file names, emails or keys.
  */
 import { z } from "zod";
 import { allRows, d1Message, type Db } from "./db";
+import { PURGE_CALLS, purgeTrash } from "./purge";
 import type { StorageProvider } from "./storages";
-import { PURGE_CALLS, purgeTrash } from "./trash";
 
 // Workers Free allows 50 subrequests per invocation, and every D1 query,
 // D1 batch and R2 call counts. One hourly run makes at most:
