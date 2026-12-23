@@ -20,6 +20,12 @@ import {
   SaveStorageRequest,
   StorageSettings,
   StorageTestResult,
+  EmptyTrashRequest,
+  ItemResults,
+  ItemsRequest,
+  MoveItemsRequest,
+  RenameRequest,
+  TrashList,
 } from "@cheaperdrive/api";
 import { z } from "@hono/zod-openapi";
 
@@ -87,6 +93,26 @@ export const CreatedShareSchema = CreatedShare.openapi("CreatedShare");
 
 /** {@link ShareList} as the `ShareList` component. */
 export const ShareListSchema = ShareList.openapi("ShareList");
+
+/** {@link RenameRequest} as the `RenameRequest` component. */
+export const RenameRequestSchema = RenameRequest.openapi("RenameRequest");
+
+/** {@link ItemsRequest} as the `ItemsRequest` component. */
+export const ItemsRequestSchema = ItemsRequest.openapi("ItemsRequest");
+
+/** {@link MoveItemsRequest} as the `MoveItemsRequest` component. */
+export const MoveItemsRequestSchema =
+  MoveItemsRequest.openapi("MoveItemsRequest");
+
+/** {@link ItemResults} as the `ItemResults` component. */
+export const ItemResultsSchema = ItemResults.openapi("ItemResults");
+
+/** {@link TrashList} as the `TrashList` component. */
+export const TrashListSchema = TrashList.openapi("TrashList");
+
+/** {@link EmptyTrashRequest} as the `EmptyTrashRequest` component. */
+export const EmptyTrashRequestSchema =
+  EmptyTrashRequest.openapi("EmptyTrashRequest");
 
 /** Path parameters of routes on one item: a UUID `id`. */
 export const IdParamsSchema = z.object({
