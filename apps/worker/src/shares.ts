@@ -15,7 +15,7 @@ import {
 } from "@cheaperdrive/api";
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { z as zod } from "zod";
-import { allRows, firstRow, type Db } from "./db";
+import { allRows, type Db } from "./db";
 import { ApiError } from "./errors";
 import { fileAccess } from "./files";
 import { toBase64Url } from "./folders";
@@ -194,8 +194,6 @@ export async function listShares(
   };
 }
 
-const IdRow = zod.object({ id: zod.string() });
-
 /**
  * Turns a link off for good. Its creator and the family owner may; for
  * anyone else, and for a link already off, it throws `not_found`.
@@ -206,8 +204,7 @@ export async function revokeShare(
   id: string,
   now: number = Date.now(),
 ): Promise<void> {
-  const revoked = await firstRow(
-    IdRow,
+  const [revoked] = await db.batch([
     db
       .prepare(
         `UPDATE share_links SET revoked_at = ?2, revoked_by = ?3
@@ -215,17 +212,17 @@ export async function revokeShare(
          RETURNING id`,
       )
       .bind(id, now, user.id, user.role === "owner" ? 1 : 0),
-  );
-  if (revoked === undefined) {
+    // changes() is the number of rows the UPDATE just before this changed.
+    db
+      .prepare(
+        `INSERT INTO activity_events (id, at, actor_user_id, action, target_kind, target_id)
+         SELECT ?1, ?2, ?3, 'share.revoke', 'share_link', ?4 WHERE changes() = 1`,
+      )
+      .bind(uuidv7(now), now, user.id, id),
+  ]);
+  if (revoked?.results.length !== 1) {
     throw new ApiError("not_found");
   }
-  await db
-    .prepare(
-      `INSERT INTO activity_events (id, at, actor_user_id, action, target_kind, target_id)
-       VALUES (?1, ?2, ?3, 'share.revoke', 'share_link', ?4)`,
-    )
-    .bind(uuidv7(now), now, user.id, id)
-    .run();
 }
 
 const createShareRoute = createRoute({
