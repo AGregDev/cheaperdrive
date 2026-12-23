@@ -19,7 +19,16 @@ ignore = []
 # Only what the dependency tree needs. A crate passes when its SPDX expression
 # is satisfied by these (for "MIT OR Apache-2.0", one of them is enough).
 # Unicode-3.0: unicode-ident ("(MIT OR Apache-2.0) AND Unicode-3.0").
-allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
+# ISC, BSD-3-Clause: TLS for the PC client (aws-lc-rs, rustls-webpki, subtle).
+# CDLA-Permissive-2.0: the list of root certificates (webpki-root-certs).
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Unicode-3.0",
+    "ISC",
+    "BSD-3-Clause",
+    "CDLA-Permissive-2.0",
+]
 # Default confidence threshold for license text detection.
 confidence-threshold = 0.8
 # Warn when a license above is no longer needed, so the list stays minimal.
