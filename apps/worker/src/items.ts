@@ -40,7 +40,7 @@ import {
   RenameRequestSchema,
 } from "./schemas";
 import { purgeTrash, TRASH_CUTOFF_SQL } from "./trash";
-import { folderAccess, MAX_TREE_DEPTH } from "./tree";
+import { folderAccess, liveFolderSql, MAX_TREE_DEPTH } from "./tree";
 import type { CurrentUser } from "./users";
 import { uuidv7 } from "./uuid";
 
@@ -158,11 +158,18 @@ async function takenSlots(
 }
 
 /**
- * Where each round of numbered names starts, up to `name (111)`. The first is
- * enough as a rule. 100 long names with 50 numbers each stay below the 2 MB
+ * The numbers each round tries: where they start, and how many. The first round
+ * is enough as a rule. When everything up to `name (111)` is taken, the last
+ * round starts at a random number for each item, so that a restore finds a
+ * name in any folder. 100 long names with 50 numbers each stay below the 2 MB
  * that D1 takes in one parameter.
  */
-const NUMBER_ROUNDS = [2, 12, 62, 112];
+const NUMBER_ROUNDS: readonly { start: () => number; count: number }[] = [
+  { start: () => 2, count: 10 },
+  { start: () => 12, count: 50 },
+  { start: () => 62, count: 50 },
+  { start: () => 1_000 + Math.floor(Math.random() * 1_000_000), count: 50 },
+];
 
 /**
  * The name each item gets in its folder: its own when it is free; else with
@@ -187,21 +194,23 @@ async function freeNames(
   if (policy === "fail") {
     return names;
   }
-  for (const [round, start] of NUMBER_ROUNDS.entries()) {
-    const end = NUMBER_ROUNDS[round + 1];
+  for (const round of NUMBER_ROUNDS) {
     const open = wanted.flatMap((want, index) =>
       names[index] === undefined ? [{ want, index }] : [],
     );
-    if (end === undefined || open.length === 0) {
+    if (open.length === 0) {
       break;
     }
-    const candidates = open.map(({ want, index }) => ({
-      index,
-      names: Array.from({ length: end - start }, (_, i) => ({
-        folderId: want.folderId,
-        name: numberedName(want.name, start + i),
-      })).filter(({ name }) => nameProblem(name) === undefined),
-    }));
+    const candidates = open.map(({ want, index }) => {
+      const start = round.start();
+      return {
+        index,
+        names: Array.from({ length: round.count }, (_, i) => ({
+          folderId: want.folderId,
+          name: numberedName(want.name, start + i),
+        })).filter(({ name }) => nameProblem(name) === undefined),
+      };
+    });
     const taken = await takenSlots(
       db,
       candidates.flatMap((candidate) => candidate.names),
@@ -230,9 +239,9 @@ interface Placement {
 }
 
 /** SQL for the rows of {@link placementsJson}. */
-const PLACED = `placed (kind, id, folder_id, name, name_key, old_folder_id, trashed_at, event_id) AS (
+const PLACED = `placed (kind, id, folder_id, name, name_key, old_folder_id, trashed_at, event_id, old_name) AS (
   SELECT value ->> 0, value ->> 1, value ->> 2, value ->> 3, value ->> 4,
-    value ->> 5, value ->> 6, value ->> 7
+    value ->> 5, value ->> 6, value ->> 7, value ->> 8
   FROM json_each(?1))`;
 
 function placementsJson(placements: readonly Placement[], now: number): string {
@@ -246,6 +255,7 @@ function placementsJson(placements: readonly Placement[], now: number): string {
       item.parent_id,
       item.trashed_at,
       uuidv7(now),
+      item.name,
     ]),
   );
 }
@@ -254,9 +264,10 @@ const IdRow = z.object({ kind: z.enum(["file", "folder"]), id: z.string() });
 
 /**
  * Writes the placements in one transaction, for a move or a restore, and
- * returns the {@link keyOf} of the items written. An item that was moved,
- * trashed or restored since it was read is left alone. Throws D1's error when
- * a name was taken in between.
+ * returns the {@link keyOf} of the items written. An item that was renamed,
+ * moved, trashed or restored since it was read is left alone, and so is one
+ * whose new folder was trashed or deleted. Throws D1's error when a name was
+ * taken in between.
  */
 async function place(
   db: Db,
@@ -290,7 +301,9 @@ async function place(
          FROM placed
          WHERE placed.kind = '${kind}' AND t.id = placed.id
            AND t.${parent} = placed.old_folder_id
-           AND t.trashed_at IS placed.trashed_at ${noLoop}
+           AND t.name = placed.old_name
+           AND t.trashed_at IS placed.trashed_at
+           AND ${liveFolderSql("placed.folder_id")} ${noLoop}
          RETURNING '${kind}' AS kind, id`,
       )
       .bind(json);

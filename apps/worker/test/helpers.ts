@@ -170,6 +170,23 @@ export async function signIn(
   return { email, token, id: me.user.id, homeId: me.homeFolder.id };
 }
 
+/** A database where `first` happens right before the first batch is written. */
+export function racing(
+  first: () => Promise<unknown>,
+): Pick<D1Database, "prepare" | "batch"> {
+  let raced = false;
+  return {
+    prepare: (sql) => env.DB.prepare(sql),
+    batch: async (statements) => {
+      if (!raced) {
+        raced = true;
+        await first();
+      }
+      return env.DB.batch(statements);
+    },
+  };
+}
+
 /** Options for {@link api}. */
 export interface ApiInit {
   /** Sent as a JSON body with its content type. */

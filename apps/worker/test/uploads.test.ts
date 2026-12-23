@@ -3,6 +3,7 @@
  * names, cancellation and streaming, with real local D1 and R2.
  */
 import {
+  CreatedFolder,
   ErrorBody,
   FileEntry,
   MAX_FILE_SIZE,
@@ -18,11 +19,13 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createApp } from "../src/app";
+import type { Db } from "../src/db";
 import { runHourlyJobs } from "../src/jobs";
 import { utf8Length } from "../src/names";
 import { r2Storage, type StorageAdapter } from "../src/storage";
 import { MAX_RENAME_CANDIDATES } from "../src/tree";
 import {
+  completeUpload,
   expectedPartSize,
   planParts,
   queueLateObjectStatement,
@@ -32,6 +35,7 @@ import {
   api,
   clearBucket,
   only,
+  racing,
   resetUsers,
   rows,
   signIn,
@@ -1106,6 +1110,33 @@ describe("objects of sessions that never commit", () => {
       expect(counted.calls).toEqual(["completeMultipart"]);
     },
   );
+});
+
+it("does not finish into a folder that is trashed meanwhile", async () => {
+  const made = await api(app, alex, "POST", "/api/folders", {
+    json: { name: "Photos", parentId: alex.homeId },
+  });
+  const { id } = CreatedFolder.parse(await made.json());
+  const session = await started(alex, "a.bin", 3, { folderId: id });
+  await sendAll(alex, session, pattern(3));
+  const trashed = (action: "trash" | "restore") =>
+    api(app, alex, "POST", `/api/items/${action}`, {
+      json: { items: [{ kind: "folder", id }] },
+    });
+  const r2 = only(r2Storage(env.BUCKET));
+  const finish = (db: Db) =>
+    completeUpload(db, r2, alex.id, session.id, {
+      blake3: BLAKE3,
+      onConflict: "fail",
+    });
+  await expect(finish(racing(() => trashed("trash")))).rejects.toMatchObject({
+    code: "not_found",
+  });
+  expect((await fileAndObject(session)).row).toBe(false);
+  // The session is still active: it can finish once the folder is back.
+  await trashed("restore");
+  await finish(env.DB);
+  expect(await fileAndObject(session)).toEqual({ row: true, object: true });
 });
 
 describe("complete against cancel", () => {
