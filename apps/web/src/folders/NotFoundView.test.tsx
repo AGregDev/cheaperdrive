@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApiClient } from "../api/client";
+import { unusedApi } from "../api/unusedApi";
 import { AppServicesContext } from "../context";
 import { UploadQueue } from "../uploads/queue";
 import { NOT_FOUND_HEADING, NotFoundPage, NotFoundView } from "./NotFoundView";
@@ -28,6 +29,7 @@ afterEach(() => {
 function renderWithServices(children: ReactNode): void {
   const reject = (): Promise<never> => Promise.reject(new Error("unused"));
   const api = {
+    ...unusedApi,
     getFolder: vi.fn<ApiClient["getFolder"]>(reject),
     createFolder: vi.fn<ApiClient["createFolder"]>(reject),
     createUpload: vi.fn(reject),

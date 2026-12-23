@@ -3,9 +3,10 @@ import type { CreatedShare, Me, ShareLink } from "@cheaperdrive/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type ApiClient } from "../api/client";
+import { unusedApi } from "../api/unusedApi";
 import { AppServicesContext } from "../context";
 import { UploadQueue } from "../uploads/queue";
 import {
@@ -63,6 +64,7 @@ function setup(
 ) {
   const reject = (): Promise<never> => Promise.reject(new Error("unused"));
   const api = {
+    ...unusedApi,
     getFolder: vi.fn(reject),
     createFolder: vi.fn(reject),
     createUpload: vi.fn(reject),
@@ -102,9 +104,32 @@ function setup(
 }
 
 describe("ShareDialog", () => {
-  const dialog = (
-    <ShareDialog kind="folder" targetId={link.target.id} name="Holiday" />
-  );
+  /** Opens the dialog the way the folder view does: a new key each time. */
+  function Opener(): ReactNode {
+    const [openings, setOpenings] = useState(0);
+    const [isOpen, setIsOpen] = useState(false);
+    return (
+      <>
+        <button
+          onClick={() => {
+            setOpenings(openings + 1);
+            setIsOpen(true);
+          }}
+        >
+          Share Holiday
+        </button>
+        <ShareDialog
+          key={openings}
+          kind="folder"
+          targetId={link.target.id}
+          name="Holiday"
+          isOpen={isOpen}
+          onOpenChange={setIsOpen}
+        />
+      </>
+    );
+  }
+  const dialog = <Opener />;
 
   it("offers 30 days first, makes the link and copies it", async () => {
     const { api, user } = setup(dialog);

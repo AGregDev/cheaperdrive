@@ -261,7 +261,7 @@ describe("SiteHeader", () => {
       within(menu)
         .getAllByRole("menuitemradio")
         .concat(within(menu).getAllByRole("menuitem")),
-    ).toHaveLength(5);
+    ).toHaveLength(6);
   });
 
   it("opens a menu with the theme choice and Sign out", async () => {

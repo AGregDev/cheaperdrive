@@ -19,6 +19,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type ApiClient } from "./api/client";
+import { unusedApi } from "./api/unusedApi";
 import { SignedInApp } from "./SignedInApp";
 
 const HOME = "01938a6e-7a00-7000-8000-000000000002";
@@ -75,6 +76,7 @@ function fakeApi(pages: Record<string, FolderListing>) {
   const notFound = (): ApiError =>
     new ApiError(404, { code: "not_found", serverMessage: "Not found." });
   const api = {
+    ...unusedApi,
     getFolder: vi.fn<ApiClient["getFolder"]>((id) => {
       const page = pages[id];
       return page === undefined
@@ -262,7 +264,7 @@ describe("FolderView", () => {
     const headers = within(table)
       .getAllByRole("columnheader")
       .map((h) => h.textContent);
-    expect(headers).toEqual(["Name", "Size", "Modified", "Actions"]);
+    expect(headers).toEqual(["Select", "Name", "Size", "Modified", "Actions"]);
     const [folderRow, fileRow] = within(table).getAllByRole("row").slice(1);
     if (folderRow === undefined || fileRow === undefined) {
       throw new Error("expected two rows");

@@ -1,0 +1,60 @@
+/* Hallmark · scope: app · one part of the cheaperdrive app; its stamp, critique and waivers are in src/styles.css */
+/* The Move dialog (MoveDialog.tsx). Tokens only. */
+
+/* One height for every folder, so the buttons under it stay in place. */
+.move-dialog__picker {
+  display: grid;
+  align-content: start;
+  gap: var(--space-xs);
+  height: min(20rem, 45dvh);
+  padding: var(--space-sm);
+  overflow-y: auto;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-control);
+  background: var(--color-ground);
+}
+
+.move-dialog__folder {
+  margin: 0;
+  padding: var(--space-2xs) var(--space-xs);
+  font-size: var(--text-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.move-dialog__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.move-dialog__open {
+  justify-content: flex-start;
+  width: 100%;
+  padding: var(--space-xs);
+  text-align: start;
+}
+
+.move-dialog__open .cd-icon {
+  flex: none;
+}
+
+.move-dialog__open .cd-button__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.move-dialog__none {
+  padding: 0 var(--space-xs);
+  color: var(--color-muted);
+}
+
+.move-dialog__text {
+  overflow-wrap: anywhere;
+}
+
+.move-dialog__names {
+  margin: 0;
+  padding-inline-start: var(--space-lg);
+  overflow-wrap: anywhere;
+}

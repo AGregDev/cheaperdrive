@@ -17,6 +17,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { AppServicesContext, type AppServices } from "../context";
+import { unusedApi } from "../api/unusedApi";
 import { type UploadItem, UploadQueue, type UploadQueueDeps } from "./queue";
 import {
   CONFLICT_CHOICES_MESSAGE,
@@ -63,20 +64,12 @@ function setup(deps: Pick<Partial<UploadQueueDeps>, "sendPart" | "hash"> = {}) {
       }),
   );
   const api = {
-    getFolder: vi.fn(),
-    createFolder: vi.fn(),
+    ...unusedApi,
     createUpload,
-    getUpload: vi.fn(),
     completeUpload: vi.fn(
       (): Promise<FileEntry> => new Promise(() => undefined),
     ),
     cancelUpload: vi.fn(() => Promise.resolve()),
-    createShare: vi.fn(),
-    listShares: vi.fn(),
-    revokeShare: vi.fn(),
-    getStorageSettings: vi.fn(),
-    testStorage: vi.fn(),
-    saveStorage: vi.fn(),
   };
   const uploads = new UploadQueue({
     api,

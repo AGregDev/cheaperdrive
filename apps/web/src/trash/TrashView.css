@@ -1,0 +1,29 @@
+/* Hallmark · scope: app · one part of the cheaperdrive app; its stamp, critique and waivers are in src/styles.css */
+/*
+ * The trash (TrashView.tsx), on the list of the shared links page
+ * (SharedLinksView.css). Tokens only. Phones first; 600 px and up below.
+ */
+
+/* Phones: the two buttons go under the text. */
+.shared-links .trash-item {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+}
+
+.trash-item__actions {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+@media (min-width: 600px) {
+  .shared-links .trash-item {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .trash-item__actions {
+    grid-column: 3;
+  }
+}

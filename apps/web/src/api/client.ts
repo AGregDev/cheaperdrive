@@ -9,14 +9,19 @@ import {
   type CreateShareRequest,
   type CreateUploadRequest,
   ErrorBody,
+  type EmptyTrashRequest,
   type ErrorCode,
   FileEntry,
   FolderListing,
+  type ItemRef,
+  ItemResults,
+  type MoveItemsRequest,
   type S3StorageInput,
   type SaveStorageRequest,
   ShareList,
   StorageSettings,
   StorageTestResult,
+  TrashList,
   UploadSession,
 } from "@cheaperdrive/api";
 import { z } from "zod";
@@ -139,7 +144,7 @@ export function errorFromBody(
 
 /** Options for one request. */
 interface RequestOptions {
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   signal?: AbortSignal | undefined;
 }
@@ -162,6 +167,43 @@ export interface ApiClient {
    * @param request Parent folder and name.
    */
   createFolder(request: CreateFolderRequest): Promise<CreatedFolder>;
+  /**
+   * `PATCH /api/files/{id}` or `/api/folders/{id}`: gives an item a new name.
+   * @param item The file or folder.
+   * @param name The new name.
+   */
+  renameItem(item: ItemRef, name: string): Promise<void>;
+  /**
+   * `POST /api/items/move`: puts items in another folder.
+   * @param request The items, the folder, and what to do about taken names.
+   */
+  moveItems(request: MoveItemsRequest): Promise<ItemResults>;
+  /**
+   * `POST /api/items/trash`: puts items in the trash.
+   * @param items At most `MAX_ITEMS` files and folders.
+   */
+  trashItems(items: readonly ItemRef[]): Promise<ItemResults>;
+  /**
+   * `POST /api/items/restore`: takes items out of the trash.
+   * @param items At most `MAX_ITEMS` files and folders.
+   */
+  restoreItems(items: readonly ItemRef[]): Promise<ItemResults>;
+  /**
+   * `POST /api/items/delete`: deletes items in the trash for good.
+   * @param items At most `MAX_ITEMS` files and folders.
+   */
+  deleteItems(items: readonly ItemRef[]): Promise<ItemResults>;
+  /**
+   * `GET /api/trash`: the signed-in user's trash, newest first.
+   * @param cursor `nextCursor` of the page before, or null for the first.
+   * @param signal Aborts the request.
+   */
+  listTrash(cursor: string | null, signal?: AbortSignal): Promise<TrashList>;
+  /**
+   * `POST /api/trash/empty`: deletes for good what was trashed up to a time.
+   * @param request The newest time the person has seen.
+   */
+  emptyTrash(request: EmptyTrashRequest): Promise<void>;
   /**
    * `POST /api/uploads`: starts an upload session.
    * @param request Folder, name, size, type and conflict policy.
@@ -299,6 +341,21 @@ export function createApiClient(fetchFn: FetchLike = fetch): ApiClient {
     return parsed.data;
   }
 
+  /**
+   * Sends one of the calls that take only a list of items.
+   * @param change The last part of the path.
+   * @param items What to change.
+   * @returns What happened to each.
+   */
+  const changeItems = (
+    change: "trash" | "restore" | "delete",
+    items: readonly ItemRef[],
+  ): Promise<ItemResults> =>
+    request(`/api/items/${change}`, ItemResults, {
+      method: "POST",
+      body: { items: items.map(({ kind, id }) => ({ kind, id })) },
+    });
+
   return {
     getFolder: (folderId, cursor, signal) =>
       request(
@@ -310,6 +367,29 @@ export function createApiClient(fetchFn: FetchLike = fetch): ApiClient {
       ),
     createFolder: (body) =>
       request("/api/folders", CreatedFolder, { method: "POST", body }),
+    renameItem: async ({ kind, id }, name) => {
+      const options: RequestOptions = { method: "PATCH", body: { name } };
+      const path = encodeURIComponent(id);
+      await (kind === "file"
+        ? request(`/api/files/${path}`, FileEntry, options)
+        : request(`/api/folders/${path}`, CreatedFolder, options));
+    },
+    moveItems: (body) =>
+      request("/api/items/move", ItemResults, { method: "POST", body }),
+    trashItems: (items) => changeItems("trash", items),
+    restoreItems: (items) => changeItems("restore", items),
+    deleteItems: (items) => changeItems("delete", items),
+    listTrash: (cursor, signal) =>
+      request(
+        `/api/trash${
+          cursor === null ? "" : `?cursor=${encodeURIComponent(cursor)}`
+        }`,
+        TrashList,
+        { signal },
+      ),
+    emptyTrash: async (body) => {
+      await request("/api/trash/empty", NoContent, { method: "POST", body });
+    },
     createUpload: (body, signal) =>
       request("/api/uploads", UploadSession, { method: "POST", body, signal }),
     getUpload: (uploadId, signal) =>
