@@ -1,0 +1,102 @@
+/*
+ * RadioGroup: the round sibling of Checkbox. .cd-radio is React Aria's
+ * RadioButton (the label with the hidden input), which carries the data-*
+ * states.
+ */
+.cd-radio-group {
+  display: grid;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+.cd-radio-group__label {
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.cd-radio-field {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+}
+
+.cd-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--size-target);
+  color: var(--color-ink);
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.cd-radio__ring {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--size-box);
+  height: var(--size-box);
+  border-radius: var(--radius-pill);
+  background: var(--color-control);
+  box-shadow:
+    inset 0 1px 0 var(--color-glint),
+    0 0 0 1px var(--color-edge),
+    0 2px 0 var(--color-edge-foot);
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+
+.cd-radio[data-hovered] .cd-radio__ring {
+  background: var(--color-row-hover);
+}
+
+.cd-radio[data-pressed] .cd-radio__ring {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 var(--color-glint),
+    0 0 0 1px var(--color-edge);
+}
+
+.cd-radio[data-selected] .cd-radio__ring {
+  background: var(--color-accent);
+  box-shadow:
+    inset 0 1px 0 var(--color-glint),
+    0 0 0 1px var(--color-accent-deep),
+    0 2px 0 var(--color-accent-deep);
+}
+
+/* The dot. A border, not a background, so forced colours still draw it. */
+.cd-radio[data-selected] .cd-radio__ring::after {
+  content: "";
+  border: var(--space-2xs) solid var(--color-accent-ink);
+  border-radius: var(--radius-pill);
+}
+
+.cd-radio[data-focus-visible] .cd-radio__ring {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.cd-radio[data-disabled] {
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+.cd-radio[data-disabled] .cd-radio__ring {
+  background: var(--color-row-hover);
+  box-shadow: 0 0 0 1px var(--color-rule);
+  transform: none;
+}
+
+.cd-radio[data-disabled] .cd-radio__ring::after {
+  border-color: var(--color-muted);
+}
+
+/* The hint lines up with the label, after the ring and its gap. */
+.cd-radio__description {
+  max-width: 60ch;
+  margin-inline-start: calc(var(--size-box) + var(--space-sm));
+  margin-bottom: var(--space-xs);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}

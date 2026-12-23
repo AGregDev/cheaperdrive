@@ -1,6 +1,7 @@
 // Code-based routes (no file-based router plugin):
 //   /                    redirects to the home folder
 //   /folders/$folderId   the folder view
+//   /settings/storage    where files are kept, for the owner
 //   anything else        "Folder not found"
 // The app never uses paths under /api/ or /s/: the Worker serves those.
 
@@ -21,6 +22,8 @@ import { FolderView } from "./folders/FolderView";
 import { NotFoundPage } from "./folders/NotFoundView";
 import { RouteFocusContext, RouteFocusTracker } from "./routeFocus";
 import { SiteHeader } from "./screens";
+import { STORAGE_SETTINGS_PATH } from "./settings/paths";
+import { StorageView } from "./settings/StorageView";
 import {
   ConflictDialog,
   UploadAnnouncer,
@@ -96,7 +99,17 @@ function FolderRoute(): JSX.Element {
   return <FolderView folderId={folderId} />;
 }
 
-const routeTree = rootRoute.addChildren([indexRoute, folderRoute]);
+const storageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: STORAGE_SETTINGS_PATH,
+  component: StorageView,
+});
+
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  folderRoute,
+  storageRoute,
+]);
 
 /**
  * Creates the router for one signed-in session.

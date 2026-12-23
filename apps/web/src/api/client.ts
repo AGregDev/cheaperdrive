@@ -10,6 +10,10 @@ import {
   type ErrorCode,
   FileEntry,
   FolderListing,
+  type S3StorageInput,
+  type SaveStorageRequest,
+  StorageSettings,
+  StorageTestResult,
   UploadSession,
 } from "@cheaperdrive/api";
 import { z } from "zod";
@@ -132,7 +136,7 @@ export function errorFromBody(
 
 /** Options for one request. */
 interface RequestOptions {
-  method?: "GET" | "POST" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
   signal?: AbortSignal | undefined;
 }
@@ -186,6 +190,21 @@ export interface ApiClient {
    * @param uploadId The session id.
    */
   cancelUpload(uploadId: string): Promise<void>;
+  /**
+   * `GET /api/settings/storage`: where files are kept. Owner only.
+   * @param signal Aborts the request.
+   */
+  getStorageSettings(signal?: AbortSignal): Promise<StorageSettings>;
+  /**
+   * `POST /api/settings/storage/test`: tries a bucket, saves nothing.
+   * @param input The bucket and its key.
+   */
+  testStorage(input: S3StorageInput): Promise<StorageTestResult>;
+  /**
+   * `PUT /api/settings/storage`: keeps new files there and moves the rest.
+   * @param request R2, or a bucket and its key.
+   */
+  saveStorage(request: SaveStorageRequest): Promise<StorageSettings>;
 }
 
 /**
@@ -288,5 +307,17 @@ export function createApiClient(fetchFn: FetchLike = fetch): ApiClient {
         method: "DELETE",
       });
     },
+    getStorageSettings: (signal) =>
+      request("/api/settings/storage", StorageSettings, { signal }),
+    testStorage: (body) =>
+      request("/api/settings/storage/test", StorageTestResult, {
+        method: "POST",
+        body,
+      }),
+    saveStorage: (body) =>
+      request("/api/settings/storage", StorageSettings, {
+        method: "PUT",
+        body,
+      }),
   };
 }

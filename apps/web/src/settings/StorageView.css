@@ -1,0 +1,76 @@
+/* Hallmark · scope: app · one part of the cheaperdrive app; its stamp, critique and waivers are in src/styles.css */
+/*
+ * The storage settings (StorageView.tsx), on the folder view's sheet and
+ * head (FolderView.css). Tokens only (design/tokens.css). Phones first;
+ * 600 px and up below.
+ */
+.storage-view__body {
+  display: grid;
+  gap: var(--space-xl);
+  padding: var(--space-md) var(--space-md) var(--space-lg);
+}
+
+.storage-view__section {
+  display: grid;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.storage-view p {
+  max-width: 65ch;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.storage-view__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.storage-view .storage-view__note {
+  color: var(--color-muted);
+}
+
+.storage-form {
+  display: grid;
+  gap: var(--space-md);
+  max-width: 32rem;
+  min-width: 0;
+}
+
+/* Phones: full width, the primary action last, near the thumb. */
+.storage-form__actions {
+  display: grid;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+}
+
+.storage-view__message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  font-weight: 500;
+}
+
+.storage-view__message .cd-icon {
+  flex: none;
+  margin-top: var(--space-2xs);
+}
+
+.storage-view__message--error {
+  color: var(--color-danger);
+}
+
+@media (min-width: 600px) {
+  .storage-view__body {
+    padding: var(--space-lg) var(--space-lg) var(--space-xl);
+  }
+
+  .storage-form__actions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}

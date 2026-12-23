@@ -10,8 +10,23 @@ export const wcag22aa = [
   "wcag22aa",
 ];
 
-/** Runs axe with the WCAG 2.2 AA rules and expects no violations. */
+/**
+ * Resolves when every animation that ends has ended. Endless ones, such as a
+ * spinner, are left out. A cancelled animation counts as ended.
+ */
+const animationsEnded = `Promise.allSettled(
+  document
+    .getAnimations()
+    .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+    .map((a) => a.finished),
+).then(() => undefined)`;
+
+/**
+ * Runs axe with the WCAG 2.2 AA rules and expects no violations. It waits for
+ * animations first: half-faded text has a contrast nobody is left to read.
+ */
 export async function expectNoAxeViolations(page: Page): Promise<void> {
+  await page.evaluate(animationsEnded);
   const results = await new AxeBuilder({ page }).withTags(wcag22aa).analyze();
   expect(results.violations).toEqual([]);
 }
