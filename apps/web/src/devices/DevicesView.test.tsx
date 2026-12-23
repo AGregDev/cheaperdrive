@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { Device, Me } from "@cheaperdrive/api";
+import { type Device, DEVICE_NAME_RULE, type Me } from "@cheaperdrive/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,7 +9,6 @@ import { unusedApi } from "../api/unusedApi";
 import { AppServicesContext } from "../context";
 import { UploadQueue } from "../uploads/queue";
 import {
-  DEVICE_NAME_MESSAGE,
   deviceDetail,
   DevicesView,
   DISCONNECT_FAILED_MESSAGE,
@@ -123,7 +122,23 @@ describe("DevicesView", () => {
     expect(api.disconnectDevice).toHaveBeenCalledExactlyOnceWith(laptop.id);
   });
 
-  it("says that a PC still has access when disconnecting failed", async () => {
+  it("counts a PC that is gone already as disconnected", async () => {
+    const { api, user, show } = setup();
+    api.disconnectDevice.mockRejectedValue(
+      new ApiError(404, { code: "not_found", serverMessage: "Not found." }),
+    );
+    show();
+    await user.click(
+      await screen.findByRole("button", { name: "Disconnect Laptop" }),
+    );
+    const box = await screen.findByRole("alertdialog");
+    api.listDevices.mockResolvedValue({ devices: [] });
+    await user.click(within(box).getByRole("button", { name: "Disconnect" }));
+    expect(await screen.findByText("Laptop is disconnected.")).toBeDefined();
+    expect(await screen.findByText(NO_DEVICES_MESSAGE)).toBeDefined();
+  });
+
+  it("says that a PC may still have access when disconnecting failed", async () => {
     const { api, user, show } = setup();
     api.disconnectDevice.mockRejectedValue(offline);
     show();
@@ -148,7 +163,7 @@ describe("DevicesView", () => {
     await user.clear(field);
     await user.type(field, "a".repeat(61));
     await user.click(within(box).getByRole("button", { name: "Rename" }));
-    expect(await within(box).findByText(DEVICE_NAME_MESSAGE)).toBeDefined();
+    expect(await within(box).findByText(DEVICE_NAME_RULE)).toBeDefined();
     expect(api.renameDevice).not.toHaveBeenCalled();
 
     // A slash is fine here, unlike in a file's name.
