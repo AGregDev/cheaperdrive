@@ -49,8 +49,31 @@ Family members are adults at ease with everyday apps such as mail, photos and me
 - **Family:** an account per allowed email, home folders, shared folders, optional per-user quotas.
 - **Settings:** storage backend (R2 or S3-compatible) with presets (B2 first) and a "test connection" check; S3 credentials; retention policy.
 - **PWA:** installable and responsive; upload from the share sheet and camera.
-- **Rust CLI:** one-way backup of local folders, BLAKE3 skip of unchanged files, resume, dry-run; export command.
+- **PC app (Rust):** shares files and folders that stay on the PC and uploads them only when someone opens them; one-way backup of local folders with BLAKE3 skip of unchanged files, resume and dry-run; export command.
+- **Drive in Windows Explorer:** browse the family's files and open them on demand. Read-only at first.
+- **Google Drive import:** a one-time copy of a Google Drive export into cheaperdrive.
 - **Dashboard:** storage per user, recent activity, last CLI backup time per device, clear error states.
+
+### Order of work
+
+Decided by the maintainer on 2026-12-23. Each step gets its own plan and decision records before it is built. Decision records from before this date use the earlier slice numbers.
+
+| Step | What                                                         | Earlier slice |
+| ---- | ------------------------------------------------------------ | ------------- |
+| 1    | Share links                                                  | 6             |
+| 2    | PC app: files on this PC, uploaded on demand; one-way backup | 8, extended   |
+| 3    | Drive in Windows Explorer, read-only first                   | new           |
+| 4    | Google Drive import                                          | new           |
+| 5    | Versions, trash, rename, move and delete                     | 4             |
+| 6    | Previews                                                     | 5             |
+| 7    | Folder members                                               | 7             |
+| 8    | Manifest and dashboard                                       | 9             |
+
+What we know about steps 2 to 4, checked on 2026-12-23:
+
+- **Files on a PC.** The PC sends only a file's name and size. The bytes go to the bucket when someone first opens the file, and that copy is temporary. The PC must be on for that first open, and the app must say that such a file is not backed up. The PC can keep one outgoing connection to a Durable Object, which Workers Free includes, with 100,000 requests and 13,000 GB-s a day; a hibernating connection uses no duration ([pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)).
+- **Explorer.** The Windows Cloud Files API shows placeholder files, downloads them on open, and lists the drive in Explorer's navigation pane. It needs an NTFS volume, and Microsoft describes it for packaged apps ([guide](https://learn.microsoft.com/en-us/windows/win32/cfapi/build-a-cloud-file-sync-engine)). Editing files there would be two-way sync, which stays a non-goal.
+- **Google import.** The API scope that reads a whole Drive is restricted and needs Google's app verification ([scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)). A family's own unverified app gets a refresh token that ends after 7 days ([OAuth](https://developers.google.com/identity/protocols/oauth2)). So the plan starts from an export the person downloads from Google, which the PC app then uploads. What such an export holds is still to check.
 
 ### Non-goals (v1)
 
