@@ -17,13 +17,16 @@ export const DEVICE_KEY_HEADER = "Cheaperdrive-Device";
 /** A PC's key: 32 random bytes as base64url. */
 export const DeviceKey = z.string().regex(/^[A-Za-z0-9_-]{43}$/u);
 
+/** What a PC's name must be, for people. */
+export const DEVICE_NAME_RULE = `Use 1 to ${String(MAX_DEVICE_NAME_LENGTH)} characters, without hidden characters.`;
+
 /** A name for a PC: trimmed, on one line, not empty. */
 export const DeviceName = z
   .string()
   .trim()
-  .min(1)
-  .max(MAX_DEVICE_NAME_LENGTH)
-  .regex(/^\P{C}*$/u);
+  .min(1, DEVICE_NAME_RULE)
+  .max(MAX_DEVICE_NAME_LENGTH, DEVICE_NAME_RULE)
+  .regex(/^\P{C}*$/u, DEVICE_NAME_RULE);
 
 /** A PC that is connected now. */
 export const Device = z.object({

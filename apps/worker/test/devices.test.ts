@@ -73,7 +73,9 @@ describe("connecting a PC", () => {
 
   it("refuses names that are empty, too long or not one line", async () => {
     for (const name of ["", "  ", "a\nb", "a\u202eb", "x".repeat(61), 1]) {
-      expect((await post(name)).status, JSON.stringify(name)).toBe(400);
+      const refused = await post(name);
+      expect(refused.status, JSON.stringify(name)).toBe(400);
+      expect(await refused.text()).toContain('"invalid_name"');
     }
     expect(await list()).toEqual([]);
   });

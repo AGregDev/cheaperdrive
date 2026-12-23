@@ -216,13 +216,12 @@ function identityMiddleware(jwks: JwksFactory): MiddlewareHandler<AppEnv> {
       return errorResponse(c, "account_disabled");
     }
     const deviceKey = c.req.header(DEVICE_KEY_HEADER);
-    const touches = {
-      users: touchLastSeen(db, user),
-      devices:
-        deviceKey === undefined
-          ? undefined
-          : (await checkDevice(db, user, deviceKey)).seen,
-    };
+    // Before anything else starts: it throws for a disconnected PC.
+    const device =
+      deviceKey === undefined
+        ? undefined
+        : await checkDevice(db, user, deviceKey);
+    const touches = { users: touchLastSeen(db, user), devices: device?.seen };
     for (const [table, touch] of Object.entries(touches)) {
       if (touch !== undefined) {
         c.executionCtx.waitUntil(
