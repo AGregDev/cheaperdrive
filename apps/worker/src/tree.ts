@@ -101,6 +101,23 @@ export async function folderAccess(
   };
 }
 
+/**
+ * SQL that is true when the folder whose id is `folder` exists and neither it
+ * nor a folder above it is in the trash. Put it in the statement that writes
+ * into the folder: {@link folderAccess} ran earlier, and another request may
+ * have trashed the folder since. `folder` is SQL, never user input.
+ */
+export function liveFolderSql(folder: string): string {
+  return `EXISTS (SELECT 1 FROM folders WHERE id = ${folder})
+    AND NOT EXISTS (
+      WITH RECURSIVE above (parent_id, trashed_at) AS (
+        SELECT l.parent_id, l.trashed_at FROM folders l WHERE l.id = ${folder}
+        UNION ALL
+        SELECT l.parent_id, l.trashed_at FROM above JOIN folders l ON l.id = above.parent_id
+        LIMIT ${String(MAX_TREE_DEPTH + 1)})
+      SELECT 1 FROM above WHERE trashed_at IS NOT NULL)`;
+}
+
 const KeyRow = z.object({ name_key: z.string() });
 
 /** The subset of `keys` held by a live file or folder directly in `folderId`. */

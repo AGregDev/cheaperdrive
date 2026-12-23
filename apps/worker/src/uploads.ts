@@ -46,7 +46,7 @@ import {
 } from "./schemas";
 import type { StorageAdapter, StoredPart } from "./storage";
 import type { StorageProvider } from "./storages";
-import { folderAccess, resolveName } from "./tree";
+import { folderAccess, liveFolderSql, resolveName } from "./tree";
 import { uuidv7 } from "./uuid";
 
 /** A session expires this long after it starts, a day before R2's 7-day auto-abort. */
@@ -590,7 +590,7 @@ async function quotaFits(db: Db, session: SessionRow): Promise<boolean> {
 /**
  * The completion batch. Every statement after the first runs only when the
  * first inserted the file row, which happens only while the session is
- * active and the quota holds. The file comes before its version because
+ * active, its folder is not in the trash and the quota holds. The file comes before its version because
  * `files.current_version_id` is a deferred foreign key: a missing version
  * would fail the commit with an opaque error.
  */
@@ -614,6 +614,7 @@ async function commitFile(
          FROM upload_sessions s JOIN users u ON u.id = s.quota_user_id
          WHERE s.id = ?1 AND s.status = 'active' AND s.expires_at > ?5
            AND (u.quota_bytes IS NULL OR u.bytes_used + s.declared_size <= u.quota_bytes)
+           AND ${liveFolderSql("s.folder_id")}
          RETURNING id`,
       )
       .bind(session.id, name, nameKey(name), blake3, now),
@@ -657,6 +658,13 @@ async function commitFile(
     const current = await readSession(db, session.id);
     if (current === undefined || effectiveStatus(current, now) !== "active") {
       throw new ApiError("upload_not_active");
+    }
+    // The session stays active either way: a restored folder or freed space
+    // lets the client try again, else its expiry removes the object.
+    if (
+      (await folderAccess(db, session.user_id, session.folder_id)) === undefined
+    ) {
+      throw new ApiError("not_found");
     }
     throw new ApiError("quota_exceeded");
   }

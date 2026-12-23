@@ -20,6 +20,7 @@ import { findUser, type CurrentUser } from "../src/users";
 import {
   api,
   clearBucket,
+  racing,
   resetUsers,
   rows,
   signIn,
@@ -282,17 +283,7 @@ describe("POST /api/items/move", () => {
   it("tries again when another request takes a name first", async () => {
     const target = await folder("Target");
     const a = await file("a.txt");
-    let raced = false;
-    const db: Pick<D1Database, "prepare" | "batch"> = {
-      prepare: (sql) => env.DB.prepare(sql),
-      batch: async (statements) => {
-        if (!raced) {
-          raced = true;
-          await file("a.txt", target.id);
-        }
-        return env.DB.batch(statements);
-      },
-    };
+    const db = racing(() => file("a.txt", target.id));
     const [moved] = await moveItems(db, await current(alex), {
       items: [a],
       folderId: target.id,
@@ -300,6 +291,38 @@ describe("POST /api/items/move", () => {
     });
     expect(moved).toMatchObject({ outcome: "done", name: "a (2).txt" });
     expect(await names()).toEqual(["Target"]);
+  });
+
+  it("puts nothing into a folder that is trashed or deleted meanwhile", async () => {
+    const user = await current(alex);
+    for (const gone of [["trash"], ["trash", "delete"]] as const) {
+      const outer = await folder("Outer");
+      const target = await folder("Target", outer.id);
+      const items = [await file("a.txt"), await folder("A")];
+      const db = racing(async () => {
+        for (const action of gone) await act(action, [outer]);
+      });
+      const moved = await moveItems(db, user, { items, folderId: target.id });
+      expect(outcomes(moved)).toEqual(["not_found", "not_found"]);
+      expect(await names()).toEqual(["A", "a.txt"]);
+      await act("trash", items);
+    }
+  });
+
+  it("does not undo a rename that happens meanwhile", async () => {
+    const target = await folder("Target");
+    const a = await file("a.txt");
+    const db = racing(() =>
+      api(app, alex, "PATCH", `/api/files/${a.id}`, {
+        json: { name: "b.txt" },
+      }),
+    );
+    const moved = await moveItems(db, await current(alex), {
+      items: [a],
+      folderId: target.id,
+    });
+    expect(outcomes(moved)).toEqual(["not_found"]);
+    expect(await names()).toEqual(["Target", "b.txt"]);
   });
 
   it(`takes ${String(MAX_ITEMS)} items in few queries, and no more`, async () => {
@@ -392,6 +415,34 @@ describe("the trash", () => {
     expect(await act("restore", [a])).toEqual([
       { ...a, outcome: "done", name: "a (2).txt", folderId: alex.homeId },
     ]);
+  });
+
+  it("does not restore into a folder that is trashed meanwhile", async () => {
+    const photos = await folder("Photos");
+    const a = await file("a.txt", photos.id);
+    await act("trash", [a]);
+    const db = racing(() => act("trash", [photos]));
+    expect(outcomes(await restoreItems(db, await current(alex), [a]))).toEqual([
+      "not_found",
+    ]);
+    expect(outcomes(await act("restore", [a]))).toEqual(["done"]);
+    expect(await names()).toEqual(["a.txt"]);
+  });
+
+  it("finds a name also when the first 111 are taken", async () => {
+    const a = await file("a.txt");
+    await act("trash", [a]);
+    const taken = ["a.txt"];
+    for (let n = 2; n <= 111; n += 1) taken.push(`a (${String(n)}).txt`);
+    await env.DB.prepare(
+      `INSERT INTO folders (id, parent_id, owner_id, name, name_key, created_at, created_by, updated_at)
+       SELECT 'taken-' || key, ?2, ?3, value, value, 0, ?3, 0 FROM json_each(?1)`,
+    )
+      .bind(JSON.stringify(taken), alex.homeId, alex.id)
+      .run();
+    const [back] = await act("restore", [a]);
+    expect(back?.outcome).toBe("done");
+    expect(back?.name).toMatch(/^a \(\d{4,7}\)\.txt$/);
   });
 
   it("frees the name, and lets two trashed items share one", async () => {
