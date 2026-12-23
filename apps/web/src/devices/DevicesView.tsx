@@ -1,9 +1,10 @@
 // The PCs a person has connected, each with a new name or a way out.
 
-import { type Device, DeviceName } from "@cheaperdrive/api";
+import { type Device, DEVICE_NAME_RULE, DeviceName } from "@cheaperdrive/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Monitor } from "lucide-react";
 import { type JSX, useRef, useState } from "react";
+import { ApiError } from "../api/client";
 import { useAppServices } from "../context";
 import { NameForm } from "../folders/NameForm";
 import { folderPath } from "../folders/paths";
@@ -30,15 +31,12 @@ export const DEVICES_GUIDE_URL =
 export const LOST_PC_GUIDE_URL = `${DEVICES_GUIDE_URL}#a-pc-is-lost-or-stolen`;
 /** Shown when there are no PCs. */
 export const NO_DEVICES_MESSAGE = "No PC is connected.";
-/** Shown when a name breaks the rules for a PC's name. */
-export const DEVICE_NAME_MESSAGE =
-  "Use 1 to 60 characters, without hidden characters.";
 /** Shown when a PC could not get its new name. */
 export const RENAME_DEVICE_FAILED_MESSAGE =
   "The name could not be changed. Try again.";
 /** Shown when a PC could not be disconnected. */
 export const DISCONNECT_FAILED_MESSAGE =
-  "The PC could not be disconnected, so it still has access. Try again.";
+  "The PC could not be disconnected and may still have access. Try again.";
 
 const DEVICES_QUERY_KEY = ["devices"] as const;
 
@@ -89,7 +87,14 @@ function Devices({ onFocusLost }: { onFocusLost: () => void }): JSX.Element {
   });
   const disconnect = useMutation({
     mutationFn: async (device: Device) => {
-      await api.disconnectDevice(device.id);
+      try {
+        await api.disconnectDevice(device.id);
+      } catch (error) {
+        // Disconnected already, for example on the PC itself.
+        if (!(error instanceof ApiError && error.code === "not_found")) {
+          throw error;
+        }
+      }
       await queryClient.invalidateQueries({ queryKey: DEVICES_QUERY_KEY });
     },
     onSuccess: (_, device) => {
@@ -251,5 +256,5 @@ export function deviceDetail(device: Device): string {
 }
 
 function deviceNameProblem(name: string): string | undefined {
-  return DeviceName.safeParse(name).success ? undefined : DEVICE_NAME_MESSAGE;
+  return DeviceName.safeParse(name).success ? undefined : DEVICE_NAME_RULE;
 }
