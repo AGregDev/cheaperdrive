@@ -8,13 +8,14 @@
  * 2. Identity: the dev identity on localhost, else Access settings (503),
  *    the Access JWT (401) and its claims (403 for service tokens).
  * 3. User: find or create the user and home folder; 403 if disabled.
+ * 4. PC: a request with a PC's key gets 403 once that PC is disconnected.
  *
  * `/s/*` never runs this middleware and never mounts the API (ADR 0017).
  */
 // @hono/zod-openapi first: it adds `.openapi()` to zod before any schema
 // module runs.
 import { createRoute, OpenAPIHono, type Hook } from "@hono/zod-openapi";
-import { LISTING_PAGE_SIZE } from "@cheaperdrive/api";
+import { DEVICE_KEY_HEADER, LISTING_PAGE_SIZE } from "@cheaperdrive/api";
 import type { MiddlewareHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import {
@@ -23,6 +24,7 @@ import {
   getAccessJwks,
   type JwksFactory,
 } from "./access";
+import { checkDevice, registerDeviceRoutes } from "./devices";
 import { ApiError, errorResponse } from "./errors";
 import { registerFileRoutes } from "./files";
 import { registerFolderRoutes } from "./folders";
@@ -213,15 +215,24 @@ function identityMiddleware(jwks: JwksFactory): MiddlewareHandler<AppEnv> {
     if (user.disabledAt !== null) {
       return errorResponse(c, "account_disabled");
     }
-    const touch = touchLastSeen(db, user);
-    if (touch !== undefined) {
-      c.executionCtx.waitUntil(
-        touch.catch((error: unknown) => {
-          console.error(
-            `users: last_seen_at update failed: ${error instanceof Error ? error.message : "unknown"}`,
-          );
-        }),
-      );
+    const deviceKey = c.req.header(DEVICE_KEY_HEADER);
+    const touches = {
+      users: touchLastSeen(db, user),
+      devices:
+        deviceKey === undefined
+          ? undefined
+          : (await checkDevice(db, user, deviceKey)).seen,
+    };
+    for (const [table, touch] of Object.entries(touches)) {
+      if (touch !== undefined) {
+        c.executionCtx.waitUntil(
+          touch.catch((error: unknown) => {
+            console.error(
+              `${table}: last_seen_at update failed: ${error instanceof Error ? error.message : "unknown"}`,
+            );
+          }),
+        );
+      }
     }
     c.set("user", user);
     return next();
@@ -279,6 +290,7 @@ export function createApp(options: AppOptions = {}): OpenAPIHono<AppEnv> {
   registerStorageRoutes(app, routeOptions);
 
   registerShareRoutes(app);
+  registerDeviceRoutes(app);
   // Not under /api: none of the middleware above runs for these.
   app.route("/s", createVisitorApp(routeOptions));
 
