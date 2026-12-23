@@ -3465,7 +3465,7 @@
             }
           },
           "400": {
-            "description": "`invalid_request`: the body is not valid, or this user has 20 PCs already.",
+            "description": "`invalid_name`: the name breaks a rule; `invalid_request`: the body is not valid, or this user has 20 PCs already.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3618,7 +3618,7 @@
             }
           },
           "400": {
-            "description": "`invalid_request`: a malformed id or name.",
+            "description": "`invalid_name`: the name breaks a rule; `invalid_request`: a malformed id or body.",
             "content": {
               "application/json": {
                 "schema": {

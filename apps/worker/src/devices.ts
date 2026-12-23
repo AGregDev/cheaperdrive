@@ -232,7 +232,7 @@ const connectRoute = createRoute({
       content: { "application/json": { schema: ConnectedDeviceSchema } },
     },
     400: errorContent(
-      `\`invalid_request\`: the body is not valid, or this user has ${String(MAX_DEVICES)} PCs already.`,
+      `\`invalid_name\`: the name breaks a rule; \`invalid_request\`: the body is not valid, or this user has ${String(MAX_DEVICES)} PCs already.`,
     ),
     ...commonErrors(true),
   },
@@ -267,7 +267,9 @@ const renameRoute = createRoute({
       description: "The PC with its new name.",
       content: { "application/json": { schema: DeviceSchema } },
     },
-    400: errorContent("`invalid_request`: a malformed id or name."),
+    400: errorContent(
+      "`invalid_name`: the name breaks a rule; `invalid_request`: a malformed id or body.",
+    ),
     404: NOT_FOUND,
     ...commonErrors(true),
   },
