@@ -58,18 +58,19 @@ Family members are adults at ease with everyday apps such as mail, photos and me
 
 Decided by the maintainer on 2026-12-23. Each step gets its own plan and decision records before it is built. Decision records from before this date use the earlier slice numbers.
 
-| Step | What                                                         | Earlier slice |
-| ---- | ------------------------------------------------------------ | ------------- |
-| 1    | Share links                                                  | 6             |
-| 2    | PC app: files on this PC, uploaded on demand; one-way backup | 8, extended   |
-| 3    | Drive in Windows Explorer, read-only first                   | new           |
-| 4    | Google Drive import                                          | new           |
-| 5    | Versions, trash, rename, move and delete                     | 4             |
-| 6    | Previews                                                     | 5             |
-| 7    | Folder members                                               | 7             |
-| 8    | Manifest and dashboard                                       | 9             |
+| Step | What                                                                  | Earlier slice |
+| ---- | --------------------------------------------------------------------- | ------------- |
+| 1    | Share links                                                           | 6             |
+| 2    | File basics: rename, move, trash with restore, emptying after 30 days | part of 4     |
+| 3    | PC app: files on this PC, uploaded on demand; one-way backup          | 8, extended   |
+| 4    | Drive in Windows Explorer, read-only first                            | new           |
+| 5    | Google Drive import                                                   | new           |
+| 6    | Version history                                                       | rest of 4     |
+| 7    | Previews                                                              | 5             |
+| 8    | Folder members                                                        | 7             |
+| 9    | Manifest and dashboard                                                | 9             |
 
-What we know about steps 2 to 4, checked on 2026-12-23:
+What we know about steps 3 to 5, checked on 2026-12-23:
 
 - **Files on a PC.** The PC sends only a file's name and size. The bytes go to the bucket when someone first opens the file, and that copy is temporary. The PC must be on for that first open, and the app must say that such a file is not backed up. The PC can keep one outgoing connection to a Durable Object, which Workers Free includes, with 100,000 requests and 13,000 GB-s a day; a hibernating connection uses no duration ([pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)).
 - **Explorer.** The Windows Cloud Files API shows placeholder files, downloads them on open, and lists the drive in Explorer's navigation pane. It needs an NTFS volume, and Microsoft describes it for packaged apps ([guide](https://learn.microsoft.com/en-us/windows/win32/cfapi/build-a-cloud-file-sync-engine)). Editing files there would be two-way sync, which stays a non-goal.
