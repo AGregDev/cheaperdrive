@@ -6,6 +6,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createApp } from "../src/app";
+import type { Db } from "../src/db";
 import { runHourlyJobs } from "../src/jobs";
 import { r2Storage } from "../src/storage";
 import { PURGE_BATCH, PURGE_CALLS, purgeTrash } from "../src/trash";
@@ -243,6 +244,58 @@ describe("purgeTrash", () => {
     expect((await purgeTrash(db, NOW)).files).toBe(PURGE_BATCH);
     expect(statements).toBeLessThanOrEqual(PURGE_CALLS);
     expect(await purgeTrash(db, NOW)).toEqual({ files: 1, folders: 1 });
+  });
+
+  it("reads rows for what it deletes, not for all there is", async () => {
+    const others = 2_000;
+    const numbers = `WITH RECURSIVE n (i) AS (
+      SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${String(others)})`;
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO files (id, folder_id, owner_id, name, name_key, mime_type, size, blake3,
+           current_version_id, created_at, created_by, updated_at)
+         ${numbers} SELECT 'other-' || i, ?1, ?2, 'other-' || i, 'other-' || i, 'a/b', 10, ?3,
+           'v-other-' || i, 1, ?2, 1 FROM n`,
+      ).bind(alex.homeId, alex.id, "0".repeat(64)),
+      env.DB.prepare(
+        `INSERT INTO versions (id, file_id, object_key, size, blake3, mime_type, created_at, created_by)
+         SELECT 'v-' || id, id, 'files/' || id, 10, blake3, 'a/b', 1, ?1 FROM files`,
+      ).bind(alex.id),
+      env.DB.prepare(
+        `INSERT INTO upload_sessions (id, user_id, quota_user_id, folder_id, file_id, is_new_file,
+           version_id, name, mime_type, declared_size, part_size, part_count, blake3, object_key,
+           status, created_at, updated_at, expires_at)
+         SELECT 's-' || id, ?1, ?1, folder_id, id, 1, current_version_id, name, 'a/b', 10, 5242880,
+           1, blake3, 'files/' || id, 'completed', 1, 1, 1 FROM files`,
+      ).bind(alex.id),
+      env.DB.prepare(
+        `INSERT INTO activity_events (id, at, actor_user_id, action)
+         SELECT 'e-' || id, 1, ?1, 'file.upload' FROM files`,
+      ).bind(alex.id),
+    ]);
+    const due = Array.from({ length: 20 }, (_, i) => `due-${String(i)}`);
+    await env.DB.batch(
+      due.flatMap((id) => [
+        folder(`folder-${id}`, alex.homeId, DUE),
+        ...file(id, `folder-${id}`),
+        env.DB.prepare(
+          `INSERT INTO share_links (id, token_hash, file_id, created_by, created_at)
+           VALUES ('l-' || ?1, randomblob(32), ?1, ?2, 1)`,
+        ).bind(id, alex.id),
+      ]),
+    );
+    let read = 0;
+    const counting: Db = {
+      prepare: (sql) => env.DB.prepare(sql),
+      batch: async <T>(statements: D1PreparedStatement[]) => {
+        const results = await env.DB.batch<T>(statements);
+        for (const { meta } of results) read += meta.rows_read;
+        return results;
+      },
+    };
+    expect(await purgeTrash(counting, NOW)).toEqual({ files: 20, folders: 20 });
+    // One unindexed foreign key alone reads 20 times 2,000 rows.
+    expect(read).toBeLessThan(5_000);
   });
 
   it("deletes the bytes in the same hourly run", async () => {
