@@ -17,6 +17,9 @@ import "./Toast.css";
 /** How long a toast stays, in ms. Hovering or focusing the toasts pauses it. */
 export const TOAST_TIMEOUT_MS = 6000;
 
+/** How long a toast with an action stays, in ms: time to read it and to act. */
+export const ACTION_TOAST_TIMEOUT_MS = 12_000;
+
 /** At most this many toasts show at once; the rest wait their turn. */
 export const MAX_VISIBLE_TOASTS = 3;
 
@@ -24,15 +27,28 @@ export const MAX_VISIBLE_TOASTS = 3;
 export interface ToastMessage {
   /** One short sentence, for example "IMG_4021.jpg uploaded." */
   readonly message: string;
+  /** A button in the toast, for example Undo. Pressing it closes the toast. */
+  readonly action?: ToastAction;
+}
+
+/** The button in a toast. */
+export interface ToastAction {
+  /** One or two words. */
+  readonly label: string;
+  /** What it does. */
+  readonly onPress: () => void;
 }
 
 /** Options of {@link showToast}. */
 export interface ShowToastOptions {
   /**
    * Milliseconds before the toast closes by itself. Default
-   * {@link TOAST_TIMEOUT_MS}; 0 keeps it until the close button is pressed.
+   * {@link TOAST_TIMEOUT_MS}, or {@link ACTION_TOAST_TIMEOUT_MS} with an
+   * action; 0 keeps it until the close button is pressed.
    */
   timeout?: number;
+  /** A button in the toast. */
+  action?: ToastAction;
   /** Called when the toast closes, by timeout or by the close button. */
   onClose?: () => void;
 }
@@ -61,9 +77,12 @@ export function showToast(
   options: ShowToastOptions = {},
   queue: ToastQueue<ToastMessage> = toastQueue,
 ): string {
-  const timeout = options.timeout ?? TOAST_TIMEOUT_MS;
+  const { action } = options;
+  const timeout =
+    options.timeout ??
+    (action === undefined ? TOAST_TIMEOUT_MS : ACTION_TOAST_TIMEOUT_MS);
   return queue.add(
-    { message },
+    { message, ...(action === undefined ? {} : { action }) },
     {
       ...(timeout > 0 ? { timeout } : {}),
       ...(options.onClose === undefined ? {} : { onClose: options.onClose }),
@@ -104,6 +123,17 @@ export function ToastRegion({
               {toast.content.message}
             </Text>
           </ToastContent>
+          {toast.content.action !== undefined && (
+            <Button
+              size="small"
+              onPress={() => {
+                toast.content.action?.onPress();
+                queue.close(toast.key);
+              }}
+            >
+              {toast.content.action.label}
+            </Button>
+          )}
           <Button
             slot="close"
             iconOnly

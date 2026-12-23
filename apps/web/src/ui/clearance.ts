@@ -7,11 +7,11 @@ import { useEffect } from "react";
 import "./base.css";
 
 /** What stands over the bottom of the page. */
-export type ClearanceSource = "pocket" | "toast";
+export type ClearanceSource = "pocket" | "toast" | "selection";
 
 /**
  * The CSS custom property on `<html>` for one source.
- * @param source The pocket or the toasts.
+ * @param source What stands there.
  * @returns For example `--cd-clearance-toast`.
  */
 export function clearanceProperty(source: ClearanceSource): string {

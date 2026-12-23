@@ -65,3 +65,25 @@ export function focusIsLost(): boolean {
   const active = document.activeElement;
   return active === null || active === document.body || !active.isConnected;
 }
+
+/**
+ * Calls back once React Aria has given focus back after a menu or dialog
+ * closed, which it does in the next frame.
+ * @param callback What to do then.
+ */
+export function afterFocusReturns(callback: () => void): void {
+  requestAnimationFrame(() => {
+    requestAnimationFrame(callback);
+  });
+}
+
+/**
+ * Calls back if keyboard focus is lost after a list has changed or a dialog
+ * has closed.
+ * @param onLost Moves focus to somewhere sensible.
+ */
+export function whenFocusIsLost(onLost: () => void): void {
+  afterFocusReturns(() => {
+    if (focusIsLost()) onLost();
+  });
+}
