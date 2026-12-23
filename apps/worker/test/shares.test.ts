@@ -248,6 +248,15 @@ describe("GET and DELETE /api/shares", () => {
     expect((await list(owner)).links.map(({ id }) => id)).toEqual([
       ownerLink.link.id,
     ]);
+    expect(
+      await rows(
+        z.object({ actor: z.string(), target: z.string() }),
+        "SELECT actor_user_id AS actor, target_id AS target FROM activity_events WHERE action = 'share.revoke' ORDER BY rowid",
+      ),
+    ).toEqual([
+      { actor: member.id, target: a.link.id },
+      { actor: owner.id, target: b.link.id },
+    ]);
     await expectDead(await visit(a.path));
     await expectDead(await visit(b.path));
     expect((await visit(ownerLink.path)).status).toBe(200);
