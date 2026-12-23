@@ -270,7 +270,9 @@ export function createVisitorApp(options: RouteOptions): Hono<AppEnv> {
         });
   });
 
-  app.get("/:token{[A-Za-z0-9_-]{43}}", async (c) => {
+  // Also what is left of a link that was cut short or got a stray full stop:
+  // people should get the page for that, not JSON. `/s/test` stays JSON.
+  app.get("/:token{[^/]{16,}}", async (c) => {
     const token = c.req.param("token");
     const link = await openLink(c.env.DB, token);
     if (link === undefined) {
