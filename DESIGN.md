@@ -243,7 +243,7 @@ Six pale tints, used only on folder tabs (the cap of a breadcrumb tab, the small
 
 A single centred column, max width 1040 px, with 8 px side padding on phones and 24 px from 600 px. The header is one row at every width: wordmark left, the person's name over their role and the 44 px round initials button right. The folder tabs, the sheet and the Uploads pocket stack inside the column. Spacing is a 4 px grid: 2, 4, 8, 12, 16, 24, 40, 64 px. Pointer targets are at least 44 px; list rows are 48 px.
 
-At 600 px and up the file list is a real table (Name, Size 7rem, Modified 13rem, actions 9rem) and the pocket tucks under the sheet's foot. Below 600 px the same markup is two-line rows (icon and name, then size and date), the toolbar buttons share a row (full width on narrow screens), and the pocket is a sticky bottom sheet limited to 45dvh. Each row ends with its Share button (icon only, 44 px); a file has Download before it. A screen that stands in for a folder (loading, sign-in problems, errors) is a sheet at most 44rem wide.
+At 600 px and up the file list is a real table (Name, Size 7rem, Modified 13rem, actions 9rem) and the pocket tucks under the sheet's foot. Below 600 px the same markup is two-line rows (icon and name, then size and date), the toolbar buttons share a row (full width on narrow screens), and the pocket is a sticky bottom sheet limited to 45dvh. Each row starts with its tick box and ends with its menu button (icon only, 44 px); a file has Download before it. Phones show the date without the time. A screen that stands in for a folder (loading, sign-in problems, errors) is a sheet at most 44rem wide.
 
 The Uploads status column lines up with the table's Size column; the pocket's grid is derived from the table's column widths, so change them together.
 
@@ -301,6 +301,7 @@ Soft rectangles at three radii: 4 px (checkbox box, row tab, links), 10 px (cont
 ### Folder list
 
 - **Table or rows:** 1 px rules between rows, header in muted 500, 12 by 32 px tinted tab on folder rows. Folder size reads "Folder".
+- **Ticked rows** take the pocket colour; the green box carries the meaning. The bar for them comes after the list and sticks to the bottom of the screen, above the pocket, so ticking never moves a row. On screens under 480 px tall it stays in the page.
 
 ### Inputs / Fields
 
@@ -321,7 +322,7 @@ Soft rectangles at three radii: 4 px (checkbox box, row tab, links), 10 px (cont
 
 ### Dialogs, menus, toasts
 
-- Sheet surface, rim, sheet shadow. Dialog actions stack full width on phones with the primary last, and sit right from 600 px. Menu items are 44 px; the focused item takes Row Hover. Toasts stack at the bottom, bottom right from 600 px.
+- Sheet surface, rim, sheet shadow. Dialog actions stack full width on phones with the primary last, and sit right from 600 px. Menu items are 44 px; the focused item takes Row Hover. Toasts stack at the bottom, bottom right from 600 px, above the bar for ticked rows. A toast can hold one button, such as Undo; it then stays 12 seconds instead of 6.
 - Motion: 120 ms for micro, 220 ms for short, 420 ms for long, easing `cubic-bezier(0.16, 1, 0.3, 1)`; an opacity and 4 to 8 px rise on entry.
 
 ### Empty folder

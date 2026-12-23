@@ -1,12 +1,12 @@
 # Use cheaperdrive
 
-This guide is for everyone in the family. It covers what this version can do: folders, uploads, downloads and share links. Your owner must have finished [Set up Cloudflare Access](access.md) first.
+This guide is for everyone in the family. It covers what this version can do: folders, uploads, downloads, renaming, moving, the trash and share links. Your owner must have finished [Set up Cloudflare Access](access.md) first.
 
 ## Sign in
 
 1. Open your family's cheaperdrive address.
 2. Cloudflare Access asks for your email. Enter it, then type the code that Access emails you.
-3. cheaperdrive opens your home folder. Its name is the page heading. Top right, your name sits over your role (**Owner** or **Member**), beside a round button with your initials. That button opens a menu: at its top your name, email and role, then **Theme**, which chooses System, Light or Dark for this device, **Shared links** (see [below](#share-a-file-or-folder)), and **Sign out**, which signs you out.
+3. cheaperdrive opens your home folder. Its name is the page heading. Top right, your name sits over your role (**Owner** or **Member**), beside a round button with your initials. That button opens a menu: at its top your name, email and role, then **Theme**, which chooses System, Light or Dark for this device, **Shared links** (see [below](#share-a-file-or-folder)), **Trash** (see [below](#delete-and-restore)), and **Sign out**, which signs you out.
 
 Your home folder is private inside the app: other family members cannot open it. The owner runs the Cloudflare account, the database and the storage bucket, so the owner can read every file outside the app. cheaperdrive is not end-to-end encrypted.
 
@@ -53,11 +53,43 @@ Replacing a file with a new version comes in a later version.
 
 Select **Download** next to the file. Your browser saves it under its name.
 
+## Rename or move
+
+Each file and folder has a **…** button at the end of its row. It opens a menu with **Share**, **Rename**, **Move** and **Move to trash**.
+
+To rename, select **Rename**, type the new name and select **Rename** again.
+
+To move:
+
+1. Select **Move** in the menu.
+2. Open the folder it should go to. **Up to …** goes back up.
+3. Select **Move here**.
+
+If the new folder already has something with that name, cheaperdrive asks. **Keep both** moves it with a number after the name, such as `photo (2).jpg`. **Skip** leaves it where it is.
+
+To move or delete several things at once, tick the boxes at the start of their rows. A bar at the bottom shows how many are selected, with **Move** and **Move to trash**. **Select all** ticks everything the page shows, up to 100 at once.
+
+A folder cannot go into itself, and your home folder cannot be renamed, moved or deleted.
+
+## Delete and restore
+
+Select **Move to trash** in the menu of a file or folder, or in the bar for ticked rows. A message with **Undo** appears for a few seconds.
+
+To get something back later, open the account menu, select **Trash**, then **Restore** next to it. It goes back to the folder it came from. If that folder is gone or in the trash too, it goes to your home folder. If its name is taken there, it gets a number.
+
+Good to know:
+
+- **Things stay in the trash for 30 days.** Then cheaperdrive deletes them for good. The page shows the date for each one.
+- **Delete** and **Empty trash** on that page delete at once, after asking. Nobody can bring those files back, not even the owner.
+- **A folder goes with everything in it** and shows as one line in the trash.
+- **Share links to something in the trash stop working**, and work again after you restore it. They stay in the **Shared links** list meanwhile.
+- **The trash counts against your storage quota.** After you delete for good, a few files free their space at once. A folder with thousands of files can take some days.
+
 ## Share a file or folder
 
 A share link lets somebody without an account open one file or folder.
 
-1. Select the share button at the end of the file's or folder's row.
+1. Open the **…** menu at the end of the file's or folder's row and select **Share**.
 2. Under **How long the link works**, choose **7 days**, **30 days**, **90 days** or **Until someone turns it off**.
 3. Select **Create link**, then **Copy link**, and send the link to whoever should have it. cheaperdrive does not show it again, so copy it before you select **Done**. If you lose it, make a new one.
 
@@ -72,7 +104,7 @@ To stop sharing, open the account menu, select **Shared links**, then **Turn off
 
 ## Not in this version yet
 
-Renaming, moving and deleting files, the trash, older versions, previews, search, folders shared between family members and folder uploads come in later versions. So does resuming an upload after you close the page.
+Older versions, previews, search, folders shared between family members and folder uploads come in later versions. So does resuming an upload after you close the page.
 
 ## If something looks wrong
 
