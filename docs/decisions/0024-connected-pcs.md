@@ -29,7 +29,7 @@ The PC app needs to call the Worker as a family member: to offer files that stay
 
 Option B, chosen by the owner after a live test on a `workers.dev` address.
 
-**Signing in.** `cheaperdrive connect <address>` asks the address without a token, reads from the `401` where to sign in, registers itself, and opens the browser. It uses PKCE, a random `state` and a callback on `127.0.0.1` with a free port. The sign-in server must be an `https` address under `cloudflareaccess.com`, and all its endpoints must be on that same address, so a wrong address cannot send a sign-in elsewhere.
+**Signing in.** `cheaperdrive connect <address>` asks the address without a token, reads from the `401` where to sign in, registers itself, and opens the browser. It uses PKCE, a random `state` and a callback on `127.0.0.1` with a free port. The sign-in server must be an `https` address under `cloudflareaccess.com`, and all its endpoints must be on that same address, so a wrong address cannot send a sign-in elsewhere. The program also names the address it wants to use, and Access refuses one that is not an application of the team (`invalid_target` in the live test).
 
 **Being on the list.** After signing in, the program calls `POST /api/devices` and gets a random 32-byte key, once. The Worker stores only its SHA-256 hash. The program sends the key in the `Cheaperdrive-Device` header with every request. A request with the key of a disconnected PC, of another person or an unknown one gets `403 device_disconnected`.
 
@@ -55,6 +55,7 @@ Bad, costs and risks:
 
 ## Open points
 
+- **Ending the sign-in of a stolen PC.** In a live test on 2026-12-23, revoking the user under Team & Resources > Users did not end it: for at least 80 seconds after the revoke was reported, the access token and the refresh both still worked. It was not confirmed that the revoke ended the browser's session. The guide therefore says to remove the person from the policy, which Cloudflare documents as checked at each refresh. That step, and **Revoke existing tokens** on the application, are not tested.
 - **Two programs at once.** Both would use the same refresh token, and one may be told that the sign-in has ended. The Windows app runs in the background, so it needs a lock before it ships.
 
 ## What this changes in older ADRs

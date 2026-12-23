@@ -63,8 +63,12 @@ From anywhere else, open **PCs** and select **Disconnect** next to it. The progr
 **Disconnecting is not enough.** Someone who gets into the PC could copy the sign-in out of it and use it without the program. Do both steps:
 
 1. **You:** select **Disconnect** next to the PC on the **PCs** page.
-2. **The family owner:** in the Cloudflare dashboard, go to **Zero Trust** > **Team & Resources** > **Users**. Tick the person who used the PC, then select **Action** > **Revoke**. <!-- verify in live check: does this end a Managed OAuth refresh token? --> ([Revoke user sessions](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/#revoke-user-sessions))
+2. **The family owner:** in the Cloudflare dashboard, go to **Zero Trust** > **Access controls** > **Applications**. Open the application from [Let programs sign in](#once-per-family-let-programs-sign-in), edit its `Family` policy, and remove the email address of the person who used the PC.
 
-This signs the person out on every device. They can sign in again after about a minute. What was already handed out can work for up to 15 minutes more.
+Leave the address out until the PC's sign-in has run out: 2 weeks after the person last connected the PC, if you set **Grant session duration** as above. Until then the person cannot use cheaperdrive either. Their files stay where they are. If you add the address back earlier, the sign-in on the PC may work again.
+
+Cloudflare says it checks the policy again each time a program renews its sign-in, which is every 15 minutes. So the PC should lose access within 15 minutes. ([Managed OAuth settings](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/#managed-oauth-settings)) We have not tested this step yet.
+
+**Do not rely on Revoke in the list of users.** In our test on 2026-12-23, a program's sign-in still worked after its user was revoked under **Team & Resources** > **Users**.
 
 Also change the password of the email account the person signs in with, if the PC was signed in to it. Whoever reads that mail can get a new sign-in code.
