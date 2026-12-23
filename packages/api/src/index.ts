@@ -15,6 +15,7 @@ export {
   nameProblemMessages,
   type NameProblem,
 } from "./names";
+export * from "./items";
 export * from "./shares";
 export * from "./size";
 export * from "./storage";
@@ -208,6 +209,11 @@ export type CreateFolderRequest = z.infer<typeof CreateFolderRequest>;
 export const CreatedFolder = FolderEntry.extend({ parentId: Id });
 /** A parsed {@link CreatedFolder}. */
 export type CreatedFolder = z.infer<typeof CreatedFolder>;
+
+/** `PATCH /api/files/{id}` and `PATCH /api/folders/{id}`: give it a new name. */
+export const RenameRequest = z.object({ name: ItemName });
+/** A parsed {@link RenameRequest}. */
+export type RenameRequest = z.infer<typeof RenameRequest>;
 
 /** `POST /api/uploads`: start uploading one file. */
 export const CreateUploadRequest = z.object({
