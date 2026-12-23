@@ -4,6 +4,10 @@
  */
 import {
   CompleteUploadRequest,
+  ConnectedDevice,
+  Device,
+  DeviceList,
+  DeviceRequest,
   CreatedShare,
   CreateShareRequest,
   ShareList,
@@ -113,6 +117,18 @@ export const TrashListSchema = TrashList.openapi("TrashList");
 /** {@link EmptyTrashRequest} as the `EmptyTrashRequest` component. */
 export const EmptyTrashRequestSchema =
   EmptyTrashRequest.openapi("EmptyTrashRequest");
+
+/** {@link Device} as the `Device` component. */
+export const DeviceSchema = Device.openapi("Device");
+
+/** {@link DeviceRequest} as the `DeviceRequest` component. */
+export const DeviceRequestSchema = DeviceRequest.openapi("DeviceRequest");
+
+/** {@link ConnectedDevice} as the `ConnectedDevice` component. */
+export const ConnectedDeviceSchema = ConnectedDevice.openapi("ConnectedDevice");
+
+/** {@link DeviceList} as the `DeviceList` component. */
+export const DeviceListSchema = DeviceList.openapi("DeviceList");
 
 /** Path parameters of routes on one item: a UUID `id`. */
 export const IdParamsSchema = z.object({

@@ -81,11 +81,15 @@ describe("OpenAPI document", () => {
     ).toBe("#/components/schemas/Health");
     expect(Object.keys(parsed.components.schemas).sort()).toEqual([
       "CompleteUploadRequest",
+      "ConnectedDevice",
       "CreateFolderRequest",
       "CreateShareRequest",
       "CreateUploadRequest",
       "CreatedFolder",
       "CreatedShare",
+      "Device",
+      "DeviceList",
+      "DeviceRequest",
       "EmptyTrashRequest",
       "ErrorBody",
       "FileEntry",
@@ -136,6 +140,10 @@ describe("slice 2 routes", () => {
     ["/api/shares", "post", "CreatedShare", ["400", "404"]],
     ["/api/shares", "get", "ShareList", ["400"]],
     ["/api/shares/{id}", "delete", undefined, ["400", "404"]],
+    ["/api/devices", "post", "ConnectedDevice", ["400"]],
+    ["/api/devices", "get", "DeviceList", []],
+    ["/api/devices/{id}", "patch", "Device", ["400", "404"]],
+    ["/api/devices/{id}", "delete", undefined, ["400", "404"]],
     ["/api/files/{id}", "get", "FileEntry", ["400", "404"]],
     ["/api/files/{id}/raw", "get", undefined, ["400", "404", "416"]],
   ])("documents %s %s", (path, method, success, errors) => {

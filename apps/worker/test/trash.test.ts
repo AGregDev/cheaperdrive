@@ -210,8 +210,8 @@ describe("purgeTrash", () => {
          VALUES ('s', ?1, ?1, 'uploading', 'x', 1, 'v', 'x', 'a/b', 1, 8388608, 1, 'files/x', 'active', 1, 1, ?2)`,
       ).bind(alex.id, NOW + 1),
       env.DB.prepare(
-        `INSERT INTO devices (id, user_id, name, access_client_id, target_folder_id, created_at)
-         VALUES ('d', ?1, 'PC', 'c', 'backup', 1)`,
+        `INSERT INTO devices (id, user_id, name, key_hash, target_folder_id, created_at, last_seen_at)
+         VALUES ('d', ?1, 'PC', randomblob(32), 'backup', 1, 1)`,
       ).bind(alex.id),
     ]);
     try {

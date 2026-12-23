@@ -55,8 +55,8 @@ export function commonErrors(unsafe: boolean) {
     ),
     403: errorContent(
       unsafe
-        ? "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account."
-        : "`forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+        ? "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected."
+        : "`forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
     ),
     500: errorContent("`internal`: an unexpected failure."),
     503: errorContent(

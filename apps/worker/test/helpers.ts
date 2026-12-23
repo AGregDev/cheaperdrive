@@ -118,6 +118,7 @@ export async function resetUsers(): Promise<void> {
     env.DB.prepare("DELETE FROM upload_sessions"),
     env.DB.prepare("DELETE FROM versions"),
     env.DB.prepare("DELETE FROM files"),
+    env.DB.prepare("DELETE FROM devices"),
     env.DB.prepare("DELETE FROM folders"),
     env.DB.prepare("DELETE FROM users"),
   ]);

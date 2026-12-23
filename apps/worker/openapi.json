@@ -79,6 +79,7 @@
                   "unauthenticated",
                   "forbidden",
                   "account_disabled",
+                  "device_disconnected",
                   "csrf_rejected",
                   "not_found",
                   "invalid_request",
@@ -1000,6 +1001,104 @@
           }
         },
         "required": ["links", "nextCursor"]
+      },
+      "ConnectedDevice": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "createdAt": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "lastSeenAt": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": ["id", "name", "createdAt", "lastSeenAt"]
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$/u"
+          }
+        },
+        "required": ["device", "key"]
+      },
+      "DeviceRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "pattern": "^\\P{C}*$/u"
+          }
+        },
+        "required": ["name"]
+      },
+      "DeviceList": {
+        "type": "object",
+        "properties": {
+          "devices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "createdAt": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "lastSeenAt": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": ["id", "name", "createdAt", "lastSeenAt"]
+            },
+            "maxItems": 20
+          }
+        },
+        "required": ["devices"]
+      },
+      "Device": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "createdAt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastSeenAt": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["id", "name", "createdAt", "lastSeenAt"]
       }
     },
     "parameters": {}
@@ -1054,7 +1153,7 @@
             }
           },
           "403": {
-            "description": "`forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1148,7 +1247,7 @@
             }
           },
           "403": {
-            "description": "`forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1250,7 +1349,7 @@
             }
           },
           "403": {
-            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1353,7 +1452,7 @@
             }
           },
           "403": {
-            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1456,7 +1555,7 @@
             }
           },
           "403": {
-            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1570,7 +1669,7 @@
             }
           },
           "403": {
-            "description": "`forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1655,7 +1754,7 @@
             }
           },
           "403": {
-            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1781,7 +1880,7 @@
             }
           },
           "403": {
-            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1905,7 +2004,7 @@
             }
           },
           "403": {
-            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2018,7 +2117,7 @@
             }
           },
           "403": {
-            "description": "`forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2120,7 +2219,7 @@
             }
           },
           "403": {
-            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2259,7 +2358,7 @@
             }
           },
           "403": {
-            "description": "`forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2362,7 +2461,7 @@
             }
           },
           "403": {
-            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2465,7 +2564,7 @@
             }
           },
           "403": {
-            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2548,7 +2647,7 @@
             }
           },
           "403": {
-            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2641,7 +2740,7 @@
             }
           },
           "403": {
-            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2726,7 +2825,7 @@
             }
           },
           "403": {
-            "description": "`forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2802,7 +2901,7 @@
             }
           },
           "403": {
-            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3122,7 +3221,7 @@
             }
           },
           "403": {
-            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3216,7 +3315,7 @@
             }
           },
           "403": {
-            "description": "`forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3293,7 +3392,7 @@
             }
           },
           "403": {
-            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account.",
+            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3304,6 +3403,337 @@
           },
           "404": {
             "description": "`not_found`: no such link, one already off, or one this user may not manage.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: an unexpected failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`access_not_configured`: ACCESS_TEAM_DOMAIN or ACCESS_AUD is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/devices": {
+      "post": {
+        "summary": "Connect a PC",
+        "description": "Adds a PC of this user. `key` is sent only in this response; the PC sends it in the `Cheaperdrive-Device` header of every later request.",
+        "security": [
+          {
+            "cloudflareAccess": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The PC and its key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectedDevice"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body is not valid, or this user has 20 PCs already.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: no Access token, or one that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: an unexpected failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`access_not_configured`: ACCESS_TEAM_DOMAIN or ACCESS_AUD is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "List this user's connected PCs",
+        "security": [
+          {
+            "cloudflareAccess": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PCs, by name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: no Access token, or one that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: an unexpected failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`access_not_configured`: ACCESS_TEAM_DOMAIN or ACCESS_AUD is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/devices/{id}": {
+      "patch": {
+        "summary": "Rename a PC",
+        "security": [
+          {
+            "cloudflareAccess": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The PC with its new name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Device"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: a malformed id or name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: no Access token, or one that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such PC, one that is disconnected, or somebody else's.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: an unexpected failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`access_not_configured`: ACCESS_TEAM_DOMAIN or ACCESS_AUD is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Disconnect a PC",
+        "description": "The PC's key is refused from the next request on. This does not end the Access sign-in that is stored on the PC.",
+        "security": [
+          {
+            "cloudflareAccess": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The PC is disconnected."
+          },
+          "400": {
+            "description": "`invalid_request`: a malformed id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: no Access token, or one that fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`csrf_rejected`: `Origin` is missing or another origin; `forbidden`: a service token; `account_disabled`: the owner disabled this account; `device_disconnected`: the key of a PC that is not connected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such PC, one that is disconnected, or somebody else's.",
             "content": {
               "application/json": {
                 "schema": {
