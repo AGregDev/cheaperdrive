@@ -80,11 +80,13 @@ export async function folderAccess(
   );
   const root = chain[0];
   const target = chain.at(-1);
+  // A folder under one in the trash counts as trashed too, whatever its own
+  // row says: a share link must not reach it.
   if (
     root === undefined ||
     target === undefined ||
     root.parent_id !== null ||
-    target.trashed_at !== null
+    chain.some((row) => row.trashed_at !== null)
   ) {
     return undefined;
   }
