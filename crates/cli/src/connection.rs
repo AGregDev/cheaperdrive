@@ -3,9 +3,9 @@
 use std::io::{self, Write};
 use std::process::{Command, Stdio};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use cheaperdrive_client::{
-    Error, KeyringStore, Policy, Session, Store, disconnect as end, server_address,
+    Error, KeyringStore, Policy, Session, disconnect as end, server_address,
 };
 
 /// Most characters in a PC's name, as in `packages/api/src/devices.ts`.
@@ -79,18 +79,17 @@ pub fn connect(address: &str, name: Option<String>) -> Result<()> {
 /// Says what this PC is connected to, and checks that it still is.
 pub fn status() -> Result<()> {
     runtime()?.block_on(async {
-        let me = match Session::resume(&KeyringStore, Policy::Cloudflare).await? {
-            None => return say("This PC is not connected."),
-            Some(session) => session.me().await.map(|me| (session, me)),
+        let Some(session) = Session::resume(&KeyringStore, Policy::Cloudflare).await? else {
+            return say("This PC is not connected.");
         };
-        match me {
-            Ok((session, me)) => say(&format!(
+        match session.me().await {
+            Ok(me) => say(&format!(
                 "Connected to {} as {}.",
                 session.address(),
                 me.user.email
             )),
             Err(error @ Error::Disconnected) => {
-                KeyringStore.clear()?;
+                session.forget(&KeyringStore).await?;
                 Err(error.into())
             }
             Err(error) => Err(error.into()),
@@ -100,15 +99,9 @@ pub fn status() -> Result<()> {
 
 /// Disconnects this PC.
 pub fn disconnect() -> Result<()> {
-    match runtime()?.block_on(end(&KeyringStore, Policy::Cloudflare)) {
-        Ok(true) => say("This PC is disconnected."),
-        Ok(false) => say("This PC is not connected."),
-        Err(error @ Error::Store(_)) => Err(error.into()),
-        Err(error) => {
-            bail!(
-                "this PC has forgotten its sign-in, but may still be on your list ({error}): \
-                 disconnect it on the PCs page as well"
-            )
-        }
+    if runtime()?.block_on(end(&KeyringStore, Policy::Cloudflare))? {
+        say("This PC is disconnected.")
+    } else {
+        say("This PC is not connected.")
     }
 }
