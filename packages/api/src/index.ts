@@ -15,6 +15,7 @@ export {
   nameProblemMessages,
   type NameProblem,
 } from "./names";
+export * from "./devices";
 export * from "./items";
 export * from "./shares";
 export * from "./size";
@@ -28,6 +29,8 @@ export const ErrorCode = z.enum([
   "forbidden",
   /** 403: the owner disabled this account. */
   "account_disabled",
+  /** 403: the request carries the key of a PC that is not connected (any more). */
+  "device_disconnected",
   /** 403: a state-changing request from another origin. */
   "csrf_rejected",
   /** 404: no such route or item, or one this user may not see. */
