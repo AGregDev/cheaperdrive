@@ -276,17 +276,25 @@ async function saveS3(
     input,
   );
   const userId = c.get("user").id;
-  await db.batch([
+  // A bucket saved since `ids` was read was never compared with this one. It
+  // could be the same bucket under another address, so then nothing is saved.
+  const known = JSON.stringify([ids.active, ...ids.others, id]);
+  const nothingNew = (list: string) =>
+    `NOT EXISTS (SELECT 1 FROM storage_settings
+       WHERE id NOT IN (SELECT value FROM json_each(${list})))`;
+  const [, saved] = await db.batch([
     db
       .prepare(
-        "UPDATE storage_settings SET is_active = 0, updated_at = ?2 WHERE is_active = 1 AND id <> ?1",
+        `UPDATE storage_settings SET is_active = 0, updated_at = ?2
+         WHERE is_active = 1 AND id <> ?1 AND ${nothingNew("?3")}`,
       )
-      .bind(id, now),
+      .bind(id, now, known),
     db
       .prepare(
         `INSERT INTO storage_settings (id, backend, is_active, preset, endpoint, bucket, region,
            ciphertext, iv, key_version, access_key_hint, created_at, updated_at, updated_by)
-         VALUES (?1, 's3', 1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11)
+         SELECT ?1, 's3', 1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11
+         WHERE ${nothingNew("?12")}
          ON CONFLICT (id) DO UPDATE SET is_active = 1, preset = excluded.preset,
            region = excluded.region, ciphertext = excluded.ciphertext, iv = excluded.iv,
            key_version = excluded.key_version, access_key_hint = excluded.access_key_hint,
@@ -304,9 +312,18 @@ async function saveS3(
         input.accessKeyId.slice(-4),
         now,
         userId,
+        known,
       ),
-    activityStatement(db, userId, "s3", now),
+    // A working key may be what the failed files were waiting for.
+    db.prepare("UPDATE storage_copies SET retry_at = 0"),
   ]);
+  if (saved?.meta.changes !== 1) {
+    throw new ApiError(
+      "storage_in_use",
+      "The storage settings were changed at the same time. Reload the page and try again.",
+    );
+  }
+  await activityStatement(db, userId, "s3", now).run();
 }
 
 async function saveR2(
