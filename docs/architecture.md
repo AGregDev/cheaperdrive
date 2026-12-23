@@ -23,13 +23,12 @@ flowchart LR
   subgraph CF["Cloudflare account"]
     A["Cloudflare Access"]
     subgraph W["Worker"]
-      S["Static assets (PWA and share page)"]
+      S["Static assets (PWA)"]
       H["Hono API (/api/*)"]
-      SH["Share routes (/s/*)"]
+      SH["Share pages (/s/*)"]
       T["Cron Triggers"]
     end
     D[("D1 metadata")]
-    RL["Rate Limiting binding"]
   end
 
   K[("Bucket: R2 binding or S3-compatible (B2)")]
@@ -43,7 +42,6 @@ flowchart LR
   A -->|"no JWT on /s/*"| SH
   H --> D
   SH --> D
-  SH --> RL
   T --> D
   H -->|"stream parts and ranges"| K
   SH -->|"stream download"| K
@@ -201,7 +199,7 @@ sequenceDiagram
 
 ## Share links
 
-ADR 0017 (share links on a path): [decisions/0017-share-links-on-a-path.md](decisions/0017-share-links-on-a-path.md).
+ADR 0017 (share links on a path): [decisions/0017-share-links-on-a-path.md](decisions/0017-share-links-on-a-path.md). ADR 0022 (the pages): [decisions/0022-share-link-pages.md](decisions/0022-share-link-pages.md).
 
 ```mermaid
 sequenceDiagram
@@ -209,7 +207,6 @@ sequenceDiagram
   participant V as Anonymous visitor
   participant A as Cloudflare Access
   participant W as Worker
-  participant L as Rate limiter
   participant D as D1
   participant K as Bucket
 
@@ -219,12 +216,11 @@ sequenceDiagram
   W-->>O: link /s/token, shown once
   V->>A: GET /s/token
   A->>W: passes through, bypass policy on /s/*
-  W->>L: limit by client IP and by link
   W->>D: look up token_hash
   W->>W: reject if missing, revoked, expired or target in trash
-  W-->>V: set __Host- share cookie, 303 redirect to /s/
-  V->>W: GET /s/ and share page assets under /s/
-  V->>W: GET /s/files/id with the cookie
+  W-->>V: the page, with the cookie __Host-share_link-id
+  V->>W: GET /s/assets/share.css and the font
+  V->>W: GET /s/v/link-id/files/file-id with the cookie
   W->>D: recheck the link and that the file is inside the target
   W->>K: get object, with range if asked
   W-->>V: streamed download with attachment headers
@@ -232,9 +228,10 @@ sequenceDiagram
 
 - **Token.** 256 random bits from `crypto.getRandomValues`, base64url in the URL. D1 stores only the SHA-256 hash. Hashing a 32-byte token is cheap and does not break the "no file hashing in the Worker" rule. Because the token is random and long, a plain fast hash is enough; no salt is needed.
 - **Checks on every request.** Revocation and expiry are checked in D1 on every share request, not only on the first visit. Revoking a link stops downloads in progress at the next request.
-- **Cookie.** `__Host-` cookies must be `Secure`, have no `Domain`, and use `Path=/` ([MDN Set-Cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie)). So the share cookie is also sent to app paths; the app ignores it. It is `HttpOnly` and `SameSite=Lax`. `Strict` would drop the cookie on the redirect that follows a click from an email. The redirect removes the token from the address bar and history.
-- **Rate limits.** The Workers Rate Limiting binding allows periods of 10 or 60 seconds. Its counts are approximate, per Cloudflare location, and eventually consistent ([rate limit binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)). That is enough to slow token guessing. Whether the binding is available on Workers Free is to verify in the share-link slice.
-- **No JWT on `/s/*`.** Access Bypass turns off Access enforcement and does not log those requests ([Access policies](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/)). The Worker treats every `/s/*` request as anonymous and never reads an Access JWT there. All share assets are under `/s/`, because a visitor cannot load anything behind Access.
+- **What is inside the target.** The Worker reads the folder path as the person who made the link and looks for the shared folder in it. The page shows the path only from that folder down.
+- **Cookie.** `__Host-` cookies must be `Secure`, have no `Domain`, and use `Path=/` ([MDN Set-Cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie)). So the share cookie is also sent to app paths; the app ignores it. Each link has its own, so two links work side by side. It keeps the token out of the addresses of folders and downloads.
+- **Rate limits.** None. The token is too long to guess, and it is not officially stated that Workers Free includes the Rate Limiting binding (ADR 0022).
+- **No JWT on `/s/*`.** Access Bypass turns off Access enforcement and does not log those requests ([Access policies](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/)). The Worker treats every `/s/*` request as anonymous and never reads an Access JWT there. All share assets are under `/s/`, because a visitor cannot load anything behind Access. They are part of the Worker script, not of the static assets.
 
 ## CLI backup
 
@@ -344,6 +341,6 @@ flowchart TD
 1. **Moving the previous version's object.** Resolved: nothing moves. The R2 binding has no copy ([R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)), so a file's first upload goes to `files/<id>` and every later version goes straight to `versions/<id>/<versionId>` (ADR 0006).
 2. **Manifest size versus CPU.** Serialising a tree of 100,000 entries in one invocation may not fit in 10 ms of CPU on Workers Free. Options: write the manifest in pages (one file per top folder, or NDJSON parts), or require Workers Paid for big trees. To measure in the manifest slice.
 3. **Dry-run and the server.** "Sends nothing" could mean "uploads nothing" (the CLI may call the read-only check endpoint, more accurate) or "no network at all" (uses only the local state file). This page assumes the first.
-4. **Rate Limiting binding on Workers Free.** If it is not available, share-link rate limits need another store (for example a D1 counter, which costs writes).
+4. **Rate Limiting binding on Workers Free.** Resolved: not used (ADR 0022).
 5. **Access JWT on `/s/*`.** Unverified whether Access adds a JWT on bypassed paths. The design does not depend on it.
-6. **`run_worker_first` on `/api/*` and `/s/*`.** Decided (see Components); Phase 4 must confirm with a test that a navigation to `/s/<token>` and to a raw-file URL reaches the Worker.
+6. **`run_worker_first` on `/api/*` and `/s/*`.** Decided (see Components), and `apps/e2e/tests/shares.spec.ts` opens a share link and downloads from it.

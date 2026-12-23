@@ -11,7 +11,7 @@ Until you finish this guide, your address is public. Anyone who finds it sees on
 You will make two Access applications:
 
 - one that asks for sign-in on your whole cheaperdrive address;
-- one that lets share links (under `/s/`) through without sign-in, so people outside the family can open what you share. Sharing comes in a later version, but set it up now.
+- one that lets share links (under `/s/`) through without sign-in, so people outside the family can open what you share. Without it, a shared link asks them to sign in.
 
 ## Before you start
 

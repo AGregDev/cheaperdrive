@@ -1,6 +1,6 @@
 # 0017. Share links on `/s/*` of the same hostname
 
-- Status: Accepted
+- Status: Accepted; the redirect, the single cookie and the rate limit are changed by [0022](0022-share-link-pages.md)
 - Date: 2026-12-02
 
 ## Context
