@@ -15,7 +15,7 @@ import { isDirectoryDropItem, isFileDropItem } from "react-aria-components";
 import { rawFileUrl } from "../api/client";
 import { useAppServices } from "../context";
 import { EmptyFolderFigure } from "../hairline/EmptyFolderFigure";
-import { useRouteFocus } from "../routeFocus";
+import { focusIsLost, useRouteFocus } from "../routeFocus";
 import { ScreenActions, ScreenSheet } from "../screens";
 import { Button } from "../ui/Button";
 import { DropZone, type DropZoneProps } from "../ui/DropZone";
@@ -24,6 +24,7 @@ import { FileTable, type FileTableRow } from "../ui/FileTable";
 import { type FolderCrumb, FolderTabs } from "../ui/FolderTabs";
 import { Icon } from "../ui/Icon";
 import { Link } from "../ui/Link";
+import { ShareDialog } from "../shares/ShareDialog";
 import { Sheet } from "../ui/Sheet";
 import { tintFor } from "../ui/tint";
 import { UploadButton } from "../ui/UploadButton";
@@ -283,11 +284,18 @@ function FolderContents({
               <FileTable
                 caption={`Contents of ${folder.name}`}
                 rows={listingRows(folders, files)}
-                renderActions={(row) =>
-                  row.kind === "file" ? (
-                    <DownloadLink fileId={row.id} name={row.name} />
-                  ) : null
-                }
+                renderActions={(row) => (
+                  <div className="folder-view__row-actions">
+                    {row.kind === "file" && (
+                      <DownloadLink fileId={row.id} name={row.name} />
+                    )}
+                    <ShareDialog
+                      kind={row.kind}
+                      targetId={row.id}
+                      name={row.name}
+                    />
+                  </div>
+                )}
               />
             </div>
           )}
@@ -302,16 +310,6 @@ function FolderContents({
       </Sheet>
     </>
   );
-}
-
-/**
- * Whether keyboard focus is lost: on `<body>`, or on an element that has
- * left the page.
- * @returns True when nothing in the page has focus.
- */
-function focusIsLost(): boolean {
-  const active = document.activeElement;
-  return active === null || active === document.body || !active.isConnected;
 }
 
 /** Props of {@link DownloadLink}. */

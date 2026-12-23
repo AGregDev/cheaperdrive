@@ -2,6 +2,7 @@
 //   /                    redirects to the home folder
 //   /folders/$folderId   the folder view
 //   /settings/storage    where files are kept, for the owner
+//   /settings/shared-links  the share links that work
 //   anything else        "Folder not found"
 // The app never uses paths under /api/ or /s/: the Worker serves those.
 
@@ -22,8 +23,9 @@ import { FolderView } from "./folders/FolderView";
 import { NotFoundPage } from "./folders/NotFoundView";
 import { RouteFocusContext, RouteFocusTracker } from "./routeFocus";
 import { SiteHeader } from "./screens";
-import { STORAGE_SETTINGS_PATH } from "./settings/paths";
+import { SHARED_LINKS_PATH, STORAGE_SETTINGS_PATH } from "./settings/paths";
 import { StorageView } from "./settings/StorageView";
+import { SharedLinksView } from "./shares/SharedLinksView";
 import {
   ConflictDialog,
   UploadAnnouncer,
@@ -105,10 +107,17 @@ const storageRoute = createRoute({
   component: StorageView,
 });
 
+const sharedLinksRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: SHARED_LINKS_PATH,
+  component: SharedLinksView,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   folderRoute,
   storageRoute,
+  sharedLinksRoute,
 ]);
 
 /**

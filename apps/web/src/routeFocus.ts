@@ -55,3 +55,13 @@ export function useRouteFocus(
     }
   }, [ready, key, tracker, headingRef]);
 }
+
+/**
+ * Whether keyboard focus is lost: on `<body>`, or on an element that has
+ * left the page.
+ * @returns True when nothing in the page has focus.
+ */
+export function focusIsLost(): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || !active.isConnected;
+}
