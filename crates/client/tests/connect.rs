@@ -2,7 +2,10 @@
 #![allow(clippy::unwrap_used, clippy::panic, reason = "test code")]
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+
+use std::time::Duration;
 
 use cheaperdrive_client::{
     Connection, Error, Policy, Result, Session, Store, Url, disconnect, server_address,
@@ -11,18 +14,24 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
 #[derive(Default)]
-struct Memory(Mutex<Option<Connection>>);
+struct Memory {
+    connection: Mutex<Option<Connection>>,
+    is_broken: AtomicBool,
+}
 
 impl Store for Memory {
     fn load(&self) -> Result<Option<Connection>> {
-        Ok(self.0.lock().unwrap().clone())
+        Ok(self.connection.lock().unwrap().clone())
     }
     fn save(&self, connection: &Connection) -> Result<()> {
-        *self.0.lock().unwrap() = Some(connection.clone());
+        if self.is_broken.load(Ordering::Relaxed) {
+            return Err(Error::BadStoredConnection);
+        }
+        *self.connection.lock().unwrap() = Some(connection.clone());
         Ok(())
     }
     fn clear(&self) -> Result<()> {
-        *self.0.lock().unwrap() = None;
+        *self.connection.lock().unwrap() = None;
         Ok(())
     }
 }
@@ -98,7 +107,7 @@ fn answer(state: &Shared, base: &str, head: &str, body: &str) -> (u16, String) {
             403,
             r#"{"error":{"code":"device_disconnected","message":"Gone."}}"#.into(),
         ),
-        "GET /api/me" => ok(r#"{"user":{"email":"alex@example.com"}}"#.into()),
+        "GET /api/me" => ok(r#"{"user":{"email":"\u001balex@example.com\u0007"}}"#.into()),
         "POST /api/devices" => {
             assert_eq!(header("origin").as_deref(), Some(base));
             state.devices += 1;
@@ -256,8 +265,55 @@ async fn forgets_the_connection_also_when_the_sign_in_has_ended() {
     connect(&store, &server).await.unwrap();
     state.lock().unwrap().refresh += 1;
     let ended = disconnect(&store, Policy::Loopback).await;
-    assert!(matches!(ended, Err(Error::SignInEnded)));
+    assert!(matches!(&ended, Err(Error::StillListed(why)) if matches!(**why, Error::SignInEnded)));
     assert_eq!(store.load().unwrap(), None);
+}
+
+#[tokio::test]
+async fn a_store_that_fails_leaves_the_connection_from_before_alone() {
+    let (state, server) = start().await;
+    let store = Memory::default();
+    store.is_broken.store(true, Ordering::Relaxed);
+    assert!(connect(&store, &server).await.is_err());
+    assert_eq!(count(&state, "DELETE /api/devices/d1 key-1"), 1);
+
+    store.is_broken.store(false, Ordering::Relaxed);
+    connect(&store, &server).await.unwrap();
+    let before = store.load().unwrap();
+    store.is_broken.store(true, Ordering::Relaxed);
+    assert!(connect(&store, &server).await.is_err());
+    assert_eq!(store.load().unwrap(), before);
+    assert_eq!(count(&state, "DELETE /api/devices/d2"), 0);
+    // The new sign-in of each failed attempt is ended.
+    assert_eq!(count(&state, "POST /revoke"), 2);
+}
+
+#[tokio::test]
+async fn silent_connections_do_not_hold_up_the_browser() {
+    let (_, server) = start().await;
+    let store = Memory::default();
+    let answer = browser("code=the-code");
+    let open = |url: &Url| {
+        let (_, redirect) = url
+            .query_pairs()
+            .find(|(key, _)| key == "redirect_uri")
+            .unwrap();
+        let address = Url::parse(&redirect)
+            .unwrap()
+            .socket_addrs(|| None)
+            .unwrap()[0];
+        let silent: Vec<_> = (0..3)
+            .map(|_| std::net::TcpStream::connect(address).unwrap())
+            .collect();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_secs(20)).await;
+            drop(silent);
+        });
+        answer(url);
+    };
+    let connecting = Session::connect(&store, Policy::Loopback, &server, "Desk", open);
+    let connected = tokio::time::timeout(Duration::from_secs(4), connecting).await;
+    connected.unwrap().unwrap();
 }
 
 #[tokio::test]

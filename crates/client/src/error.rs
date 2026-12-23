@@ -36,6 +36,12 @@ pub enum Error {
     /// Somebody disconnected this PC.
     #[error("this PC was disconnected from cheaperdrive")]
     Disconnected,
+    /// The connection is forgotten, but the server may not know it.
+    #[error(
+        "this PC has forgotten its sign-in, but may still be on your list: disconnect it on the \
+         PCs page as well"
+    )]
+    StillListed(#[source] Box<Error>),
     /// The Worker refused a request.
     #[error("cheaperdrive refused the request: {message} ({code})")]
     Refused {

@@ -147,6 +147,34 @@ async fn parse<T: for<'de> Deserialize<'de>>(response: reqwest::Response) -> Res
         .map_err(|_| Error::UnexpectedAnswer(status))
 }
 
+/// This PC's id and key: the ones from before if they still work for the
+/// person who signed in now, else new ones. The flag says that they are new.
+async fn place(
+    http: &Client,
+    server: &Url,
+    access_token: &Secret,
+    before: Option<&Connection>,
+    name: &str,
+) -> Result<((String, Secret), bool)> {
+    if let Some(before) = before {
+        let request = (Method::GET, "api/me", None);
+        let key = Some(&before.device_key);
+        match send(http, server, access_token, key, request).await {
+            Ok(_) => {
+                let device = (before.device_id.clone(), before.device_key.clone());
+                return Ok((device, false));
+            }
+            Err(Error::Disconnected) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    let body = serde_json::json!({ "name": name });
+    let request = (Method::POST, "api/devices", Some(&body));
+    let response = send(http, server, access_token, None, request).await?;
+    let connected: Connected = parse(response).await?;
+    Ok(((connected.device.id, connected.key), true))
+}
+
 impl Session {
     /// Signs a person in and connects this PC to the cheaperdrive at `server`
     /// under `name`. `open` shows an address in the browser.
@@ -179,31 +207,14 @@ impl Session {
         let refresh_token = tokens.refresh_token.ok_or(Error::SignInNotOffered)?;
         let access_token = tokens.access_token;
 
-        let mut device = None;
-        if let Some(before) = &before {
-            let request = (Method::GET, "api/me", None);
-            match send(
-                &http,
-                server,
-                &access_token,
-                Some(&before.device_key),
-                request,
-            )
-            .await
-            {
-                Ok(_) => device = Some((before.device_id.clone(), before.device_key.clone())),
-                Err(Error::Disconnected) => {}
-                Err(error) => return Err(error),
+        let placed = place(&http, server, &access_token, before.as_ref(), name).await;
+        let ((device_id, device_key), is_new) = match placed {
+            Ok(placed) => placed,
+            Err(error) => {
+                // Nobody will use this sign-in.
+                let _ = issuer.revoke(&http, &client_id, &refresh_token).await;
+                return Err(error);
             }
-        }
-        let (device_id, device_key) = if let Some(device) = device {
-            device
-        } else {
-            let body = serde_json::json!({ "name": name });
-            let request = (Method::POST, "api/devices", Some(&body));
-            let response = send(&http, server, &access_token, None, request).await?;
-            let connected: Connected = parse(response).await?;
-            (connected.device.id, connected.key)
         };
         let connection = Connection {
             address: server.as_str().to_owned(),
@@ -221,8 +232,13 @@ impl Session {
             connection,
         };
         if let Err(error) = store.save(&session.connection) {
-            // Without the stored key nobody could use this PC's entry.
-            let _ = session.end().await;
+            // Without its key nobody could use a new entry on the list. An entry
+            // from before still belongs to the connection that is stored.
+            let _ = if is_new {
+                session.end().await
+            } else {
+                session.revoke().await
+            };
             return Err(error);
         }
         // The sign-in from before is replaced. It ends by itself if this fails.
@@ -286,7 +302,9 @@ impl Session {
     /// [`Error::Disconnected`] when somebody disconnected this PC, and any
     /// other failure of the request.
     pub async fn me(&self) -> Result<Me> {
-        parse(self.request(Method::GET, "api/me").await?).await
+        let mut me: Me = parse(self.request(Method::GET, "api/me").await?).await?;
+        me.user.email = printable(&me.user.email);
+        Ok(me)
     }
 
     /// Takes this PC off the person's list, then ends its sign-in.
@@ -296,15 +314,29 @@ impl Session {
             Ok(_) | Err(Error::Disconnected) => Ok(()),
             Err(error) => Err(error),
         };
-        let revoked = self
-            .issuer
+        removed.and(self.revoke().await)
+    }
+
+    async fn revoke(&self) -> Result<()> {
+        self.issuer
             .revoke(
                 &self.http,
                 &self.connection.client_id,
                 &self.connection.refresh_token,
             )
-            .await;
-        removed.and(revoked)
+            .await
+    }
+
+    /// Ends the sign-in and forgets the connection, for a PC that is off the
+    /// person's list already.
+    ///
+    /// # Errors
+    ///
+    /// When the store fails.
+    pub async fn forget(self, store: &impl Store) -> Result<()> {
+        // It ends by itself if this fails.
+        let _ = self.revoke().await;
+        store.clear()
     }
 }
 
@@ -313,8 +345,8 @@ impl Session {
 ///
 /// # Errors
 ///
-/// When the store fails, or when the PC may still be on the person's list. The
-/// connection is forgotten in the second case.
+/// [`Error::StillListed`] when the connection is forgotten but the PC may still
+/// be on the person's list, and any failure to forget it.
 pub async fn disconnect(store: &impl Store, policy: Policy) -> Result<bool> {
     let ended = match Session::resume(store, policy).await {
         Ok(None) => return Ok(false),
@@ -322,5 +354,7 @@ pub async fn disconnect(store: &impl Store, policy: Policy) -> Result<bool> {
         Err(error) => Err(error),
     };
     store.clear()?;
-    ended.map(|()| true)
+    ended
+        .map(|()| true)
+        .map_err(|error| Error::StillListed(Box::new(error)))
 }

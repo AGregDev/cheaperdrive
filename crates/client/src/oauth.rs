@@ -11,7 +11,8 @@ use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::time::timeout;
+use tokio::task::JoinSet;
+use tokio::time::{sleep, timeout};
 
 use crate::{Error, Result, Secret};
 
@@ -20,6 +21,9 @@ pub const SIGN_IN_TIMEOUT: Duration = Duration::from_mins(5);
 
 /// Most bytes read of the browser's request to the local page.
 const MAX_REQUEST: usize = 16 * 1024;
+
+/// Most connections to the local page that are read at the same time.
+const MAX_CONNECTIONS: usize = 64;
 
 /// Which addresses may take part in a sign-in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -339,40 +343,55 @@ fn parse_callback(line: &str, state: &str) -> Callback {
     }
 }
 
+/// Waits for the browser to come back with the answer. Each connection is read
+/// on its own, so a silent one does not hold up the browser.
 async fn wait_for_code(listener: &TcpListener, state: &str) -> Result<Secret> {
+    let mut connections = JoinSet::new();
     loop {
-        let (mut stream, _) = listener.accept().await.map_err(Error::Local)?;
-        // One silent connection must not hold up the browser for long.
-        let Ok(Some(line)) = timeout(Duration::from_secs(5), request_line(&mut stream)).await
-        else {
-            continue;
-        };
-        let callback = parse_callback(&line, state);
-        let (status, text) = match callback {
-            Callback::Code(_) => (
-                "200 OK",
-                "You are signed in. Close this tab and go back to cheaperdrive.",
-            ),
-            Callback::Refused(_) => ("200 OK", "The sign-in was refused. You can close this tab."),
-            Callback::Other => ("404 Not Found", "Nothing here."),
-        };
-        let answer = format!(
-            "HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\n\
-             Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n{text}",
-            text.len()
-        );
-        // The browser may be gone already; the code counts all the same.
-        let _ = timeout(Duration::from_secs(5), async {
-            stream.write_all(answer.as_bytes()).await?;
-            stream.shutdown().await
-        })
-        .await;
-        match callback {
-            Callback::Code(code) => return Ok(code),
-            Callback::Refused(code) => return Err(Error::SignInRefused(code)),
-            Callback::Other => {}
+        tokio::select! {
+            accepted = listener.accept() => match accepted {
+                Ok((stream, _)) if connections.len() < MAX_CONNECTIONS => {
+                    connections.spawn(answer(stream, state.to_owned()));
+                }
+                Ok(_) => {}
+                // For example a connection that is gone already.
+                Err(_) => sleep(Duration::from_millis(50)).await,
+            },
+            Some(answered) = connections.join_next() => match answered {
+                Ok(Callback::Code(code)) => return Ok(code),
+                Ok(Callback::Refused(code)) => return Err(Error::SignInRefused(code)),
+                Ok(Callback::Other) | Err(_) => {}
+            },
         }
     }
+}
+
+/// Reads and answers one request to the local page.
+async fn answer(mut stream: TcpStream, state: String) -> Callback {
+    let Ok(Some(line)) = timeout(Duration::from_secs(5), request_line(&mut stream)).await else {
+        return Callback::Other;
+    };
+    let callback = parse_callback(&line, &state);
+    let (status, text) = match callback {
+        Callback::Code(_) => (
+            "200 OK",
+            "You are signed in. Close this tab and go back to cheaperdrive.",
+        ),
+        Callback::Refused(_) => ("200 OK", "The sign-in was refused. You can close this tab."),
+        Callback::Other => ("404 Not Found", "Nothing here."),
+    };
+    let answer = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\n\
+         Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n{text}",
+        text.len()
+    );
+    // The browser may be gone already; the code counts all the same.
+    let _ = timeout(Duration::from_secs(5), async {
+        stream.write_all(answer.as_bytes()).await?;
+        stream.shutdown().await
+    })
+    .await;
+    callback
 }
 
 /// Reads a whole request head and returns its first line.
