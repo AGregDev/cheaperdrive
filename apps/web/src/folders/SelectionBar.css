@@ -35,10 +35,16 @@
 
 .selection-bar__actions {
   flex: 1 1 100%;
+  gap: var(--space-xs);
 }
 
 .selection-bar__actions > * {
   flex: 1 1 auto;
+}
+
+/* Two classes, to win over the button's own padding: with less of it both
+   actions fit side by side at 320 px. */
+.selection-bar__actions > .cd-button {
   padding-inline: var(--space-sm);
 }
 
