@@ -15,6 +15,8 @@ export {
   nameProblemMessages,
   type NameProblem,
 } from "./names";
+export * from "./shares";
+export * from "./size";
 export * from "./storage";
 
 /** Machine-readable error codes, sent in `error.code`. */
