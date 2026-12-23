@@ -18,7 +18,7 @@ clap = { version = "4", features = ["derive"] }
 # plotters or HTML reports), to keep the dependency tree small.
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 # Random bytes from the operating system, for the sign-in.
-getrandom = "0.4"
+getrandom = { version = "0.4", features = ["std"] }
 # The operating system's store for secrets (Windows Credential Manager).
 keyring = "4"
 # Dev-only: property tests for cheaperdrive-hash.
