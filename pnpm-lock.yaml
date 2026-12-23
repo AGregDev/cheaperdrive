@@ -318,6 +318,9 @@ importers:
       '@cheaperdrive/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@fontsource-variable/schibsted-grotesk':
+        specifier: 5.3.1
+        version: 5.3.1
       '@hono/zod-openapi':
         specifier: 1.6.3
         version: 1.6.3(hono@4.13.27)(zod@4.6.7)

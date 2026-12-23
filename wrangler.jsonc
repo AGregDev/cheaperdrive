@@ -6,6 +6,12 @@
   "name": "cheaperdrive",
   "main": "apps/worker/src/index.ts",
   "compatibility_date": "2026-11-30",
+  // The share page's styles and font are part of the Worker: the web app's
+  // files sit behind Access, where a visitor with a share link cannot go.
+  "rules": [
+    { "type": "Text", "globs": ["**/*.css"] },
+    { "type": "Data", "globs": ["**/*.woff2"] },
+  ],
   // No preview URLs: they would run unreviewed versions against the real D1
   // and R2. workers_dev stays on (the default): it is the main address for
   // families without a custom domain, and the Access JWT check protects it.

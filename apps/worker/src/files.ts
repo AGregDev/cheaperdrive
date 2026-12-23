@@ -7,7 +7,7 @@
  * cannot run script in the app's origin. Bodies stream from storage; one
  * byte range is honoured, decided from the size stored in D1.
  */
-import type { FileEntry } from "@cheaperdrive/api";
+import type { Breadcrumb, FileEntry } from "@cheaperdrive/api";
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { z as zod } from "zod";
 import { firstRow, type Db } from "./db";
@@ -46,6 +46,8 @@ const FileRow = zod.object({
 /** A live file the user may see, with its current version. */
 export interface FileAccess {
   file: FileEntry;
+  /** From the root down to the file's folder, both included. */
+  breadcrumbs: Breadcrumb[];
   version: {
     id: string;
     objectKey: string;
@@ -77,14 +79,16 @@ export async function fileAccess(
       )
       .bind(fileId),
   );
-  if (
-    row === undefined ||
-    (await folderAccess(db, userId, row.folder_id)) === undefined
-  ) {
+  if (row === undefined) {
+    return undefined;
+  }
+  const folder = await folderAccess(db, userId, row.folder_id);
+  if (folder === undefined) {
     return undefined;
   }
   return {
     file: fileEntry(row),
+    breadcrumbs: folder.breadcrumbs,
     version: {
       id: row.version_id,
       objectKey: row.object_key,

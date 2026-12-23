@@ -41,7 +41,8 @@ export const ListingCursor = zod.object({
 /** A parsed {@link ListingCursor}. */
 export type ListingCursor = zod.infer<typeof ListingCursor>;
 
-function toBase64Url(bytes: Uint8Array): string {
+/** Encodes bytes as base64url without padding. */
+export function toBase64Url(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) {
     binary += String.fromCharCode(byte);

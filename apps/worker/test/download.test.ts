@@ -2,7 +2,7 @@
  * File metadata and the raw download: headers (ADR 0018), ranges,
  * conditional requests, HEAD and access.
  */
-import { ErrorBody, FileEntry, UploadSession } from "@cheaperdrive/api";
+import { ErrorBody, FileEntry } from "@cheaperdrive/api";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
@@ -13,49 +13,20 @@ import {
   RAW_CSP,
 } from "../src/files";
 import { uuidv7 } from "../src/uuid";
-import { api, clearBucket, resetUsers, signIn, type TestUser } from "./helpers";
+import {
+  api,
+  clearBucket,
+  resetUsers,
+  signIn,
+  uploadText,
+  type TestUser,
+} from "./helpers";
 
 const app = createApp();
 const CONTENT = new TextEncoder().encode("hello, world");
 
 let alex: TestUser;
 let file: FileEntry;
-
-async function uploadText(
-  user: TestUser,
-  name: string,
-  bytes: Uint8Array,
-  mimeType = "text/html",
-): Promise<FileEntry> {
-  const start = await api(app, user, "POST", "/api/uploads", {
-    json: { folderId: user.homeId, name, size: bytes.length, mimeType },
-  });
-  const session = UploadSession.parse(await start.json());
-  if (bytes.length > 0) {
-    const part = await api(
-      app,
-      user,
-      "PUT",
-      `/api/uploads/${session.id}/parts/1`,
-      {
-        body: bytes,
-        headers: { "Content-Length": String(bytes.length) },
-      },
-    );
-    expect(part.status).toBe(200);
-  }
-  const done = await api(
-    app,
-    user,
-    "POST",
-    `/api/uploads/${session.id}/complete`,
-    {
-      json: { blake3: "cd".repeat(32) },
-    },
-  );
-  expect(done.status).toBe(201);
-  return FileEntry.parse(await done.json());
-}
 
 function raw(
   user: TestUser,
@@ -72,7 +43,7 @@ beforeEach(async () => {
   await resetUsers();
   await clearBucket();
   alex = await signIn(app, "alex@example.com");
-  file = await uploadText(alex, "page.html", CONTENT);
+  file = await uploadText(app, alex, "page.html", CONTENT);
 });
 
 describe("GET /api/files/{id}", () => {
@@ -202,6 +173,7 @@ describe("GET /api/files/{id}/raw", () => {
 
   it("downloads an empty file, and any range of it is unsatisfiable", async () => {
     const empty = await uploadText(
+      app,
       alex,
       "empty.txt",
       new Uint8Array(0),
@@ -224,7 +196,12 @@ describe("GET /api/files/{id}/raw", () => {
   });
 
   it("encodes non-ASCII names and quotes in Content-Disposition", async () => {
-    const odd = await uploadText(alex, 'résumé "final" 50%\\.txt', CONTENT);
+    const odd = await uploadText(
+      app,
+      alex,
+      'résumé "final" 50%\\.txt',
+      CONTENT,
+    );
     const response = await raw(alex, odd.id);
     expect(response.headers.get("content-disposition")).toBe(
       "attachment; filename=\"r_sum_ _final_ 50__.txt\"; filename*=UTF-8''r%C3%A9sum%C3%A9%20%22final%22%2050%25%5C.txt",

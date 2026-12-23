@@ -82,8 +82,10 @@ describe("OpenAPI document", () => {
     expect(Object.keys(parsed.components.schemas).sort()).toEqual([
       "CompleteUploadRequest",
       "CreateFolderRequest",
+      "CreateShareRequest",
       "CreateUploadRequest",
       "CreatedFolder",
+      "CreatedShare",
       "ErrorBody",
       "FileEntry",
       "FolderListing",
@@ -91,6 +93,7 @@ describe("OpenAPI document", () => {
       "Me",
       "S3StorageInput",
       "SaveStorageRequest",
+      "ShareList",
       "StorageSettings",
       "StorageTestResult",
       "UploadSession",
@@ -124,6 +127,9 @@ describe("slice 2 routes", () => {
       ["400", "404", "409", "413"],
     ],
     ["/api/uploads/{id}", "delete", undefined, ["400", "404", "409"]],
+    ["/api/shares", "post", "CreatedShare", ["400", "404"]],
+    ["/api/shares", "get", "ShareList", ["400"]],
+    ["/api/shares/{id}", "delete", undefined, ["400", "404"]],
     ["/api/files/{id}", "get", "FileEntry", ["400", "404"]],
     ["/api/files/{id}/raw", "get", undefined, ["400", "404", "416"]],
   ])("documents %s %s", (path, method, success, errors) => {

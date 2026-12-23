@@ -7,6 +7,7 @@ import {
   waitOnExecutionContext,
 } from "cloudflare:test";
 import { env } from "cloudflare:workers";
+import { FileEntry, UploadSession } from "@cheaperdrive/api";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { importJWK, SignJWT, type JWTPayload } from "jose";
 import { z } from "zod";
@@ -101,13 +102,14 @@ export async function callApp(
 
 /**
  * Deletes every row the tests create, children before parents: activity,
- * the deletion outbox, upload parts and sessions, files (their versions
+ * share links, the deletion outbox, upload parts and sessions, files (their versions
  * cascade), folders and users. Storage is per test file; see
  * {@link clearBucket}.
  */
 export async function resetUsers(): Promise<void> {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM activity_events"),
+    env.DB.prepare("DELETE FROM share_links"),
     env.DB.prepare("DELETE FROM object_deletions"),
     env.DB.prepare("DELETE FROM storage_copies"),
     env.DB.prepare("DELETE FROM job_leases"),
@@ -212,4 +214,43 @@ export async function rows<T extends z.ZodType>(
     .bind(...params)
     .all();
   return z.array(schema).parse(results);
+}
+
+/** Uploads a small file to a folder (the home folder by default) through the API. */
+export async function uploadText(
+  app: OpenAPIHono<AppEnv>,
+  user: TestUser,
+  name: string,
+  bytes: Uint8Array,
+  mimeType = "text/html",
+  folderId = user.homeId,
+): Promise<FileEntry> {
+  const start = await api(app, user, "POST", "/api/uploads", {
+    json: { folderId, name, size: bytes.length, mimeType },
+  });
+  const session = UploadSession.parse(await start.json());
+  if (bytes.length > 0) {
+    const part = await api(
+      app,
+      user,
+      "PUT",
+      `/api/uploads/${session.id}/parts/1`,
+      {
+        body: bytes,
+        headers: { "Content-Length": String(bytes.length) },
+      },
+    );
+    if (part.status !== 200) throw new Error("upload failed");
+  }
+  const done = await api(
+    app,
+    user,
+    "POST",
+    `/api/uploads/${session.id}/complete`,
+    {
+      json: { blake3: "cd".repeat(32) },
+    },
+  );
+  if (done.status !== 201) throw new Error("upload failed");
+  return FileEntry.parse(await done.json());
 }

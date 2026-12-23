@@ -4,6 +4,9 @@
  */
 import {
   CompleteUploadRequest,
+  CreatedShare,
+  CreateShareRequest,
+  ShareList,
   CreatedFolder,
   CreateFolderRequest,
   CreateUploadRequest,
@@ -74,6 +77,16 @@ export const StorageSettingsSchema = StorageSettings.openapi("StorageSettings");
 /** {@link StorageTestResult} as the `StorageTestResult` component. */
 export const StorageTestResultSchema =
   StorageTestResult.openapi("StorageTestResult");
+
+/** {@link CreateShareRequest} as the `CreateShareRequest` component. */
+export const CreateShareRequestSchema =
+  CreateShareRequest.openapi("CreateShareRequest");
+
+/** {@link CreatedShare} as the `CreatedShare` component. */
+export const CreatedShareSchema = CreatedShare.openapi("CreatedShare");
+
+/** {@link ShareList} as the `ShareList` component. */
+export const ShareListSchema = ShareList.openapi("ShareList");
 
 /** Path parameters of routes on one item: a UUID `id`. */
 export const IdParamsSchema = z.object({
