@@ -22,6 +22,9 @@
   "keep_vars": true,
   "observability": {
     "enabled": true,
+    // No log line per request: it holds the request's address, and the
+    // address of a share link is its secret. The Worker's own log lines stay.
+    "logs": { "enabled": true, "invocation_logs": false },
   },
   "assets": {
     "directory": "apps/web/dist",
